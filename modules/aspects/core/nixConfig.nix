@@ -25,9 +25,12 @@
       # "unknown" until the host aspect knows its source.
       # system.configurationRevision = "unknown";
 
-      nix = {
-        registry = lib.mapAttrs (_: fl: { flake = fl; }) inputs;
-        nixPath = lib.mapAttrsToList (n: _: "${n}=flake:${n}") inputs;
+      nix = let
+        # tack fetch pins (betterfox, zellij) are plain store paths, not flakes
+        flakes = lib.filterAttrs (_: lib.isAttrs) inputs;
+      in {
+        registry = lib.mapAttrs (_: fl: { flake = fl; }) flakes;
+        nixPath = lib.mapAttrsToList (n: _: "${n}=flake:${n}") flakes;
 
         settings = {
           trusted-users = [

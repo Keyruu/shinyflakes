@@ -10,8 +10,9 @@ import list; adding a file under `modules/` is enough to wire it in. `flake.nix`
 only does:
 
 ```nix
-outputs = inputs:
+outputs = { self, ... }:
   let
+    inputs = removeAttrs (import ./.tack) [ "_meta" "_patched" "__functor" ] // { inherit self; };
     flake = inputs.flake-parts.lib.mkFlake { inherit inputs; } (inputs.import-tree ./modules);
   in
   flake // {
@@ -19,6 +20,25 @@ outputs = inputs:
     lib.hostMatrix.host = ...;
   };
 ```
+
+### Inputs (tack)
+
+Inputs are pinned by [tack](https://github.com/manic-systems/tack), not flake
+inputs. `flake.nix` declares none; the outputs stay a normal flake.
+
+- `.tack/pins.toml` — pins, grouped (`pkgs`, `framework`, `system`, `server`,
+  `desktop`, `tools`, `web`). Shorturls: `gh:` (GitHub tarball, no history)
+  and `keyruu:` (git.keyruu.de). Git pins are always fetched shallow.
+- `.tack/pins.lock.json` — the lock; replaces `flake.lock`.
+- Follows: `[all_follow]` makes every `nixpkgs` (and other shared deps) follow
+  one copy. Pins served from a binary cache (llm-agents, vicinae, niri,
+  noctalia, dux-shell, tangled, nixpkgs-multiverse) set
+  `exclude_follow = ["*"]` to keep their own inputs, so store paths match the
+  cache.
+- Update: `tack update [pin|group]`, `tack look`, `tack undo`. Set
+  `GH_TOKEN=$(gh auth token)` or GitHub rate-limits after ~30 pins.
+- New pin: `tack add <name> gh:owner/repo`, then move it into a group in
+  `pins.toml`. `git add .tack` before eval.
 
 ### Folder Structure
 

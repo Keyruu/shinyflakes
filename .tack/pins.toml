@@ -1,0 +1,89 @@
+[shorturls]
+gh     = "github:{path}"
+keyruu = "git+https://git.keyruu.de/lucas/{path}"
+
+[all_follow]
+nixpkgs      = "nixpkgs"
+home-manager = "home-manager"
+flake-parts  = "flake-parts"
+treefmt-nix  = "treefmt-nix"
+crane        = "crane"
+vicinae      = "vicinae"
+nixpkgs-lib  = "nixpkgs-lib"
+systems      = "systems"
+flake-compat = "flake-compat"
+flake-utils  = ["utils"]
+rust-overlay = "rust-overlay"
+
+[inputs.pkgs]
+nixpkgs        = { url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst" }
+nixpkgs-small  = { url = "https://channels.nixos.org/nixos-unstable-small/nixexprs.tar.zst" }
+nixpkgs-stable = { url = "https://channels.nixos.org/nixos-26.05/nixexprs.tar.zst" }
+# a set of nixpkgs revisions by design; keeps its own pins
+nixpkgs-multiverse = { url = "gh:fzakaria/nixpkgs-multiverse", exclude_follow = ["*"] }
+# FIXME: remove once cockpit-zfs builds again on nixos-unstable
+# last Hydra-green rev for cockpit-zfs-1.2.27-3
+nixpkgs-cockpit-zfs = { url = "gh:NixOS/nixpkgs/15de5069c4519a4fda6642462cae6a3f36795476" }
+
+[inputs.framework]
+den                          = { url = "gh:denful/den" }
+import-tree                  = { url = "gh:denful/import-tree" }
+flake-parts                  = { url = "gh:hercules-ci/flake-parts" }
+pkgs-by-name-for-flake-parts = { url = "gh:drupol/pkgs-by-name-for-flake-parts" }
+treefmt-nix                  = { url = "gh:numtide/treefmt-nix" }
+crane                        = { url = "gh:ipetkov/crane/v0.24.0" }
+iets = { url = "gh:numtide/iets" }
+
+[inputs.system]
+home-manager       = { url = "gh:nix-community/home-manager/master" }
+disko              = { url = "gh:nix-community/disko" }
+lanzaboote         = { url = "gh:nix-community/lanzaboote/v1.1.0" }
+sops-nix           = { url = "gh:Mic92/sops-nix" }
+nix-index-database = { url = "gh:nix-community/nix-index-database" }
+nixos-hardware     = { url = "gh:nixos/nixos-hardware" }
+nix-on-droid       = { url = "gh:nix-community/nix-on-droid", follows = { home-manager = "home-manager" } }
+
+[inputs.server]
+terranix    = { url = "gh:terranix/terranix" }
+quadlet-nix = { url = "gh:SEIAROTg/quadlet-nix" }
+comin       = { url = "gh:nlewo/comin" }
+copyparty   = { url = "gh:9001/copyparty" }
+# Tangled (knot/spindle/bobbin). Keeps its own nixpkgs + fenix pin: the
+# rust toolchain and cargo hashes are fixed against it, so following our
+# unstable would rebuild the knot from scratch on every bump.
+tangled = { url = "git+https://tangled.org/did:plc:j5hmlfdrwkvtxm7cjmu7j2is", exclude_follow = ["*"] }
+
+[inputs.desktop]
+nix-gaming          = { url = "gh:fufexan/nix-gaming" }
+nvf                 = { url = "gh:NotAShelf/nvf" }
+nix-wrapper-modules = { url = "gh:nix-community/nix-wrapper-modules" }
+helium              = { url = "gh:schembriaiden/helium-browser-nix-flake" }
+mango               = { url = "gh:mangowm/mango" }
+vicinae-extensions  = { url = "gh:Keyruu/vicinae-extensions/integration" }
+dux-files           = { url = "gh:duxlabs-dev/dux-files" }
+# binary-cached: vicinae.cachix.org, noctalia cachix branch,
+# niri-epireyn.cachix.org, nix-cache.duxlabs.dev (keeps dms paths identical)
+vicinae   = { url = "gh:vicinaehq/vicinae", exclude_follow = ["*"] }
+noctalia  = { url = "gh:noctalia-dev/noctalia/cachix", exclude_follow = ["*"] }
+niri      = { url = "gh:epireyn/niri-flake", exclude_follow = ["*"] }
+dux-shell = { url = "gh:duxlabs-dev/dux-shell", exclude_follow = ["*"] }
+# plain sources: fetched at lock time, so reading files from them during
+# eval is not import-from-derivation
+betterfox = { url = "gh:yokoffing/Betterfox/154.0", type = "fetch" }
+zellij    = { url = "gh:Keyruu/zellij/integration", type = "fetch" }
+
+[inputs.tools]
+# binary-cached: cache.numtide.com
+llm-agents = { url = "gh:numtide/llm-agents.nix", exclude_follow = ["*"] }
+herdr      = { url = "gh:herdrdev/herdr" }
+dash0-cli  = { url = "gh:dash0hq/dash0-cli" }
+# Pinned: unfloating this would pull v0.31.0, whose Cargo.lock has hyper
+# 1.12.0 (published 2026-10-06). The registry refuses crates younger than a
+# day, so the sofka build fails. Bump once the newer crates age past 24h.
+# Own nixpkgs: newer nixpkgs sets AWS_LC_SYS_USE_SYSTEM=1, which its
+# aws-lc-sys 0.45 can't satisfy.
+sofka = { url = "gh:nklmilojevic/sofka/v0.30.0", exclude_follow = ["*"] }
+
+[inputs.web]
+homepage    = { url = "keyruu:homepage" }
+buymeaspezi = { url = "keyruu:buymeaspezi" }

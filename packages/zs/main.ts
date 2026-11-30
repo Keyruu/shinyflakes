@@ -149,6 +149,7 @@ export interface Location {
   repo: string | null;
   branch: string;
   worktree?: string[];
+  taskSession?: string;
 }
 export interface Repo {
   path: string;
@@ -574,6 +575,28 @@ export class Catalog {
         name: name || basename(trees[0]),
         main,
       });
+      // agent-task keeps a task's session after its branch is renamed; that saved name owns the checkout.
+      const owners = new Map<string, string[]>();
+      let entries: string[] = [];
+      try {
+        entries = readdirSync(join(common, "pi-task"));
+      } catch {}
+      for (const entry of entries.filter((e) => e.endsWith(".json"))) {
+        try {
+          const task = json(readFileSync(join(common, "pi-task", entry), "utf8"));
+          if (object(task) && !task.shared && typeof task.root === "string" && typeof task.session === "string" && task.session)
+            owners.set(task.session, [...(owners.get(task.session) ?? []), task.root]);
+        } catch {
+          /* A task file may be mid-write; fall back to the branch-derived name. */
+        }
+      }
+      const derived = new Set(trees.map((t) => sessionNameForLocation(this, t)));
+      for (const [session, roots] of owners) {
+        const location = this.locations.get(roots[0]);
+        // Legacy repository-wide sessions and names another checkout derives are not task-owned.
+        if (roots.length === 1 && location?.repo === common && !derived.has(session))
+          location.taskSession = session;
+      }
     }
     const location =
       this.repos
@@ -981,7 +1004,7 @@ export function toggleView(directory: string): string {
   rmSync(pending, { force: true });
   symlinkSync(next, pending);
   renameSync(pending, input);
-  return `change-header(${next === "agents" ? "Agents" : "Tree"})+reload-sync:${filterCommand(input)}`;
+  return `reload-sync:${filterCommand(input)}`;
 }
 
 export async function choose<T extends Choice | Row>(
@@ -1020,9 +1043,10 @@ export async function choose<T extends Choice | Row>(
       inputFile = join(directory, "rows"),
       socket = join(directory, "fzf.sock"),
       actionSocket = join(directory, "zs.sock"),
-      header = join(directory, "header"),
       labelFile = join(directory, "label"),
       name = prompt.replace(/ > $/, "");
+    // No header box: it costs three rows even when empty, so action messages share the input label.
+    const label = (detail: string) => ` ${name}${detail ? "  " + detail : ""} `;
     const input = (values = rows) =>
       values
         .map((r: Row) => {
@@ -1054,7 +1078,7 @@ export async function choose<T extends Choice | Row>(
       ];
       if (agents) files.push([join(directory, "agents"), input(agents)]);
       const summary = attentionSummary(choices as Row[]);
-      files.push([labelFile, ` ${name}${summary ? "  " + summary : ""} `]);
+      files.push([labelFile, label(summary)]);
       for (const [path, data] of files) {
         writeFileSync(path + ".tmp", data);
         renameSync(path + ".tmp", path);
@@ -1062,12 +1086,6 @@ export async function choose<T extends Choice | Row>(
     };
     save();
     if (agents) symlinkSync("tree", inputFile);
-    const title = () =>
-      agents
-        ? readlinkSync(inputFile) === "agents"
-          ? "Agents"
-          : "Tree"
-        : prompt.replace(/ > $/, "");
     if (actions) {
       let pending = Promise.resolve();
       server = createServer((req, res) => {
@@ -1090,12 +1108,12 @@ export async function choose<T extends Choice | Row>(
                   save();
                 },
                 (error) =>
-                  writeFileSync(header, `${title()} · refresh failed: ${clean(error.message)}`),
+                  writeFileSync(labelFile, label(`refresh failed: ${clean(error.message)}`)),
               );
             } catch (error) {
               message = clean(error instanceof Error ? error.message : error);
             }
-            writeFileSync(header, message ? `${title()} · ${message}` : title());
+            if (message) writeFileSync(labelFile, label(message));
           } else await pending;
           res.end();
         });
@@ -1130,7 +1148,7 @@ export async function choose<T extends Choice | Row>(
     const act = [...helper, "--act", directory].map(quote).join(" ");
     // fzf stays open: the action runs with the terminal, then the list reloads once the picker has rediscovered.
     const actionBind = (key: string) =>
-      `${key}:execute~${act} ${key} {1}~+transform-header~cat ${quote(header)}~+reload-sync:${act} wait; ${filterCommand(inputFile)}`;
+      `${key}:execute~${act} ${key} {1}~+transform-input-label~cat ${quote(labelFile)}~+reload-sync:${act} wait; ${filterCommand(inputFile)}`;
     selected = await run(
       [
         "fzf",
@@ -1139,8 +1157,8 @@ export async function choose<T extends Choice | Row>(
         "--ansi",
         "--pointer=▶",
         "--style=full",
-        `--border-label= ${name} `,
-        "--border-label-pos=3",
+        `--input-label= ${name} `,
+        "--input-label-pos=3",
         ...(process.env.NO_COLOR
           ? ["--color=bw"]
           : ["--color=pointer:bright-magenta,label:bold,border:bright-black"]),
@@ -1173,12 +1191,11 @@ export async function choose<T extends Choice | Row>(
         `start:unbind(${browseKeys})+reload-sync:${filterCommand(inputFile)}`,
         "--bind",
         // Every reload follows a save(), so the attention counts in the label stay current.
-        `load:transform-border-label:cat ${quote(labelFile)}`,
+        `load:transform-input-label:cat ${quote(labelFile)}`,
         "--bind",
         // No reload while jumping: --id-nth tracking would restore the old row after pos().
         `change:transform:if [ "$FZF_PROMPT" = '/ ' ]; then ${jumpCommand(inputFile, "first")}; else echo ${quote(`reload-sync:${filterCommand(inputFile)}`)}; fi`,
         "--expect=ctrl-r",
-        `--header=${title()}`,
         `--footer=Enter open · j/k move · / jump · n/N next/prev · ? filter${agents ? " · Tab tree/agents" : ""} · Ctrl-R refresh${actions ? " · Ctrl-D kill / delete saved session · Ctrl-X remove worktree" : ""} · Esc back`,
       ],
       { input: input(), cancel: true, timeout: 0 },
@@ -1277,6 +1294,7 @@ function sessionNameForLocation(catalog: Catalog, root: string): string {
     "workspace";
   const location = catalog.locations.get(root);
   if (!location?.repo) return readable(basename(root)).slice(0, 40);
+  if (location.taskSession) return location.taskSession;
   const repo = catalog.repos.get(location.repo)!;
   const name = readable(repo.name);
   if (root === repo.main) return name.slice(0, 40);

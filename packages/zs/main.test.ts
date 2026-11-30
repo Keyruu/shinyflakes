@@ -8,6 +8,7 @@ import {
   readFileSync,
   readdirSync,
   readlinkSync,
+  realpathSync,
   renameSync,
   rmSync,
   statSync,
@@ -188,15 +189,21 @@ class FakeCLI {
       const listen = args.find((arg) => arg.startsWith("--listen="))?.slice(9);
       const actions = listen && existsSync(join(dirname(listen), "zs.sock"));
       const current = () =>
-        actions ? readFileSync(join(dirname(listen), "rows"), "utf8") : options.input!;
+        actions
+          ? readFileSync(join(dirname(listen), "rows"), "utf8")
+          : options.input!;
       while (actions && choice && ["ctrl-d", "ctrl-x"].includes(choice[0])) {
         const [key, substring] = choice;
-        const line = current().split("\n").find((l) => l.includes(substring));
+        const line = current()
+          .split("\n")
+          .find((l) => l.includes(substring));
         assert.ok(line, `No row matching ${substring}: ${current()}`);
         const socket = join(dirname(listen), "zs.sock");
         await postAction(socket, `${key}\n${line.split("\t")[0]}`);
         await postAction(socket, "wait");
-        this.headers.push(readFileSync(join(dirname(listen), "header"), "utf8"));
+        this.headers.push(
+          readFileSync(join(dirname(listen), "label"), "utf8"),
+        );
         choice = this.picks.shift();
       }
       if (!choice) code = 130;
@@ -374,6 +381,32 @@ test("detached worktree and nested cwd", async () => {
   const catalog = new Catalog();
   assert.equal(await catalog.locate(join(tree, "nested")), tree);
   assert.ok(catalog.locations.get(tree)!.branch.startsWith("detached "));
+});
+
+test("a renamed task branch keeps agent-task's saved session", async () => {
+  const main = await repo("repo"),
+    tree = join(root, "task"),
+    other = join(root, "other");
+  await git(main, "worktree", "add", "-b", "task/old-name", tree);
+  await git(main, "worktree", "add", "-b", "task/other", other);
+  await git(tree, "branch", "-m", "lucas/new-name");
+  const state = join(main, ".git", "pi-task");
+  mkdirSync(state);
+  const save = (file: string, value: object) =>
+    writeFileSync(join(state, file), JSON.stringify(value));
+  save("a.json", { root: realpathSync(tree), session: "repo--task-old-name" });
+  // Shared and repository-wide sessions must not be claimed by one checkout.
+  save("b.json", { root: realpathSync(other), session: "elsewhere", shared: true });
+  save("c.json", { root: realpathSync(other), session: "repo" });
+  fake.dirs = [main];
+  fake.sessions.set("repo--task-old-name", [pane(1, tree)]);
+  const catalog = await new Catalog().discover();
+  const row = catalog.rows.find((r) => r.path === realpathSync(tree))!;
+  assert.deepEqual(row.sessions, ["repo--task-old-name"]);
+  assert.equal(row.open, true);
+  assert.ok(!catalog.rows.some((r) => r.kind === "session"));
+  assert.equal(await newSessionName(tree), "repo--task-old-name");
+  assert.equal(await newSessionName(other), "repo--task-other");
 });
 
 test("attention buckets take priority, with recency rather than rank inside each bucket", () => {
@@ -1480,7 +1513,7 @@ test("Tab switches the same picker to flat agents without recording a visit", as
         args.find((arg) => arg.startsWith("--listen="))!.slice(9),
       );
       assert.equal(readlinkSync(join(directory, "rows")), "tree");
-      assert.match(toggleView(directory), /^change-header\(Agents\)/);
+      assert.match(toggleView(directory), /^reload-sync:/);
       const flat = readFileSync(join(directory, "rows"), "utf8");
       assert.doesNotMatch(flat, /⎇ main|editor|└─/);
       assert.match(flat, /repo with spaces \/ main · Pane 4/);
@@ -1796,7 +1829,7 @@ test("an empty agent view can toggle back without navigating or recording visits
         );
         toggleView(directory);
         assert.equal(readFileSync(join(directory, "rows"), "utf8"), "");
-        assert.match(toggleView(directory), /^change-header\(Tree\)/);
+        assert.match(toggleView(directory), /^reload-sync:/);
         assert.equal(
           readFileSync(join(directory, "rows"), "utf8"),
           options!.input,
@@ -2127,9 +2160,7 @@ test("Ctrl-X removes a worktree then refreshes without deleting its Zellij sessi
   assert.equal(existsSync(tree), false);
   await git(base, "show-ref", "--verify", "refs/heads/feature");
   assert.ok(
-    fake.calls
-      .find((c) => c[0] === "fzf")!
-      .includes("--expect=ctrl-r"),
+    fake.calls.find((c) => c[0] === "fzf")!.includes("--expect=ctrl-r"),
   );
   assert.ok(fake.sessions.has("source"));
   assert.ok(fake.mutations().every((c) => c.includes("hide-floating-panes")));
@@ -2188,22 +2219,27 @@ test("worktree Ctrl-D twice refreshes into a fresh session without confirmation"
   ]);
   // Both deletions ran inside the same open picker, which reloaded in place.
   assert.equal(fake.calls.filter((c) => c[0] === "fzf").length, 1);
-  assert.deepEqual(fake.headers, ["Tree", "Tree"]);
+  assert.equal(fake.headers.length, 2);
+  for (const label of fake.headers) assert.doesNotMatch(label, /Cannot|No existing|failed/);
   assert.ok(existsSync(path));
 });
 
-test("a refused action shows its reason in the header and keeps the picker open", async () => {
+test("a refused action shows its reason in the input label and keeps the picker open", async () => {
   await source();
   const path = await repo("app");
   fake.dirs = [path];
   fake.picks = [["ctrl-x", "⎇ main"], ["ctrl-d", "⎇ main"], null];
   await main([]);
   assert.deepEqual(fake.headers, [
-    "Tree · Cannot remove the main checkout",
-    "Tree · No existing session belongs to this row",
+    " Repo / worktree  Cannot remove the main checkout ",
+    " Repo / worktree  No existing session belongs to this row ",
   ]);
   assert.equal(fake.calls.filter((c) => c[0] === "fzf").length, 1);
-  assert.ok(!fake.mutations().some((c) => ["kill-session", "delete-session"].includes(c[1])));
+  assert.ok(
+    !fake
+      .mutations()
+      .some((c) => ["kill-session", "delete-session"].includes(c[1])),
+  );
 });
 
 test("repo deletion offers only exact-name project sessions, not agents sharing their cwd", async () => {
@@ -2940,7 +2976,9 @@ test("non-agent failure is not hidden by working agent", async () => {
   );
   assert.match(
     // Non-repo panes group under their session, which surfaces the worst child status.
-    rowStatus(catalog.rows.find((r) => r.kind === "session" && r.session === "mixed")!),
+    rowStatus(
+      catalog.rows.find((r) => r.kind === "session" && r.session === "mixed")!,
+    ),
     /failed/,
   );
 });
@@ -3773,6 +3811,9 @@ test("attention summary counts each pane once and skips idle and non-pane rows",
     { id: "e", kind: "worktree", rank: 6 },
   ] as Row[];
   assert.equal(attentionSummary(rows, false), "● 2 needs you  ● 1 done");
-  assert.equal(attentionSummary(rows, true), "\x1b[1;31m● 2 needs you\x1b[0m  \x1b[1;32m● 1 done\x1b[0m");
+  assert.equal(
+    attentionSummary(rows, true),
+    "\x1b[1;31m● 2 needs you\x1b[0m  \x1b[1;32m● 1 done\x1b[0m",
+  );
   assert.equal(attentionSummary([], false), "");
 });
