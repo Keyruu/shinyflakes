@@ -3,7 +3,7 @@ let
   # renovate: datasource=go depName=github.com/corazawaf/coraza-caddy/v2
   corazaCaddyVersion = "v2.6.2";
   # renovate: datasource=go depName=github.com/greenpau/caddy-security
-  caddySecurityVersion = "v1.7.0";
+  caddySecurityVersion = "v1.8.1";
   # renovate: datasource=go depName=github.com/porech/caddy-maxmind-geolocation
   caddyMaxmindVersion = "v1.0.3";
 in
@@ -13,5 +13,5 @@ pkgs.caddy.withPlugins {
     "github.com/greenpau/caddy-security@${caddySecurityVersion}"
     "github.com/porech/caddy-maxmind-geolocation@${caddyMaxmindVersion}"
   ];
-  hash = "sha256-PCiRe2UhbNpbWrGx6hrHAmQfSydrcdgImjqbUw0YF5Q=";
+  hash = "sha256-ESFKknfoen/vB48GhdBDMLmf8zJzBNPs3Bge0Y0KEhI=";
 }
