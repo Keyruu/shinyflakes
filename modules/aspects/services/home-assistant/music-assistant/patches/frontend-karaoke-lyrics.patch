@@ -1,0 +1,485 @@
+diff --git a/src/components/LyricsViewer.vue b/src/components/LyricsViewer.vue
+index 2f5d951..a373341 100644
+--- a/src/components/LyricsViewer.vue
++++ b/src/components/LyricsViewer.vue
+@@ -82,12 +82,16 @@
+         </div>
+       </div>
+     </div>
+-    <!-- Non-synced lyrics: simple scrollable list (hidden in karaoke mode) -->
++    <!-- Non-synced lyrics: simple scrollable list (hidden in karaoke mode unless the
++         caller explicitly asks for a labeled fallback) -->
+     <ScrollArea
+-      v-else-if="!props.anticipation"
++      v-else-if="!props.anticipation || props.unsyncedFallback"
+       class="h-full w-full static-lyrics"
+     >
+       <div class="lyrics-content">
++        <div v-if="props.anticipation" class="lyrics-unsynced-label">
++          {{ $t("lyrics_not_synchronized") }}
++        </div>
+         <div
+           v-for="(line, index) in displayLines"
+           :key="index"
+@@ -131,6 +135,8 @@ interface Props {
+   externalLoading?: boolean;
+   highlightAhead?: boolean;
+   offset?: number;
++  // show unsynchronized lyrics in karaoke (anticipation) mode, with a label
++  unsyncedFallback?: boolean;
+ }
+
+ const props = withDefaults(defineProps<Props>(), {
+@@ -144,6 +150,7 @@ const props = withDefaults(defineProps<Props>(), {
+   externalLoading: false,
+   highlightAhead: true,
+   offset: 0,
++  unsyncedFallback: false,
+ });
+
+ // Older Cast and Android TV runtimes have no color-mix(), and an unsupported
+@@ -556,6 +563,15 @@ onBeforeUnmount(() => {
+   padding: 10px 0;
+ }
+
++.lyrics-unsynced-label {
++  font-size: clamp(0.75rem, 1.1vw, 1rem);
++  text-transform: uppercase;
++  letter-spacing: 0.08em;
++  opacity: 0.6;
++  margin-bottom: 1rem;
++  color: v-bind(textColor);
++}
++
+ .lyrics-line {
+   padding: 10px 4px;
+   font-size: clamp(2rem, 4vw, 4rem);
+diff --git a/src/composables/useKaraokeLyrics.ts b/src/composables/useKaraokeLyrics.ts
+new file mode 100644
+index 0000000..bd246ff
+--- /dev/null
++++ b/src/composables/useKaraokeLyrics.ts
+@@ -0,0 +1,79 @@
++import { ref } from "vue";
++import type { Track } from "@/plugins/api/interfaces";
++
++type KaraokeLyrics = [string | null, string | null];
++
++/** The one API method this composable needs, passed as an object so it stays bound. */
++export interface KaraokeLyricsFetcher {
++  getKaraokeLyrics(track: Track): Promise<KaraokeLyrics>;
++}
++
++export interface KaraokeLyricsState {
++  // plain text is kept as a labeled fallback when no source has timing
++  plain: string | null;
++  synced: string | null;
++  loading: boolean;
++  failed: boolean;
++}
++
++const emptyState = (): KaraokeLyricsState => ({
++  plain: null,
++  synced: null,
++  loading: false,
++  failed: false,
++});
++
++/**
++ * Loads karaoke lyrics for the current track.
++ *
++ * Existing synchronized lyrics are used as-is, and plain lyrics never stop the
++ * request: a synchronized source may still have an answer. A late response is
++ * dropped once another track has been requested, so a slow song cannot replace
++ * the lyrics of the song that is playing now.
++ */
++export function useKaraokeLyrics(client: KaraokeLyricsFetcher) {
++  const state = ref<KaraokeLyricsState>(emptyState());
++  let generation = 0;
++
++  const load = async (
++    track: Track | null | undefined,
++  ): Promise<KaraokeLyricsState | null> => {
++    const requestGeneration = ++generation;
++    state.value = emptyState();
++    if (!track) return null;
++
++    const existingSynced = track.metadata?.lrc_lyrics?.trim() || null;
++    const existingPlain = track.metadata?.lyrics?.trim() || null;
++    if (existingSynced) {
++      state.value = {
++        ...emptyState(),
++        plain: existingPlain,
++        synced: existingSynced,
++      };
++      return state.value;
++    }
++
++    state.value = { ...emptyState(), plain: existingPlain, loading: true };
++    try {
++      const [lyrics, lrcLyrics] = await client.getKaraokeLyrics(track);
++      if (requestGeneration !== generation) return null;
++      state.value = {
++        plain: lyrics?.trim() || existingPlain,
++        synced: lrcLyrics?.trim() || null,
++        loading: false,
++        failed: false,
++      };
++    } catch (error) {
++      if (requestGeneration !== generation) return null;
++      console.error("Failed to fetch track lyrics:", error);
++      state.value = {
++        ...emptyState(),
++        plain: existingPlain,
++        failed: true,
++      };
++    }
++    return state.value;
++  };
++
++  return { lyrics: state, load };
++}
+diff --git a/src/plugins/api/index.ts b/src/plugins/api/index.ts
+index fa99228..3236b5e 100644
+--- a/src/plugins/api/index.ts
++++ b/src/plugins/api/index.ts
+@@ -1389,6 +1389,16 @@ export class MusicAssistantApi {
+     });
+   }
+
++  public getKaraokeLyrics(
++    track: Track,
++  ): Promise<[string | null, string | null]> {
++    // Get lyrics for a karaoke screen: synchronized lyrics are looked up even when
++    // plain lyrics already exist, and plain text comes back as the fallback.
++    return this.sendCommand("metadata/get_karaoke_lyrics", {
++      track,
++    });
++  }
++
+   public getWaveForm(
+     item_id: string,
+     provider_instance_id_or_domain: string,
+diff --git a/src/translations/en.json b/src/translations/en.json
+index 582eb2f..e02c962 100644
+--- a/src/translations/en.json
++++ b/src/translations/en.json
+@@ -2214,6 +2214,8 @@
+     "lyrics_show": "Show lyrics for this track",
+     "lyrics_hide": "Hide lyrics for this track",
+     "lyrics_loading": "Lyrics are being fetched...",
++    "lyrics_not_synchronized": "Lyrics not synchronized",
++    "lyrics_temporarily_unavailable": "Lyrics are temporarily unavailable",
+     "show_audio_chain_details": "Show audio pipeline details",
+     "show_less": "Show less",
+     "show_more": "Show more",
+diff --git a/src/views/PartyDashboardView.vue b/src/views/PartyDashboardView.vue
+index 3002d67..0572fa1 100644
+--- a/src/views/PartyDashboardView.vue
++++ b/src/views/PartyDashboardView.vue
+@@ -160,9 +160,16 @@
+             :stream-details="store.curQueueItem?.streamdetails"
+             :lyrics="currentLyrics.plain"
+             :lrc-lyrics="currentLyrics.synced"
++            :external-loading="currentLyrics.loading"
++            :unsynced-fallback="true"
+             :anticipation="10"
+             :highlight-ahead="highlightAhead"
+           />
++          <div v-if="currentLyrics.failed" class="karaoke-lyrics-footer">
++            <div class="karaoke-lyrics-status">
++              {{ $t("lyrics_temporarily_unavailable") }}
++            </div>
++          </div>
+         </div>
+
+         <div class="karaoke-track-stack">
+@@ -337,6 +344,7 @@ import {
+ } from "@/components/ui/alert-dialog";
+ import { Badge } from "@/components/ui/badge";
+ import { Button } from "@/components/ui/button";
++import { useKaraokeLyrics } from "@/composables/useKaraokeLyrics";
+ import { useLyricsElapsedTime } from "@/composables/lyrics/useLyricsElapsedTime";
+ import { usePartyConfig } from "@/composables/usePartyConfig";
+ import { useVisualizer } from "@/composables/visualizer/useVisualizer";
+@@ -542,38 +550,23 @@ const queueItems = ref<QueueItem[]>([]);
+ const lastFetchedOffset = ref<number>(0);
+
+ // Lyrics state
+-const currentLyrics = ref<{ plain: string | null; synced: string | null }>({
+-  plain: null,
+-  synced: null,
+-});
++const { lyrics: currentLyrics, load: loadLyrics } = useKaraokeLyrics(api);
+
+ const fetchLyrics = async () => {
+-  currentLyrics.value = { plain: null, synced: null };
+-
+   const mediaItem = store.curQueueItem?.media_item;
+-  if (!mediaItem || mediaItem.media_type !== MediaType.TRACK) return;
+-
+-  const track = mediaItem as Track;
+-  const existingPlain = track.metadata.lyrics?.trim() || null;
+-  const existingSynced = track.metadata.lrc_lyrics?.trim() || null;
+-
+-  if (existingPlain || existingSynced) {
+-    currentLyrics.value = { plain: existingPlain, synced: existingSynced };
++  if (!mediaItem || mediaItem.media_type !== MediaType.TRACK) {
++    await loadLyrics(null);
+     return;
+   }
+-
+-  try {
+-    const [lyrics, lrcLyrics] = await api.getTrackLyrics(track);
+-    currentLyrics.value = { plain: lyrics, synced: lrcLyrics };
+-    if (lyrics || lrcLyrics) {
+-      track.metadata = {
+-        ...track.metadata,
+-        ...(lyrics && { lyrics }),
+-        ...(lrcLyrics && { lrc_lyrics: lrcLyrics }),
+-      };
+-    }
+-  } catch (error) {
+-    console.error("Failed to fetch track lyrics:", error);
++  const track = mediaItem as Track;
++  const loaded = await loadLyrics(track);
++  // warm the other screens and the next fetch without a second playback
++  if (loaded?.synced || loaded?.plain) {
++    track.metadata = {
++      ...track.metadata,
++      ...(loaded.plain && { lyrics: loaded.plain }),
++      ...(loaded.synced && { lrc_lyrics: loaded.synced }),
++    };
+   }
+ };
+
+@@ -943,7 +936,7 @@ watch(
+     // Pre-fetch next track lyrics so they're cached when it starts playing
+     const nextItem = store.activePlayerQueue?.next_item;
+     if (nextItem?.media_item?.media_type === MediaType.TRACK) {
+-      api.getTrackLyrics(nextItem.media_item as Track).catch(() => {});
++      api.getKaraokeLyrics(nextItem.media_item as Track).catch(() => {});
+     }
+   },
+   { immediate: true },
+@@ -1156,6 +1149,24 @@ watch(
+   padding: 20vh 0;
+ }
+
++.karaoke-lyrics-footer {
++  position: absolute;
++  bottom: 0.75rem;
++  left: 0;
++  right: 0;
++  display: flex;
++  flex-direction: column;
++  gap: 0.35rem;
++  padding: 0 clamp(1rem, 3vw, 3rem);
++  z-index: 3;
++}
++
++.karaoke-lyrics-status {
++  font-size: clamp(0.65rem, 0.9vw, 0.9rem);
++  opacity: 0.7;
++  text-align: center;
++}
++
+ .karaoke-lyrics :deep(.lyrics-line) {
+   font-size: clamp(2rem, 4vw, 4rem);
+ }
+diff --git a/tests/components/LyricsViewerUnsynced.test.ts b/tests/components/LyricsViewerUnsynced.test.ts
+new file mode 100644
+index 0000000..5cbcf94
+--- /dev/null
++++ b/tests/components/LyricsViewerUnsynced.test.ts
+@@ -0,0 +1,46 @@
++import { mount } from "@vue/test-utils";
++import { describe, expect, it } from "vitest";
++import LyricsViewer from "@/components/LyricsViewer.vue";
++import { i18n } from "@/plugins/i18n";
++
++const mountViewer = (props: Record<string, unknown>) =>
++  mount(LyricsViewer, {
++    props: {
++      mediaItem: null,
++      position: 1,
++      lyrics: "plain words",
++      lrcLyrics: null,
++      anticipation: 10,
++      ...props,
++    },
++    global: { plugins: [i18n] },
++  });
++
++describe("LyricsViewer unsynchronized fallback", () => {
++  it("hides plain lyrics in karaoke mode by default", () => {
++    const wrapper = mountViewer({});
++
++    expect(wrapper.find(".static-lyrics").exists()).toBe(false);
++    expect(wrapper.text()).not.toContain("plain words");
++  });
++
++  it("labels plain lyrics when the caller opts in", () => {
++    const wrapper = mountViewer({ unsyncedFallback: true });
++
++    expect(wrapper.find(".lyrics-unsynced-label").text()).toBe(
++      "Lyrics not synchronized",
++    );
++    expect(wrapper.text()).toContain("plain words");
++  });
++
++  it("does not label timed lyrics as unsynchronized", () => {
++    const wrapper = mountViewer({
++      lyrics: null,
++      lrcLyrics: "[00:01.00]timed words",
++      unsyncedFallback: true,
++    });
++
++    expect(wrapper.find(".lyrics-unsynced-label").exists()).toBe(false);
++    expect(wrapper.find(".synced-container").exists()).toBe(true);
++  });
++});
+diff --git a/tests/composables/useKaraokeLyrics.test.ts b/tests/composables/useKaraokeLyrics.test.ts
+new file mode 100644
+index 0000000..bf01aaf
+--- /dev/null
++++ b/tests/composables/useKaraokeLyrics.test.ts
+@@ -0,0 +1,138 @@
++import { describe, expect, it, vi } from "vitest";
++import { useKaraokeLyrics } from "@/composables/useKaraokeLyrics";
++import type { Track } from "@/plugins/api/interfaces";
++
++const track = (
++  id: string,
++  metadata: { lyrics?: string | null; lrc_lyrics?: string | null } = {},
++): Track =>
++  ({
++    item_id: id,
++    provider: "tidal",
++    media_type: "track",
++    name: `Song ${id}`,
++    duration: 200,
++    artists: [],
++    disc_number: 1,
++    track_number: 1,
++    uri: `tidal://track/${id}`,
++    external_ids: [],
++    is_playable: true,
++    provider_mappings: [],
++    favorite: false,
++    metadata,
++  }) as unknown as Track;
++
++const lyrics =
++  (plain: string | null, synced: string | null) =>
++  async (): Promise<[string | null, string | null]> => [plain, synced];
++
++describe("useKaraokeLyrics", () => {
++  it("asks for synchronized lyrics even when plain lyrics already exist", async () => {
++    const fetchLyrics = vi.fn(lyrics(null, "[00:01.00]timed"));
++    const { lyrics: state, load } = useKaraokeLyrics({
++      getKaraokeLyrics: fetchLyrics,
++    });
++
++    await load(track("1", { lyrics: "plain words" }));
++
++    expect(fetchLyrics).toHaveBeenCalledTimes(1);
++    expect(state.value.synced).toBe("[00:01.00]timed");
++    expect(state.value.loading).toBe(false);
++  });
++
++  it("keeps existing synchronized lyrics without a lookup", async () => {
++    const fetchLyrics = vi.fn(lyrics(null, null));
++    const { lyrics: state, load } = useKaraokeLyrics({
++      getKaraokeLyrics: fetchLyrics,
++    });
++
++    await load(track("1", { lyrics: "plain", lrc_lyrics: "[00:01.00]mine" }));
++
++    expect(fetchLyrics).not.toHaveBeenCalled();
++    expect(state.value.synced).toBe("[00:01.00]mine");
++  });
++
++  it("shows a plain result as the fallback", async () => {
++    const fetchLyrics = vi.fn(lyrics("plain words", null));
++    const { lyrics: state, load } = useKaraokeLyrics({
++      getKaraokeLyrics: fetchLyrics,
++    });
++
++    await load(track("1"));
++
++    expect(state.value.synced).toBeNull();
++    expect(state.value.plain).toBe("plain words");
++  });
++
++  it("reports a temporary failure while keeping the plain fallback", async () => {
++    const fetchLyrics = vi.fn(async () => {
++      throw new Error("helper down");
++    });
++    const consoleError = vi
++      .spyOn(console, "error")
++      .mockImplementation(() => {});
++    const { lyrics: state, load } = useKaraokeLyrics({
++      getKaraokeLyrics: fetchLyrics,
++    });
++
++    await load(track("1", { lyrics: "plain words" }));
++
++    expect(state.value.failed).toBe(true);
++    expect(state.value.loading).toBe(false);
++    expect(state.value.plain).toBe("plain words");
++    consoleError.mockRestore();
++  });
++
++  it("drops a slow answer for the previous track after a skip", async () => {
++    let resolveFirst: (
++      value: [string | null, string | null],
++    ) => void = () => {};
++    const fetchLyrics = vi
++      .fn<(track: Track) => Promise<[string | null, string | null]>>()
++      .mockImplementationOnce(
++        () =>
++          new Promise<[string | null, string | null]>((resolve) => {
++            resolveFirst = resolve;
++          }),
++      )
++      .mockImplementationOnce(async () => [null, "[00:01.00]second song"]);
++    const { lyrics: state, load } = useKaraokeLyrics({
++      getKaraokeLyrics: fetchLyrics,
++    });
++
++    const firstLoad = load(track("1"));
++    await load(track("2"));
++    resolveFirst([null, "[00:01.00]first song"]);
++    const firstResult = await firstLoad;
++
++    expect(firstResult).toBeNull();
++    expect(state.value.synced).toBe("[00:01.00]second song");
++    expect(fetchLyrics).toHaveBeenCalledTimes(2);
++  });
++
++  it("does not fetch again when the same track is loaded twice", async () => {
++    const fetchLyrics = vi.fn(lyrics(null, "[00:01.00]a"));
++    const { load } = useKaraokeLyrics({ getKaraokeLyrics: fetchLyrics });
++    const song = track("1");
++
++    await load(song);
++    await load(song);
++
++    expect(fetchLyrics).toHaveBeenCalledTimes(2);
++  });
++
++  it("clears everything when nothing is playing", async () => {
++    const fetchLyrics = vi.fn(lyrics(null, "[00:01.00]a"));
++    const { lyrics: state, load } = useKaraokeLyrics({
++      getKaraokeLyrics: fetchLyrics,
++    });
++
++    await load(track("1"));
++    await load(null);
++
++    expect(fetchLyrics).toHaveBeenCalledTimes(1);
++    expect(state.value.synced).toBeNull();
++    expect(state.value.plain).toBeNull();
++  });
++});

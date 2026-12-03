@@ -65,7 +65,7 @@ The public-facing server that makes everything accessible:
 
 My work and private laptop:
 
-- **Desktop**: NixOS with Mango and DankMaterialShell.
+- **Desktop**: NixOS with Niri and DankMaterialShell.
 - **Development**: All the tools, all the compilers, all the debuggers
 - **Security**: Lanzaboote for secure boot with TPM because we're fancy now
 - **Boot**: Plymouth for those sick boot animations
@@ -212,7 +212,6 @@ info look into the `flake.nix`.
 - **nix-gaming** - Gaming optimizations and fixes
 - **vicinae** - Launcher - Raycast alternative for Linux (shoutout to the
   Vicinae project)
-- **mango** - Scrollable tiling Wayland compositor
 - **spicetify-nix** - Spotify theming because aesthetics matter
 - **nvf** - Neovim configuration framework
 - **iio-sway** - Auto-rotation for convertible laptops

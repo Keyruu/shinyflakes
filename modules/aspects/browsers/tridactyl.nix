@@ -117,7 +117,7 @@
             set searchengine https://kagi.com/search?q=
 
             " external editor (Ctrl-i in insert mode); dedicated app-id so
-            " Umbriel can size/float the window independently of other terminals.
+            " the compositor can size/float the window independently of other terminals.
             set editorcmd kitty --class tridactyl-editor nvim
           '';
 

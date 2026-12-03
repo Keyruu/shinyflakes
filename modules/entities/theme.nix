@@ -6,7 +6,7 @@
     { lib, ... }:
     {
       options.theme = lib.mkOption {
-        description = "Shared color palette consumed by themed programs (noctalia, vicinae, ...).";
+        description = "Shared color palette consumed by themed programs (vicinae, dux-shell, ...).";
         type = lib.types.submodule {
           options = {
             font = lib.mkOption {

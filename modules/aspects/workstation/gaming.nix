@@ -29,7 +29,9 @@
               desiredgov = "performance";
               renice = 10;
               ioprio = 0;
-              inhibit_screensaver = 0;
+              # gamemode sends an org.freedesktop.ScreenSaver inhibit; niri owns that name and
+              # pauses idle, so DMS won't lock/suspend mid-game (controller input isn't "activity")
+              inhibit_screensaver = 1;
               disable_splitlock = 1;
             };
             gpu = {

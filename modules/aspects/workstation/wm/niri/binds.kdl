@@ -37,7 +37,7 @@ binds {
 
     Super+Space hotkey-overlay-title="App Launcher" { spawn "vicinae" "toggle"; }
     Alt+Space hotkey-overlay-title="Scratchpad" { spawn "scratch-niri" "scratchpad" "kitty" "--class" "scratchpad" "zellij" "attach" "--create" "scratchpad"; }
-    Mod+Shift+Space hotkey-overlay-title="1Password" { spawn "1password" "--ozone-platform-hint=wayland" "--quick-access" "--enable-features=UseOzonePlatform,WebRTCPipeWireCapturer,WaylandWindowDecorations"; }
+    Mod+Shift+Space hotkey-overlay-title="1Password" { spawn "1password" "--quick-access"; }
     Mod+Shift+Q hotkey-overlay-title="Lock Screen" { spawn "loginctl" "lock-session"; }
     Mod+Shift+V hotkey-overlay-title="Clipboard History" { spawn "vicinae" "vicinae://launch/clipboard/history"; }
     Mod+X hotkey-overlay-title="Keyboard Pointer" { spawn-sh "wl-kbptr -c $HOME/.config/wl-kbptr/floating"; }

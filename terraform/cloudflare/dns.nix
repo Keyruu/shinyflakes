@@ -118,6 +118,7 @@
             "chat"
             "requests"
             "status"
+            "music"
           ];
         };
         matrix = {

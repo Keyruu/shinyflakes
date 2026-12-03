@@ -55,6 +55,9 @@
           max-jobs = "auto";
 
           substituters = [
+            # mentat's harmonia: serves our own builds (zellij fork, packages/).
+            # nix orders by priority, not list position; harmonia defaults to 50, cache.nixos.org is 40
+            "https://cache.keyruu.de?priority=10"
             "https://cache.numtide.com"
             "https://vicinae.cachix.org"
             "https://niri-epireyn.cachix.org"
@@ -65,6 +68,7 @@
             "vicinae.cachix.org-1:1kDrfienkGHPYbkpNj1mWTr7Fm1+zcenzgTizIcI3oc="
             "niri-epireyn.cachix.org-1:tlVyFN7CtsDT+ZcLPS+ekFWeT1X6X4OqvWqbBMyIzFA="
             "dux-1:lrBykuzHKu9F6WsCbK83C9/uOrfqUY1kflRZtrUcMF0="
+            "cache.keyruu.de:BifJnHe/XQhZmmFwLSZttthsXT4u2/L4aeo0k9zV+Kc="
           ];
         };
         extraOptions = ''

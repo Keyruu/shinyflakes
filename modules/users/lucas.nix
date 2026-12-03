@@ -125,6 +125,7 @@
           uv
           impala
           biome
+          inputs'.tack.packages.default
 
           # ai bullshit
           inputs'.llm-agents.packages.rtk

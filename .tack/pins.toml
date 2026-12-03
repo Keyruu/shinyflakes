@@ -48,6 +48,7 @@ terranix    = { url = "gh:terranix/terranix" }
 quadlet-nix = { url = "gh:SEIAROTg/quadlet-nix" }
 comin       = { url = "gh:nlewo/comin" }
 copyparty   = { url = "gh:9001/copyparty" }
+dux-lyrics  = { url = "gh:Keyruu/dux-lyrics" }
 # Tangled (knot/spindle/bobbin). Keeps its own nixpkgs + fenix pin: the
 # rust toolchain and cargo hashes are fixed against it, so following our
 # unstable would rebuild the knot from scratch on every bump.
@@ -58,15 +59,14 @@ nix-gaming          = { url = "gh:fufexan/nix-gaming" }
 nvf                 = { url = "gh:NotAShelf/nvf" }
 nix-wrapper-modules = { url = "gh:nix-community/nix-wrapper-modules" }
 helium              = { url = "gh:schembriaiden/helium-browser-nix-flake" }
-mango               = { url = "gh:mangowm/mango" }
 vicinae-extensions  = { url = "gh:Keyruu/vicinae-extensions/integration" }
 dux-files           = { url = "gh:duxlabs-dev/dux-files" }
-# binary-cached: vicinae.cachix.org, noctalia cachix branch,
+# binary-cached: vicinae.cachix.org,
 # niri-epireyn.cachix.org, nix-cache.duxlabs.dev (keeps dms paths identical)
 vicinae   = { url = "gh:vicinaehq/vicinae", exclude_follow = ["*"] }
-noctalia  = { url = "gh:noctalia-dev/noctalia/cachix", exclude_follow = ["*"] }
 niri      = { url = "gh:epireyn/niri-flake", exclude_follow = ["*"] }
 dux-shell = { url = "gh:duxlabs-dev/dux-shell", exclude_follow = ["*"] }
+dux-calendar = { url = "gh:duxlabs-dev/dux-calendar", exclude_follow = ["*"] }
 # plain sources: fetched at lock time, so reading files from them during
 # eval is not import-from-derivation
 betterfox = { url = "gh:yokoffing/Betterfox/154.0", type = "fetch" }
@@ -75,8 +75,8 @@ zellij    = { url = "gh:Keyruu/zellij/integration", type = "fetch" }
 [inputs.tools]
 # binary-cached: cache.numtide.com
 llm-agents = { url = "gh:numtide/llm-agents.nix", exclude_follow = ["*"] }
-herdr      = { url = "gh:herdrdev/herdr" }
 dash0-cli  = { url = "gh:dash0hq/dash0-cli" }
+tack       = { url = "gh:manic-systems/tack" }
 # Pinned: unfloating this would pull v0.31.0, whose Cargo.lock has hyper
 # 1.12.0 (published 2026-10-06). The registry refuses crates younger than a
 # day, so the sofka build fails. Bump once the newer crates age past 24h.

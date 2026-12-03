@@ -29,6 +29,9 @@
       den.aspects.workstation.laptop
       den.aspects.workstation.secure-boot
       den.aspects.workstation.fprintd
+      # Disabled: the iGPU inference froze the desktop. tool-guardian now uses a
+      # cloud model (/guardian-model); re-add to run the local one again.
+      # den.aspects.workstation.guard-model
     ];
 
     nixos =

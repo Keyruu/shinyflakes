@@ -43,169 +43,214 @@
             auto_kbd_layout: true
 
             menu:
-              - key: "m"
-                desc: Umbriel
+              # niri binds open this with --initial-keys "n" / "n p" / "n w"
+              - key: "n"
+                desc: Niri
                 submenu:
                   - key: "r"
                     desc: Resize
                     submenu:
                       - key: "h"
                         desc: Shrink Width
-                        cmd: umbriel msg window-modify-width-left -0.05
+                        cmd: niri msg action set-column-width "-10%"
                         keep_open: true
                       - key: "j"
                         desc: Grow Height
-                        cmd: umbriel msg window-modify-height-up 0.05
+                        cmd: niri msg action set-window-height "+10%"
                         keep_open: true
                       - key: "k"
                         desc: Shrink Height
-                        cmd: umbriel msg window-modify-height-up -0.05
+                        cmd: niri msg action set-window-height "-10%"
                         keep_open: true
                       - key: "l"
                         desc: Grow Width
-                        cmd: umbriel msg window-modify-width-right 0.05
+                        cmd: niri msg action set-column-width "+10%"
                         keep_open: true
                       - key: "Left"
                         desc: Shrink Width
-                        cmd: umbriel msg window-modify-width-left -0.05
+                        cmd: niri msg action set-column-width "-10%"
                         keep_open: true
                       - key: "Down"
                         desc: Grow Height
-                        cmd: umbriel msg window-modify-height-down 0.05
+                        cmd: niri msg action set-window-height "+10%"
                         keep_open: true
                       - key: "Up"
                         desc: Shrink Height
-                        cmd: umbriel msg window-modify-height-up -0.05
+                        cmd: niri msg action set-window-height "-10%"
                         keep_open: true
                       - key: "Right"
                         desc: Grow Width
-                        cmd: umbriel msg window-modify-width-right 0.05
+                        cmd: niri msg action set-column-width "+10%"
                         keep_open: true
                       - key: "f"
                         desc: Maximize Column
-                        cmd: umbriel msg window-toggle-maximize
+                        cmd: niri msg action maximize-column
+                      - key: "e"
+                        desc: Expand to Available
+                        cmd: niri msg action expand-column-to-available-width
                       - key: "w"
                         desc: Switch Preset Width
-                        cmd: umbriel msg window-cycle-primary-extent
+                        cmd: niri msg action switch-preset-column-width
+                      - key: "0"
+                        desc: Reset Height
+                        cmd: niri msg action reset-window-height
                   - key: "p"
                     desc: Programs
                     submenu:
-                      # Launch deeplinks reuse running apps instead of opening duplicates.
                       - key: "t"
                         desc: Terminal
-                        cmd: vicinae vicinae://launch/applications/kitty
+                        cmd: nirius focus-or-spawn -a kitty kitty
                       - key: "b"
                         desc: Browser
-                        cmd: vicinae vicinae://launch/applications/zen
+                        cmd: nirius focus-or-spawn -a zen zen
                       - key: "z"
                         desc: Zed
-                        cmd: vicinae vicinae://launch/applications/dev.zed.Zed
+                        cmd: nirius focus-or-spawn -a dev.zed.Zed zeditor
                       - key: "m"
                         desc: Music
-                        cmd: vicinae vicinae://launch/applications/spotify
+                        cmd: nirius focus-or-spawn spotify
                       - key: "s"
                         desc: Slack
-                        cmd: vicinae vicinae://launch/applications/slack
+                        cmd: nirius focus-or-spawn -a Slack slack
                       - key: "o"
                         desc: Obsidian
-                        cmd: vicinae vicinae://launch/applications/md.obsidian.Obsidian
+                        cmd: scratch-niri obsidian obsidian
                       - key: "n"
                         desc: Notepad
-                        cmd: noctalia msg panel-toggle noctalia/notes:panel
+                        cmd: dms ipc call notepad toggle
                   - key: "w"
                     desc: Workspaces
                     submenu:
                       - key: "b"
                         desc: Focus Browse
-                        cmd: umbriel msg workspace-switch 1
+                        cmd: niri msg action focus-workspace browse
                       - key: "B"
                         desc: Move to Browse
-                        cmd: umbriel msg window-move-to-workspace 1
+                        cmd: niri msg action move-column-to-workspace browse
+                      # IDE and terminals share the work workspace
                       - key: "i"
-                        desc: Focus IDE
-                        cmd: umbriel msg workspace-switch 2
+                        desc: Focus Work
+                        cmd: niri msg action focus-workspace work
                       - key: "I"
-                        desc: Move to IDE
-                        cmd: umbriel msg window-move-to-workspace 2
-                      # Terminals share the work workspace (2)
+                        desc: Move to Work
+                        cmd: niri msg action move-column-to-workspace work
                       - key: "t"
-                        desc: Focus Terminal
-                        cmd: umbriel msg workspace-switch 2
+                        desc: Focus Work
+                        cmd: niri msg action focus-workspace work
                       - key: "T"
-                        desc: Move to Terminal
-                        cmd: umbriel msg window-move-to-workspace 2
-                      - key: "m"
-                        desc: Focus Media
-                        cmd: umbriel msg workspace-switch 4
-                      - key: "M"
-                        desc: Move to Media
-                        cmd: umbriel msg window-move-to-workspace 4
+                        desc: Move to Work
+                        cmd: niri msg action move-column-to-workspace work
                       - key: "s"
                         desc: Focus Social
-                        cmd: umbriel msg workspace-switch 3
+                        cmd: niri msg action focus-workspace social
                       - key: "S"
                         desc: Move to Social
-                        cmd: umbriel msg window-move-to-workspace 3
+                        cmd: niri msg action move-column-to-workspace social
                   - key: "l"
                     desc: Layout
                     submenu:
                       - key: "f"
                         desc: Toggle Fullscreen
-                        cmd: umbriel msg window-toggle-fullscreen
+                        cmd: niri msg action toggle-fullscreen
+                      - key: "t"
+                        desc: Toggle Column Tabbed
+                        cmd: niri msg action toggle-column-tabbed-display
                       - key: "c"
                         desc: Consume Window
-                        cmd: umbriel msg window-consume-right
+                        cmd: niri msg action consume-window-into-column
                       - key: "e"
                         desc: Expel Window
-                        cmd: umbriel msg window-consume-or-expel-right
+                        cmd: niri msg action expel-window-from-column
+                      - key: "s"
+                        desc: Center Column
+                        cmd: niri msg action center-column
+                      - key: "w"
+                        desc: Center Window
+                        cmd: niri msg action center-window
+                      - key: "v"
+                        desc: Center All Visible
+                        cmd: niri msg action center-visible-columns
                       - key: "m"
                         desc: Multi-Monitor
                         submenu:
                           - key: "h"
                             desc: Focus Monitor Left
-                            cmd: umbriel msg output-focus-left
+                            cmd: niri msg action focus-monitor-left
                           - key: "j"
                             desc: Focus Monitor Down
-                            cmd: umbriel msg output-focus-down
+                            cmd: niri msg action focus-monitor-down
                           - key: "k"
                             desc: Focus Monitor Up
-                            cmd: umbriel msg output-focus-up
+                            cmd: niri msg action focus-monitor-up
                           - key: "l"
                             desc: Focus Monitor Right
-                            cmd: umbriel msg output-focus-right
+                            cmd: niri msg action focus-monitor-right
                           - key: "Left"
                             desc: Focus Monitor Left
-                            cmd: umbriel msg output-focus-left
+                            cmd: niri msg action focus-monitor-left
                           - key: "Down"
                             desc: Focus Monitor Down
-                            cmd: umbriel msg output-focus-down
+                            cmd: niri msg action focus-monitor-down
                           - key: "Up"
                             desc: Focus Monitor Up
-                            cmd: umbriel msg output-focus-up
+                            cmd: niri msg action focus-monitor-up
                           - key: "Right"
                             desc: Focus Monitor Right
-                            cmd: umbriel msg output-focus-right
+                            cmd: niri msg action focus-monitor-right
                           - key: "H"
                             desc: Move to Monitor Left
-                            cmd: umbriel msg window-move-to-output-left
+                            cmd: niri msg action move-column-to-monitor-left
                           - key: "J"
                             desc: Move to Monitor Down
-                            cmd: umbriel msg window-move-to-output-down
+                            cmd: niri msg action move-column-to-monitor-down
                           - key: "K"
                             desc: Move to Monitor Up
-                            cmd: umbriel msg window-move-to-output-up
+                            cmd: niri msg action move-column-to-monitor-up
                           - key: "L"
                             desc: Move to Monitor Right
-                            cmd: umbriel msg window-move-to-output-right
+                            cmd: niri msg action move-column-to-monitor-right
                   - key: "f"
                     desc: Floating
                     submenu:
                       - key: "t"
                         desc: Toggle Floating
-                        cmd: umbriel msg window-toggle-floating
+                        cmd: niri msg action toggle-window-floating
+                      - key: "f"
+                        desc: Move to Floating
+                        cmd: niri msg action move-window-to-floating
+                      - key: "i"
+                        desc: Move to Tiling
+                        cmd: niri msg action move-window-to-tiling
+                      - key: "w"
+                        desc: Focus Floating
+                        cmd: niri msg action focus-floating
+                      - key: "T"
+                        desc: Focus Tiling
+                        cmd: niri msg action focus-tiling
+                      - key: "s"
+                        desc: Switch Focus
+                        cmd: niri msg action switch-focus-between-floating-and-tiling
+                      - key: "m"
+                        desc: Toggle Follow Mode
+                        cmd: nirius toggle-follow-mode
                   - key: "o"
                     desc: Overview
-                    cmd: umbriel msg overview-toggle
+                    cmd: niri msg action toggle-overview
+                  - key: "h"
+                    desc: Hotkey Overlay
+                    cmd: niri msg action show-hotkey-overlay
+                  - key: "d"
+                    desc: Debug
+                    submenu:
+                      - key: "t"
+                        desc: Toggle Tint
+                        cmd: niri msg action toggle-debug-tint
+                      - key: "o"
+                        desc: Toggle Opaque Regions
+                        cmd: niri msg action debug-toggle-opaque-regions
+                      - key: "d"
+                        desc: Toggle Damage
+                        cmd: niri msg action debug-toggle-damage
               - key: "p"
                 desc: Power
                 submenu:

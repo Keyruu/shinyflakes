@@ -84,8 +84,7 @@
         # configuration.yaml from ./config; automations.yaml comes from automations.nix
         environment.etc."stacks/home-assistant/config/configuration.yaml".source =
           ./config/configuration.yaml;
-        environment.etc."stacks/home-assistant/custom_sentences".source =
-          ./config/custom_sentences;
+        environment.etc."stacks/home-assistant/custom_sentences".source = ./config/custom_sentences;
       };
   };
 }

@@ -2,6 +2,8 @@ window-rule {
     match app-id=r#"^scratchpad$"#
     match app-id=r#"^vicinae-script$"#
     match app-id=r#"^vicinae-script-lg$"#
+    match app-id=r#"^vicinae$"# title=r#"^Vicinae Notes"#
+    match app-id=r#"^dev\.duxlabs\.calendar$"#
     background-effect {
         blur true
         xray false

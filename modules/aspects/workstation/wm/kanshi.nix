@@ -95,7 +95,7 @@ in
         # Moves named niri workspaces onto the outputs of the applied profile.
         # Criteria may be kanshi globs, so resolve them to a niri output name.
         # Retries cover outputs that kanshi sees before niri does (resume).
-        # No-op outside niri (e.g. mango).
+        # No-op outside niri.
         placeWs = lib.getExe (
           pkgs.writeShellApplication {
             name = "niri-place-ws";

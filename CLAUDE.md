@@ -32,7 +32,7 @@ inputs. `flake.nix` declares none; the outputs stay a normal flake.
 - `.tack/pins.lock.json` — the lock; replaces `flake.lock`.
 - Follows: `[all_follow]` makes every `nixpkgs` (and other shared deps) follow
   one copy. Pins served from a binary cache (llm-agents, vicinae, niri,
-  noctalia, dux-shell, tangled, nixpkgs-multiverse) set
+  dux-shell, tangled, nixpkgs-multiverse) set
   `exclude_follow = ["*"]` to keep their own inputs, so store paths match the
   cache.
 - Update: `tack update [pin|group]`, `tack look`, `tack undo`. Set

@@ -49,7 +49,7 @@ in
           niri
         ];
 
-        # mkDefault so a host/aspect (e.g. mango) can mkForce a different
+        # mkDefault so a host/aspect can mkForce a different
         # greetd session command
         services.greetd.settings = {
           default_session.command = lib.mkDefault "${niri}/bin/niri-session";
@@ -165,7 +165,7 @@ in
         ];
 
         # Bound to niri.service (not graphical-session.target) so it never
-        # starts under mango, and restarts if it crashes.
+        # starts under another compositor, and restarts if it crashes.
         systemd.user.services.niriusd = {
           Unit = {
             Description = "nirius daemon";

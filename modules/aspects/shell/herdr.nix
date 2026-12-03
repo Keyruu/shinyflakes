@@ -13,7 +13,7 @@
       fish = lib.getExe pkgs.fish;
     in
     {
-      home.packages = [ inputs'.herdr.packages.default ];
+      home.packages = [ inputs'.llm-agents.packages.herdr ];
 
       xdg.configFile."herdr/config.toml".source = (pkgs.formats.toml { }).generate "herdr-config.toml" {
         onboarding = false;

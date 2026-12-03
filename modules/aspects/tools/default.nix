@@ -14,9 +14,9 @@
       mpv
       nh
       nix-index-database
-      # noctalia
       dux.shell
       dux.files
+      dux.calendar
       kdeconnect
       repos
       satty
