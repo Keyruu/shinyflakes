@@ -214,6 +214,20 @@ in
             }
           '';
         };
+
+        # music assistant: the UI gets nearly everything over the /ws
+        # websocket and audio streams benefit from no buffering, so no waf
+        # (coraza breaks upgrades) and flush_interval -1. Only port 8095 is
+        # proxied — streams come from MA's separate 8097 stream server, which
+        # stays LAN-side.
+        "music.peeraten.net" = {
+          extraConfig = ''
+            import cloudflare-only
+            reverse_proxy http://${mentat}:8095 {
+              flush_interval -1
+            }
+          '';
+        };
       };
     };
   };

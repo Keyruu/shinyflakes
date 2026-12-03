@@ -17,10 +17,14 @@
       site = "/app/venv/lib/python3.14/site-packages";
     in
     {
-      networking.firewall.interfaces.eth0.allowedTCPPorts = [
-        8095
-        8097
-      ];
+      networking.firewall.interfaces = {
+        eth0.allowedTCPPorts = [
+          8095
+          8097
+        ];
+        # prime's caddy proxies music.peeraten.net here over the mesh
+        "${config.services.mesh.interface}".allowedTCPPorts = [ 8095 ];
+      };
 
       services.my.music-assistant = {
         port = 8095;
