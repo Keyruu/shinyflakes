@@ -113,7 +113,7 @@ pkgs.writeShellApplication {
   meta = {
     description = "Discord Phoenix with the Sunbird plugin runtime";
     homepage = "https://sunbird.tools/";
-    # license = pkgs.lib.licenses.unfree;
+    license = pkgs.lib.licenses.unfree;
     sourceProvenance = [ pkgs.lib.sourceTypes.binaryNativeCode ];
     mainProgram = "sunbird";
     platforms = [ "x86_64-linux" ];
