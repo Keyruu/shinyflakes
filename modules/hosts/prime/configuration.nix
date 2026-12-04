@@ -1,8 +1,16 @@
 { den, ... }:
 {
   den.aspects.prime.nixos =
-    { config, pkgs, ... }:
     {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
+    {
+      # Avoid compiling the Nix CLI wrapper on prime during Comin updates.
+      iets.classic.enable = lib.mkForce false;
+
       sops = {
         secrets = {
           cloudflare = { };
