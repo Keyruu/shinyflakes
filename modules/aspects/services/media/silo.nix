@@ -124,7 +124,7 @@
                   TZ = "Europe/Berlin";
                   SILO_PUBLIC_URL = "https://${domain}";
                   SILO_PLUGINS_FILE = "/run/silo-provisioning/plugins.json";
-                  # mentat's nginx is the only ingress. Published ports reach the
+                  # glass's nginx is the only ingress. Published ports reach the
                   # container from the podman network gateway, not 127.0.0.1, so
                   # without this silo ignores X-Forwarded-Proto and sees every
                   # app sign-in as http:// instead of the https public URL.

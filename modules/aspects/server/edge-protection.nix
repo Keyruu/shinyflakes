@@ -2,10 +2,9 @@
 # + caddy geoblock snippet + fail2ban jail for jellyfin auth failures
 # seen through caddy's JSON access log.
 #
-# Bans happen here, not on mentat: backends only ever see prime's mesh IP
-# (10.67.0.1), so banning on mentat would lock out the wrong clients.
+# Bans happen here, not on glass: backends only ever see shard's mesh IP
+# (10.67.0.1), so banning on glass would lock out the wrong clients.
 #
-# Replaces nix/hosts/prime/modules/edge-protection.nix.
 { ... }:
 {
   den.aspects.server.edge-protection = {

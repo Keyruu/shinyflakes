@@ -104,10 +104,10 @@
                   nixd = {
                     options = {
                       nixos = {
-                        expr = "(builtins.getFlake \"${config.home.homeDirectory}/shinyflakes\").nixosConfigurations.mentat.options";
+                        expr = "(builtins.getFlake \"git+file://${config.home.homeDirectory}/shinyflakes?submodules=1\").nixosConfigurations.glass.options";
                       };
                       home_manager = {
-                        expr = "(builtins.getFlake \"${config.home.homeDirectory}/shinyflakes\").nixosConfigurations.muadib.options.home-manager.users.type.getSubOptions []";
+                        expr = "(builtins.getFlake \"git+file://${config.home.homeDirectory}/shinyflakes?submodules=1\").nixosConfigurations.blow.options.home-manager.users.type.getSubOptions []";
                       };
                     };
                     diagnostic = {

@@ -7,7 +7,7 @@
 # disko, so a disko run never reformats it.
 { ... }:
 {
-  den.aspects.prime.nixos = {
+  den.aspects.shard.nixos = {
     fileSystems."/nix" = {
       device = "/dev/disk/by-label/nixstore";
       fsType = "ext4";

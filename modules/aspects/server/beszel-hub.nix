@@ -47,12 +47,12 @@
             beszelConfig = {
               systems = [
                 {
-                  name = "prime";
+                  name = "shard";
                   host = "10.67.0.1";
                   port = 45876;
                 }
                 {
-                  name = "mentat";
+                  name = "glass";
                   host = "127.0.0.1";
                   port = 45876;
                 }

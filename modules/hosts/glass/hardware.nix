@@ -3,7 +3,7 @@
 # to /etc/nixos/configuration.nix instead.
 { ... }:
 {
-  den.aspects.mentat.nixos =
+  den.aspects.glass.nixos =
     {
       config,
       lib,

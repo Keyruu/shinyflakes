@@ -20,8 +20,8 @@
           };
           resticServerPassword = { };
           resticB2Password = { };
-          b2MentatResticAccessKey = { };
-          b2MentatResticSecretKey = { };
+          b2GlassResticAccessKey = { };
+          b2GlassResticSecretKey = { };
         };
         templates = {
           "resticRepo".content =
@@ -32,8 +32,8 @@
               RESTIC_FROM_PASSWORD_FILE=${config.sops.secrets.resticPassword.path}
               RESTIC_REPOSITORY=s3:https://s3.eu-central-003.backblazeb2.com/keyruu-restic-backup/restic
               RESTIC_PASSWORD_FILE=${config.sops.secrets.resticB2Password.path}
-              AWS_ACCESS_KEY_ID=${config.sops.placeholder.b2MentatResticAccessKey}
-              AWS_SECRET_ACCESS_KEY=${config.sops.placeholder.b2MentatResticSecretKey}
+              AWS_ACCESS_KEY_ID=${config.sops.placeholder.b2GlassResticAccessKey}
+              AWS_SECRET_ACCESS_KEY=${config.sops.placeholder.b2GlassResticSecretKey}
             '';
         };
       };

@@ -117,13 +117,13 @@
                             ];
                             default = "nginx";
                           };
-                          # Opt-in to the `public-proxy` quirk on prime. Set
+                          # Opt-in to the `public-proxy` quirk on shard. Set
                           # this on a service whose internal proxy is nginx
                           # (`server = "nginx"`) but also needs public
-                          # exposure via prime's caddy — the service's own
-                          # nginx handles mesh-internal routing, prime's
+                          # exposure via shard's caddy — the service's own
+                          # nginx handles mesh-internal routing, shard's
                           # caddy sits in front for the public internet.
-                          # Same-host caddy services (running on prime itself)
+                          # Same-host caddy services (running on shard itself)
                           # leave this false; the inline caddy consumer
                           # below handles them.
                           public = lib.mkOption {
@@ -131,7 +131,7 @@
                             default = false;
                             description = ''
                               Also expose this nginx-proxied service via
-                              prime's caddy (public internet). Emits a
+                              shard's caddy (public internet). Emits a
                               `public-proxy` quirk entry. Requires
                               `proxy.server = "nginx"`.
                             '';
@@ -327,7 +327,7 @@
                           # authelia's `identity_providers.oidc.claims_policies`
                           # block). The policy declaration itself stays inline
                           # in authelia.nix since it's authelia-side config
-                          # (prime-only) and may diverge per-service.
+                          # (shard-only) and may diverge per-service.
                           claimsPolicy = lib.mkOption {
                             type = lib.types.nullOr lib.types.str;
                             default = null;
@@ -392,7 +392,7 @@
                 }
                 {
                   assertion = cfg.proxy.public -> cfg.proxy.server == "nginx";
-                  message = "services.my.${name}: proxy.public requires proxy.server = \"nginx\" (caddy-proxied services are exposed via the inline caddy consumer; nginx-proxied services need prime's caddy in front).";
+                  message = "services.my.${name}: proxy.public requires proxy.server = \"nginx\" (caddy-proxied services are exposed via the inline caddy consumer; nginx-proxied services need shard's caddy in front).";
                 }
                 {
                   assertion = cfg.proxy.public -> cfg.port != null;
@@ -562,9 +562,9 @@
         }:
         # Emit only for nginx-proxied services that explicitly opt in via
         # `proxy.public = true`. These services run their own nginx (internal
-        # routing on the service's host) AND need public exposure via prime's
+        # routing on the service's host) AND need public exposure via shard's
         # caddy. Same-host caddy services (liwan, koito, anything else on
-        # prime) are handled by the inline caddy consumer below and must
+        # shard) are handled by the inline caddy consumer below and must
         # NOT set `proxy.public = true`.
         lib.mapAttrsToList
           (

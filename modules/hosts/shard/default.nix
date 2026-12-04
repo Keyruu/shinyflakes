@@ -3,9 +3,9 @@
   ...
 }:
 {
-  den.hosts.x86_64-linux.prime.users.root.classes = [ ];
+  den.hosts.x86_64-linux.shard.users.root.classes = [ ];
 
-  den.aspects.prime = {
+  den.aspects.shard = {
     nixos = { ... }: {
       services.mesh.ip = "10.67.0.1";
     };
@@ -30,7 +30,7 @@
       den.aspects.server.blog-redirects
       den.aspects.services.cockpit
 
-      # Stacks running on prime.
+      # Stacks running on shard.
       den.aspects.services.gotify
       den.aspects.services.liwan
       den.aspects.services.multi-scrobbler

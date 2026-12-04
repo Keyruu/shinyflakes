@@ -2,13 +2,24 @@
 {
   imports = [ ./modules/dns.nix ];
 
+  moved = [
+    {
+      from = "cloudflare_dns_record.a-sleipnir-keyruu-de";
+      to = "cloudflare_dns_record.a-shard-keyruu-de";
+    }
+    {
+      from = "cloudflare_dns_record.cname-sleipnir-peeraten-net";
+      to = "cloudflare_dns_record.cname-shard-peeraten-net";
+    }
+  ];
+
   cloudflare.zones = {
     "keyruu.de" = {
       zoneId = lib.tfRef "cloudflare_zone.keyruu-de.id";
       records = {
         a = {
-          sleipnir = {
-            content = lib.tfRef "hcloud_server.sleipnir.ipv4_address";
+          shard = {
+            content = lib.tfRef "hcloud_server.shard.ipv4_address";
             proxied = false;
             cnames = [
               "sorryihavetodothis"
@@ -20,7 +31,6 @@
               "fm"
               "scrobble"
               "oblivion"
-              "prime"
               "notify"
               "cache"
               "a"
@@ -33,7 +43,7 @@
 
         cname = {
           "pds" = {
-            content = "sleipnir.keyruu.de";
+            content = "shard.keyruu.de";
             proxied = true;
           };
           "key1._domainkey" = {
@@ -53,7 +63,7 @@
             proxied = false;
           };
           "*.karaoke" = {
-            content = "sleipnir.keyruu.de";
+            content = "shard.keyruu.de";
             proxied = false;
           };
         };
@@ -105,8 +115,8 @@
     "peeraten.net" = {
       zoneId = lib.tfRef "cloudflare_zone.peeraten-net.id";
       records.cname = {
-        sleipnir = {
-          content = "sleipnir.keyruu.de";
+        shard = {
+          content = "shard.keyruu.de";
           proxied = false;
           cnames = [
             "auth"
@@ -122,43 +132,41 @@
           ];
         };
         matrix = {
-          content = "sleipnir.peeraten.net";
+          content = "shard.peeraten.net";
           proxied = false;
         };
         mesh = {
-          content = "sleipnir.peeraten.net";
+          content = "shard.peeraten.net";
           proxied = false;
         };
         livekit = {
-          content = "sleipnir.peeraten.net";
+          content = "shard.peeraten.net";
           proxied = false;
         };
         matrix-rtc = {
-          content = "sleipnir.peeraten.net";
+          content = "shard.peeraten.net";
           proxied = false;
         };
         turn = {
-          content = "sleipnir.peeraten.net";
+          content = "shard.peeraten.net";
           proxied = false;
         };
-        # DNS-only: CF-proxied video streaming is ToS-gray and would hide
-        # client IPs from the fail2ban jail on prime
+        # Keep the client IP visible to the fail2ban jail on shard.
         tv = {
-          content = "sleipnir.peeraten.net";
+          content = "shard.peeraten.net";
           proxied = false;
         };
         "*.tunnel" = {
-          content = "sleipnir.peeraten.net";
+          content = "shard.peeraten.net";
           proxied = false;
         };
-
       };
     };
 
     "buymeaspezi.com" = {
       zoneId = lib.tfRef "cloudflare_zone.buymeaspezi-com.id";
       records = {
-        cname."@".content = "sleipnir.keyruu.de";
+        cname."@".content = "shard.keyruu.de";
 
         txt."@" = {
           spf.content = "v=spf1 +a +mx ?all";

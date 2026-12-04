@@ -4,8 +4,8 @@
       command = "nixd";
       config.nixd = {
         options = {
-          nixos.expr = ''(builtins.getFlake "/home/lucas/shinyflakes").nixosConfigurations.mentat.options'';
-          home_manager.expr = ''(builtins.getFlake "/home/lucas/shinyflakes").nixosConfigurations.muadib.options.home-manager.users.type.getSubOptions []'';
+          nixos.expr = ''(builtins.getFlake "git+file:///home/lucas/shinyflakes?submodules=1").nixosConfigurations.glass.options'';
+          home_manager.expr = ''(builtins.getFlake "git+file:///home/lucas/shinyflakes?submodules=1").nixosConfigurations.blow.options.home-manager.users.type.getSubOptions []'';
         };
         formatting.command = [ "nixfmt" ];
       };

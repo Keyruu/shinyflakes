@@ -1,6 +1,6 @@
 { ... }:
 {
-  den.aspects.mentat = {
+  den.aspects.glass = {
     nixos = { config, ... }: {
       systemd.services.syncthing = {
         after = [ "zfs-encrypted.target" ];
@@ -19,7 +19,7 @@
         };
       };
 
-      services.nginx.virtualHosts."sync-mentat.lab.keyruu.de" = {
+      services.nginx.virtualHosts."sync-glass.lab.keyruu.de" = {
         useACMEHost = "lab.keyruu.de";
         forceSSL = true;
 

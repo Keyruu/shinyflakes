@@ -1,6 +1,6 @@
 { inputs, ... }:
 {
-  den.aspects.mentat.nixos = {
+  den.aspects.glass.nixos = {
     imports = [
       inputs.disko.nixosModules.disko
     ];

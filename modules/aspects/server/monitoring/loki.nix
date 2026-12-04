@@ -53,7 +53,7 @@
         };
       };
 
-      # Scraped on the host running loki (mentat). The quirk only fires when
+      # Scraped on the host running loki (glass). The quirk only fires when
       # this aspect is included, so no host without loki sees the entry.
       scrape =
         { config, ... }:

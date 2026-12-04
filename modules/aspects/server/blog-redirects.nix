@@ -1,5 +1,5 @@
 # oblivion.keyruu.de — static redirects to keyruu.de/blog for old
-# Hugo paths and tag pages. Replaces nix/hosts/prime/modules/blog-redirects.nix.
+# Hugo paths and tag pages.
 { ... }:
 {
   den.aspects.server.blog-redirects = {

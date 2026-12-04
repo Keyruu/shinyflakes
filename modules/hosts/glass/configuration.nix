@@ -1,6 +1,6 @@
 { ... }:
 {
-  den.aspects.mentat.nixos =
+  den.aspects.glass.nixos =
     {
       pkgs,
       modulesPath,
@@ -25,7 +25,7 @@
 
       boot.kernelPackages = pkgs.linuxPackages_6_18;
 
-      # mentat is the build machine + harmonia cache: root the zellij fork and its
+      # glass is the build machine + harmonia cache: root the zellij fork and its
       # crane deps so daily nix-gc doesn't force a full ~14min rebuild
       system.extraDependencies = [
         pkgs.zellij

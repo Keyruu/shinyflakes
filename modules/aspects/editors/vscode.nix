@@ -184,7 +184,8 @@
               };
               "options" = {
                 "nixos" = {
-                  "expr" = "(builtins.getFlake \"/home/lucas/shinyflakes\").nixosConfigurations.sleipnir.options";
+                  "expr" =
+                    "(builtins.getFlake \"git+file:///home/lucas/shinyflakes?submodules=1\").nixosConfigurations.shard.options";
                 };
                 "home-manager" = {
                   "expr" =

@@ -1,6 +1,6 @@
 { den, ... }:
 {
-  den.aspects.prime.nixos =
+  den.aspects.shard.nixos =
     {
       config,
       lib,
@@ -8,7 +8,7 @@
       ...
     }:
     {
-      # Avoid compiling the Nix CLI wrapper on prime during Comin updates.
+      # Avoid compiling the Nix CLI wrapper on shard during Comin updates.
       iets.classic.enable = lib.mkForce false;
 
       sops = {
@@ -17,7 +17,7 @@
           resticServerPassword = { };
         };
         templates."resticRepo".content =
-          "rest:http://lucas:${config.sops.placeholder.resticServerPassword}@${den.people.lucas.devices.mentat.ip}:8004/restic";
+          "rest:http://lucas:${config.sops.placeholder.resticServerPassword}@${den.people.lucas.devices.glass.ip}:8004/restic";
       };
 
       networking = {
@@ -49,12 +49,12 @@
           logs = {
             enable = true;
             instance = "10.67.0.1";
-            lokiAddress = "http://${den.people.lucas.devices.mentat.ip}:3030";
+            lokiAddress = "http://${den.people.lucas.devices.glass.ip}:3030";
           };
         };
         restic.defaults = {
           repoFile = config.sops.templates."resticRepo".path;
-          # prevent lock collisions with mentat
+          # prevent lock collisions with glass
           hour = 3;
         };
       };

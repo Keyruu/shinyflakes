@@ -1,11 +1,11 @@
 { lib, ... }:
 {
   den.aspects.server.public-proxy = {
-    # Cross-host reverse-proxy routes for prime — services running on
-    # *other* hosts (typically mentat) that opt in via `proxy.public = true`
-    # are routed through prime's caddy to the producing host's mesh IP.
+    # Cross-host reverse-proxy routes for shard — services running on
+    # *other* hosts (typically glass) that opt in via `proxy.public = true`
+    # are routed through shard's caddy to the producing host's mesh IP.
     #
-    # Same-host caddy services (liwan, koito, anything else on prime)
+    # Same-host caddy services (liwan, koito, anything else on shard)
     # leave `proxy.public = false` and are written by the inline caddy
     # consumer in modules/aspects/options/my/services.nix.
     nixos =
@@ -16,7 +16,7 @@
         # Defense-in-depth: even though the emitter only produces entries
         # for services that explicitly opt in via `proxy.public`, skip
         # entries whose producing host is the consumer itself. Catches the
-        # edge case where someone sets `proxy.public = true` on a prime-
+        # edge case where someone sets `proxy.public = true` on a shard-
         # hosted service by mistake (mesh IP routing back to self breaks).
         crossHost = entry: entry.hostIp != null && entry.hostIp != ownIp;
 

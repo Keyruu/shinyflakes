@@ -1,18 +1,18 @@
-# Bespoke reverse-proxy routes for prime — coraza waf rules with custom
+# Bespoke reverse-proxy routes for shard — coraza waf rules with custom
 # directives on git.keyruu.de, geoblock + websocket splits on tv/hass,
 # authelia forward-auth on status.peeraten.net, and plain cloudflare-only
 # reverse proxies for the rest.
 #
 # These routes are too custom for the public-proxy quirk consumer to
 # generate (no data field for waf directives / geoblock). Simple routes
-# (requests, etc.) also exist in this file to keep prime's
+# (requests, etc.) also exist in this file to keep shard's
 # public surface in one place — public-proxy quirk consumer would also
 # generate them, both end up at the same vhost key (deep merge).
 #
-# Replaces nix/hosts/prime/modules/proxy.nix.
-{ lib, ... }:
+
+{ ... }:
 let
-  mentat = "10.67.0.2";
+  glass = "10.67.0.2";
   karaokeDomain = "einfachnextlevel.karaoke.keyruu.de";
 in
 {
@@ -26,38 +26,38 @@ in
           extraConfig = ''
             import coraza-waf
             import cloudflare-only
-            reverse_proxy http://${mentat}:5055
+            reverse_proxy http://${glass}:5055
           '';
         };
         "calendar.peeraten.net" = {
           extraConfig = ''
             import coraza-waf
             import cloudflare-only
-            reverse_proxy http://${mentat}:5232
+            reverse_proxy http://${glass}:5232
           '';
         };
         "files.keyruu.de" = {
           extraConfig = ''
             import coraza-waf
             import cloudflare-only
-            reverse_proxy http://${mentat}:3210
+            reverse_proxy http://${glass}:3210
           '';
         };
         "cache.keyruu.de" = {
           extraConfig = ''
             import coraza-waf
             import cloudflare-only
-            reverse_proxy http://${mentat}:7384
+            reverse_proxy http://${glass}:7384
           '';
         };
         "${karaokeDomain}" = {
           extraConfig = ''
             import coraza-waf
-            reverse_proxy http://${mentat}:5555
+            reverse_proxy http://${glass}:5555
           '';
         };
 
-        # gatus runs on mentat; authelia forward_auth + waf enforced here on prime
+        # gatus runs on glass; authelia forward_auth + waf enforced here on shard
         "status.peeraten.net" = {
           extraConfig = ''
             import coraza-waf
@@ -68,7 +68,7 @@ in
               copy_headers Remote-User Remote-Groups Remote-Name Remote-Email
             }
 
-            reverse_proxy http://${mentat}:8044
+            reverse_proxy http://${glass}:8044
           '';
         };
 
@@ -144,7 +144,7 @@ in
               `
             }
             import cloudflare-only
-            reverse_proxy http://${mentat}:3004 {
+            reverse_proxy http://${glass}:3004 {
               header_up X-Real-Ip {remote_host}
             }
           '';
@@ -156,7 +156,7 @@ in
         "knot.keyruu.de" = {
           extraConfig = ''
             import cloudflare-only
-            reverse_proxy http://${mentat}:5556
+            reverse_proxy http://${glass}:5556
           '';
         };
 
@@ -165,7 +165,7 @@ in
         "spindle.keyruu.de" = {
           extraConfig = ''
             import cloudflare-only
-            reverse_proxy http://${mentat}:6555 {
+            reverse_proxy http://${glass}:6555 {
               flush_interval -1
             }
           '';
@@ -181,11 +181,11 @@ in
             handle @geo-allowed {
               @bulk path_regexp (?i)^/(emby/)?(videos|audio|items/[^/]+/(download|images)|socket)
               handle @bulk {
-                reverse_proxy http://${mentat}:8096
+                reverse_proxy http://${glass}:8096
               }
               handle {
                 import coraza-waf
-                reverse_proxy http://${mentat}:8096
+                reverse_proxy http://${glass}:8096
               }
             }
             handle {
@@ -199,12 +199,12 @@ in
           extraConfig = ''
             import geoblock-de
             handle @geo-allowed {
-              import websocket /api/websocket http://${mentat}:8123
+              import websocket /api/websocket http://${glass}:8123
 
               handle {
                 import coraza-waf
                 import cloudflare-only
-                reverse_proxy http://${mentat}:8123 {
+                reverse_proxy http://${glass}:8123 {
                   header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
                 }
               }
@@ -223,7 +223,7 @@ in
         "music.peeraten.net" = {
           extraConfig = ''
             import cloudflare-only
-            reverse_proxy http://${mentat}:8095 {
+            reverse_proxy http://${glass}:8095 {
               flush_interval -1
             }
           '';

@@ -1,8 +1,8 @@
 {
-  den.aspects.mentat.nixos = {
+  den.aspects.glass.nixos = {
     services.my.cockpit = {
       title = "Cockpit";
-      domain = "mentat.lab.keyruu.de";
+      domain = "glass.lab.keyruu.de";
       proxy.enable = true;
     };
   };

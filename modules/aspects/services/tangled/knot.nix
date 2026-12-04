@@ -29,11 +29,11 @@
             server = {
               hostname = domain;
               admins = [ "did:plc:tslldt2xzl33vemmc7ikjtz7" ];
-              # prime's caddy is the only public entry point and reaches this
-              # over the mesh; 5555 is karaoke on mentat
+              # shard's caddy is the only public entry point and reaches this
+              # over the mesh; 5555 is karaoke on glass
               listen_addr = "${config.services.mesh.ip}:${toString my.port}";
-              # Cloudflare cannot carry SSH and mentat has no public address,
-              # so SSH is LAN-only: knot.lab.keyruu.de resolves to mentat for
+              # Cloudflare cannot carry SSH and glass has no public address,
+              # so SSH is LAN-only: knot.lab.keyruu.de resolves to glass for
               # home clients (blocky), and clone over
               # ssh://git@knot.lab.keyruu.de:2222/<did>/<repo>.
               ssh_listen_addr = "[::]:2222";
@@ -49,7 +49,7 @@
             # proxy hop or appview
             homepage.path = "${./homepage.html}";
             xrpc = {
-              # prime's caddy is the only hop in front of the knot
+              # shard's caddy is the only hop in front of the knot
               trusted_proxy_header = "x-forwarded-for";
               trusted_proxies = [ "10.67.0.1" ];
             };

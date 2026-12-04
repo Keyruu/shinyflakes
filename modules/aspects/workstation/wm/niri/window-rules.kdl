@@ -125,7 +125,7 @@ window-rule {
 window-rule {
     match app-id=r#"^Slack$"#
     match app-id=r#"^signal$"#
-    match app-id=r#"^vesktop$"#
+    match app-id=r#"^com\.discord\.libdiscord$"#
     match app-id=r#"^fluffychat$"#
     match app-id=r#"^Element$"#
     match app-id=r#"^cinny$"#
@@ -145,7 +145,7 @@ window-rule {
 window-rule {
     match app-id=r#"^1password$"#
     match app-id=r#"^signal$"#
-    match app-id=r#"^vesktop$"#
+    match app-id=r#"^com\.discord\.libdiscord$"#
     match app-id=r#"^fluffychat$"#
     block-out-from "screencast"
 }

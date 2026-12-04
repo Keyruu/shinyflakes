@@ -22,7 +22,7 @@
             IdentityFile = "~/.ssh/dash0_ed25519";
             IdentitiesOnly = true;
           };
-          "prime" = {
+          "shard" = {
             HostName = "168.119.225.165";
             User = "root";
             Compression = true;

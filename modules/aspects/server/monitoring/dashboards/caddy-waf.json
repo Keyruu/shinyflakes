@@ -33,7 +33,11 @@
       "datasource": "Loki",
       "gridPos": { "h": 4, "w": 4, "x": 0, "y": 1 },
       "options": {
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
         "textMode": "auto",
         "colorMode": "value",
         "graphMode": "area",
@@ -58,7 +62,7 @@
         {
           "refId": "A",
           "datasource": "Loki",
-          "expr": "sum(count_over_time({hostname=\"prime\", unit=\"caddy.service\"} |= \"Coraza:\" [$__range]))",
+          "expr": "sum(count_over_time({hostname=\"shard\", unit=\"caddy.service\"} |= \"Coraza:\" [$__range]))",
           "instant": true
         }
       ]
@@ -70,20 +74,30 @@
       "datasource": "Loki",
       "gridPos": { "h": 4, "w": 4, "x": 4, "y": 1 },
       "options": {
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
         "textMode": "auto",
         "colorMode": "value",
         "graphMode": "none"
       },
       "fieldConfig": {
-        "defaults": { "unit": "short", "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] } },
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "blue", "value": null }]
+          }
+        },
         "overrides": []
       },
       "targets": [
         {
           "refId": "A",
           "datasource": "Loki",
-          "expr": "count(count by (rule_id) (count_over_time({hostname=\"prime\", unit=\"caddy.service\"} |= \"Coraza:\" | regexp `\\[id \\\\\"(?P<rule_id>\\d+)\\\\\"\\]` [$__range])))",
+          "expr": "count(count by (rule_id) (count_over_time({hostname=\"shard\", unit=\"caddy.service\"} |= \"Coraza:\" | regexp `\\[id \\\\\"(?P<rule_id>\\d+)\\\\\"\\]` [$__range])))",
           "instant": true
         }
       ]
@@ -95,20 +109,30 @@
       "datasource": "Loki",
       "gridPos": { "h": 4, "w": 4, "x": 8, "y": 1 },
       "options": {
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
         "textMode": "auto",
         "colorMode": "value",
         "graphMode": "none"
       },
       "fieldConfig": {
-        "defaults": { "unit": "short", "thresholds": { "mode": "absolute", "steps": [{ "color": "purple", "value": null }] } },
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "purple", "value": null }]
+          }
+        },
         "overrides": []
       },
       "targets": [
         {
           "refId": "A",
           "datasource": "Loki",
-          "expr": "count(count by (client_ip) (count_over_time({hostname=\"prime\", unit=\"caddy.service\"} |= \"Coraza:\" | regexp `\\[client \\\\\"(?P<client_ip>[^\\\\\"\\\\]+)\\\\\"\\]` [$__range])))",
+          "expr": "count(count by (client_ip) (count_over_time({hostname=\"shard\", unit=\"caddy.service\"} |= \"Coraza:\" | regexp `\\[client \\\\\"(?P<client_ip>[^\\\\\"\\\\]+)\\\\\"\\]` [$__range])))",
           "instant": true
         }
       ]
@@ -132,20 +156,48 @@
           "unit": "short"
         },
         "overrides": [
-          { "matcher": { "id": "byName", "options": "critical" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } }] },
-          { "matcher": { "id": "byName", "options": "warning" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "yellow" } }] },
-          { "matcher": { "id": "byName", "options": "notice" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "blue" } }] }
+          {
+            "matcher": { "id": "byName", "options": "critical" },
+            "properties": [
+              {
+                "id": "color",
+                "value": { "mode": "fixed", "fixedColor": "red" }
+              }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "warning" },
+            "properties": [
+              {
+                "id": "color",
+                "value": { "mode": "fixed", "fixedColor": "yellow" }
+              }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "notice" },
+            "properties": [
+              {
+                "id": "color",
+                "value": { "mode": "fixed", "fixedColor": "blue" }
+              }
+            ]
+          }
         ]
       },
       "options": {
-        "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["sum"] },
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": ["sum"]
+        },
         "tooltip": { "mode": "multi", "sort": "desc" }
       },
       "targets": [
         {
           "refId": "A",
           "datasource": "Loki",
-          "expr": "sum by (severity) (count_over_time({hostname=\"prime\", unit=\"caddy.service\"} |= \"Coraza:\" | regexp `\\[severity \\\\\"(?P<severity>\\w+)\\\\\"\\]` [$__interval]))",
+          "expr": "sum by (severity) (count_over_time({hostname=\"shard\", unit=\"caddy.service\"} |= \"Coraza:\" | regexp `\\[severity \\\\\"(?P<severity>\\w+)\\\\\"\\]` [$__interval]))",
           "legendFormat": "{{severity}}"
         }
       ]
@@ -172,15 +224,28 @@
       "fieldConfig": {
         "defaults": {},
         "overrides": [
-          { "matcher": { "id": "byName", "options": "Hits" }, "properties": [{ "id": "displayName", "value": "Hits" }, { "id": "unit", "value": "short" }, { "id": "custom.width", "value": 100 }] },
-          { "matcher": { "id": "byName", "options": "rule_id" }, "properties": [{ "id": "displayName", "value": "Rule ID" }, { "id": "type", "value": "string" }] }
+          {
+            "matcher": { "id": "byName", "options": "Hits" },
+            "properties": [
+              { "id": "displayName", "value": "Hits" },
+              { "id": "unit", "value": "short" },
+              { "id": "custom.width", "value": 100 }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "rule_id" },
+            "properties": [
+              { "id": "displayName", "value": "Rule ID" },
+              { "id": "type", "value": "string" }
+            ]
+          }
         ]
       },
       "targets": [
         {
           "refId": "A",
           "datasource": "Loki",
-          "expr": "topk(15, sum by (rule_id) (count_over_time({hostname=\"prime\", unit=\"caddy.service\"} |= \"Coraza:\" | regexp `\\[id \\\\\"(?P<rule_id>\\d+)\\\\\"\\]` [$__range])))",
+          "expr": "topk(15, sum by (rule_id) (count_over_time({hostname=\"shard\", unit=\"caddy.service\"} |= \"Coraza:\" | regexp `\\[id \\\\\"(?P<rule_id>\\d+)\\\\\"\\]` [$__range])))",
           "instant": true,
           "format": "table"
         }
@@ -212,15 +277,28 @@
       "fieldConfig": {
         "defaults": {},
         "overrides": [
-          { "matcher": { "id": "byName", "options": "Hits" }, "properties": [{ "id": "displayName", "value": "Hits" }, { "id": "unit", "value": "short" }, { "id": "custom.width", "value": 100 }] },
-          { "matcher": { "id": "byName", "options": "client_ip" }, "properties": [{ "id": "displayName", "value": "Client IP" }, { "id": "type", "value": "string" }] }
+          {
+            "matcher": { "id": "byName", "options": "Hits" },
+            "properties": [
+              { "id": "displayName", "value": "Hits" },
+              { "id": "unit", "value": "short" },
+              { "id": "custom.width", "value": 100 }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "client_ip" },
+            "properties": [
+              { "id": "displayName", "value": "Client IP" },
+              { "id": "type", "value": "string" }
+            ]
+          }
         ]
       },
       "targets": [
         {
           "refId": "A",
           "datasource": "Loki",
-          "expr": "topk(15, sum by (client_ip) (count_over_time({hostname=\"prime\", unit=\"caddy.service\"} |= \"Coraza:\" | regexp `\\[client \\\\\"(?P<client_ip>[^\\\\\"\\\\]+)\\\\\"\\]` [$__range])))",
+          "expr": "topk(15, sum by (client_ip) (count_over_time({hostname=\"shard\", unit=\"caddy.service\"} |= \"Coraza:\" | regexp `\\[client \\\\\"(?P<client_ip>[^\\\\\"\\\\]+)\\\\\"\\]` [$__range])))",
           "instant": true,
           "format": "table"
         }
@@ -252,15 +330,28 @@
       "fieldConfig": {
         "defaults": {},
         "overrides": [
-          { "matcher": { "id": "byName", "options": "Hits" }, "properties": [{ "id": "displayName", "value": "Hits" }, { "id": "unit", "value": "short" }, { "id": "custom.width", "value": 100 }] },
-          { "matcher": { "id": "byName", "options": "target_uri" }, "properties": [{ "id": "displayName", "value": "URI" }, { "id": "type", "value": "string" }] }
+          {
+            "matcher": { "id": "byName", "options": "Hits" },
+            "properties": [
+              { "id": "displayName", "value": "Hits" },
+              { "id": "unit", "value": "short" },
+              { "id": "custom.width", "value": 100 }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "target_uri" },
+            "properties": [
+              { "id": "displayName", "value": "URI" },
+              { "id": "type", "value": "string" }
+            ]
+          }
         ]
       },
       "targets": [
         {
           "refId": "A",
           "datasource": "Loki",
-          "expr": "topk(15, sum by (target_uri) (count_over_time({hostname=\"prime\", unit=\"caddy.service\"} |= \"Coraza:\" | regexp `\\[uri \\\\\"(?P<target_uri>[^\\\\\"\\\\]+)\\\\\"\\]` [$__range])))",
+          "expr": "topk(15, sum by (target_uri) (count_over_time({hostname=\"shard\", unit=\"caddy.service\"} |= \"Coraza:\" | regexp `\\[uri \\\\\"(?P<target_uri>[^\\\\\"\\\\]+)\\\\\"\\]` [$__range])))",
           "instant": true,
           "format": "table"
         }
@@ -306,7 +397,7 @@
         {
           "refId": "A",
           "datasource": "Loki",
-          "expr": "{hostname=\"prime\", unit=\"caddy.service\"} |= \"Coraza:\""
+          "expr": "{hostname=\"shard\", unit=\"caddy.service\"} |= \"Coraza:\""
         }
       ]
     }

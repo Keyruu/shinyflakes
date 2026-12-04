@@ -4,19 +4,19 @@ let
 in
 {
   den.quirks.dashboard = {
-    description = "Service dashboard cards for prime's HTML UI";
+    description = "Service dashboard cards for shard's HTML UI";
   };
   den.quirks.monitor = {
-    description = "Service health checks for mentat's gatus";
+    description = "Service health checks for glass's gatus";
   };
   den.quirks.scrape = {
-    description = "Service metrics endpoints for mentat's prometheus";
+    description = "Service metrics endpoints for glass's prometheus";
   };
   den.quirks.public-proxy = {
-    description = "Service reverse-proxy entries for prime's caddy";
+    description = "Service reverse-proxy entries for shard's caddy";
   };
   den.quirks.oidc-config = {
-    description = "OIDC client config for prime's authelia";
+    description = "OIDC client config for shard's authelia";
   };
 
   # i couldn't get withProvenance working :(

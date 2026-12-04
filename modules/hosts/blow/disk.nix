@@ -1,14 +1,14 @@
 { inputs, ... }: {
-  den.aspects.carryall.nixos = {
+  den.aspects.blow.nixos = {
     imports = [
       inputs.disko.nixosModules.disko
     ];
 
     disko.devices = {
       disk = {
-        nvme0n1 = {
+        main = {
           type = "disk";
-          device = "/dev/nvme0n1";
+          device = "/dev/disk/by-id/ata-Samsung_SSD_870_EVO_1TB_S75CNX0X516216Y";
           content = {
             type = "gpt";
             partitions = {
@@ -101,5 +101,6 @@
 
     fileSystems."/persist".neededForBoot = true;
     fileSystems."/var/log".neededForBoot = true;
+    fileSystems."/home".neededForBoot = true;
   };
 }

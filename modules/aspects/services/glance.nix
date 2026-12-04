@@ -1,7 +1,8 @@
 { ... }:
 {
   den.aspects.services.glance = {
-    nixos = { config, lib, ... }:
+    nixos =
+      { config, lib, ... }:
       let
         my = config.services.my.glance;
 
@@ -193,7 +194,7 @@
                         servers = [
                           {
                             type = "local";
-                            name = "Mentat";
+                            name = "Glass";
                             hide-swap = false;
                             hide-mountpoints-by-default = false;
                             mountpoints = {
@@ -212,7 +213,7 @@
                         sites = [
                           {
                             title = "Cockpit";
-                            url = "https://mentat.lab.keyruu.de";
+                            url = "https://glass.lab.keyruu.de";
                             icon = "si:red-hat";
                           }
                           {
@@ -235,7 +236,7 @@
                             links = [
                               {
                                 title = "Cockpit";
-                                url = "https://mentat.lab.keyruu.de";
+                                url = "https://glass.lab.keyruu.de";
                                 icon = "si:red-hat";
                                 same-tab = false;
                               }

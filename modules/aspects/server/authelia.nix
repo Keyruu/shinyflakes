@@ -45,7 +45,7 @@ in
   # declarations, cors.allowed_origins, …) stay as global settings below.
   # Per-service `claims_policy` client references go through the schema
   # (see karakeep for an example); the policy declarations themselves stay
-  # inline because authelia-side config is prime-only.
+  # inline because authelia-side config is shard-only.
   den.aspects.server.authelia = {
     nixos =
       {
@@ -168,7 +168,7 @@ in
                 # The client reference (`claims_policy = "karakeep"`) is set via the
                 # `oidc-config` quirk entry in karakeep's services.my.oidc.claimsPolicy.
                 # The policy declaration itself stays inline because authelia-side
-                # config is prime-only.
+                # config is shard-only.
                 # see https://www.authelia.com/integration/openid-connect/clients/karakeep/
                 claims_policies.karakeep.id_token = [ "email" ];
 

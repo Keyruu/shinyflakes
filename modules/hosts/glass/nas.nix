@@ -1,6 +1,6 @@
 { ... }:
 {
-  den.aspects.mentat = {
+  den.aspects.glass = {
     nixos = { pkgs, self', ... }: {
       boot = {
         supportedFilesystems = [ "zfs" ];

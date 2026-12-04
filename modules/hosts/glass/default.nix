@@ -3,10 +3,10 @@
   ...
 }:
 {
-  # Mentat: home server. Mesh server, ZFS NAS, runs every self-hosted service.
-  den.hosts.x86_64-linux.mentat.users.root.classes = [ ];
+  # Glass: home server. Mesh server, ZFS NAS, runs every self-hosted service.
+  den.hosts.x86_64-linux.glass.users.root.classes = [ ];
 
-  den.aspects.mentat = {
+  den.aspects.glass = {
     includes = [
       den.aspects.roles.server
 

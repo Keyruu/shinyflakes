@@ -1,6 +1,6 @@
 { den, ... }:
 {
-  den.aspects.mentat.nixos =
+  den.aspects.glass.nixos =
     { config, lib, ... }:
     let
       inherit (config.services) mesh;
@@ -41,7 +41,7 @@
         "net.ipv6.conf.all.forwarding" = 1;
       };
 
-      sops.secrets.mentatMeshKey = {
+      sops.secrets.glassMeshKey = {
         mode = "0600";
       };
 
@@ -59,7 +59,7 @@
       networking.wg-quick.interfaces = {
         "${mesh.interface}" = {
           address = [ "${mesh.ip}/24" ];
-          privateKeyFile = config.sops.secrets.mentatMeshKey.path;
+          privateKeyFile = config.sops.secrets.glassMeshKey.path;
 
           peers = [
             {

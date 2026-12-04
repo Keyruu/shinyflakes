@@ -1,6 +1,6 @@
-# Static webpages served by prime — homepage + buymeaspezi.
+# Static webpages served by shard — homepage + buymeaspezi.
 # Each vhost root is the package from a sibling flake input
-# (homepage repo, buymeaspezi repo). Replaces nix/hosts/prime/modules/webpages.nix.
+# (homepage repo, buymeaspezi repo).
 #
 # self'.X = this flake's packages; inputs'.X = flake input's outputs.
 # homepage + buymeaspezi are flake inputs with their own packages.

@@ -4,7 +4,7 @@
     nixos =
       { config, lib, ... }:
       let
-        mentat = "192.168.100.7";
+        glass = "192.168.100.7";
         desktop = "192.168.100.32";
         router = "192.168.100.1";
 
@@ -46,7 +46,7 @@
           settings = {
             ports = {
               dns = [
-                "${mentat}:53"
+                "${glass}:53"
                 "${config.services.mesh.ip}:53"
               ];
               http = apiPort;
@@ -71,12 +71,12 @@
 
             customDNS.mapping = {
               # covers monitoring.lab.keyruu.de and every other *.lab.keyruu.de
-              "lab.keyruu.de" = mentat;
-              "port.peeraten.net" = mentat;
-              "files.keyruu.de" = mentat;
-              "cache.keyruu.de" = mentat;
-              "hass.peeraten.net" = mentat;
-              "tv.peeraten.net" = mentat;
+              "lab.keyruu.de" = glass;
+              "port.peeraten.net" = glass;
+              "files.keyruu.de" = glass;
+              "cache.keyruu.de" = glass;
+              "hass.peeraten.net" = glass;
+              "tv.peeraten.net" = glass;
 
               "home.zimtix.de" = desktop;
               "plex.zimtix.de" = desktop;

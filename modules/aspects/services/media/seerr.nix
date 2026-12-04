@@ -1,7 +1,13 @@
 { ... }:
 {
   den.aspects.services.media.seerr = {
-    nixos = { config, pkgs, lib, ... }:
+    nixos =
+      {
+        config,
+        pkgs,
+        lib,
+        ...
+      }:
       let
         my = config.services.my.seerr;
         settings = "${my.stack.path}/config/settings.json";
@@ -198,7 +204,7 @@
           };
 
         virtualisation.quadlet.containers.media-gluetun.containerConfig = {
-          # ports live on the netns owner; mesh publish is what prime's proxy targets
+          # ports live on the netns owner; mesh publish is what shard's proxy targets
           publishPorts = [
             "127.0.0.1:${toString my.port}:5055"
             "${config.services.mesh.ip}:${toString my.port}:5055"

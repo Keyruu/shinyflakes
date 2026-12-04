@@ -5,7 +5,7 @@
 {
   # Lucas desktop workstation. AMD, linuxPackages_zen, gaming.
   # Second den-native workstation after carryall.
-  den.hosts.x86_64-linux.muadib = {
+  den.hosts.x86_64-linux.blow = {
     users.lucas = { };
 
     # Desktop: home is the always-on work display, side panel is the
@@ -20,12 +20,12 @@
     };
   };
 
-  den.aspects.muadib = {
+  den.aspects.blow = {
     includes = [
       den.aspects.workstation.gaming
     ];
 
-    nixos = { pkgs, host, ... }: {
+    nixos = {
       nixpkgs.hostPlatform = "x86_64-linux";
 
       fileSystems."/mnt/nvme-2tb" = {

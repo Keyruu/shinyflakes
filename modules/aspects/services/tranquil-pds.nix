@@ -72,7 +72,7 @@
               host = "127.0.0.1";
               # Handles live on the bare domain, not on pds.keyruu.de.
               user_handle_domains = [ "keyruu.de" ];
-              # prime is a 40 GB VPS; the 10 GiB default could fill the disk.
+              # shard is a 40 GB VPS; the 10 GiB default could fill the disk.
               max_blob_size = 1073741824;
             };
 

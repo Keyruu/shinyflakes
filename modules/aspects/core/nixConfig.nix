@@ -25,57 +25,59 @@
       # "unknown" until the host aspect knows its source.
       # system.configurationRevision = "unknown";
 
-      nix = let
-        # tack fetch pins (betterfox, zellij) are plain store paths, not flakes
-        flakes = lib.filterAttrs (_: lib.isAttrs) inputs;
-      in {
-        registry = lib.mapAttrs (_: fl: { flake = fl; }) flakes;
-        nixPath = lib.mapAttrsToList (n: _: "${n}=flake:${n}") flakes;
+      nix =
+        let
+          # tack fetch pins (betterfox, zellij) are plain store paths, not flakes
+          flakes = lib.filterAttrs (_: lib.isAttrs) inputs;
+        in
+        {
+          registry = lib.mapAttrs (_: fl: { flake = fl; }) flakes;
+          nixPath = lib.mapAttrsToList (n: _: "${n}=flake:${n}") flakes;
 
-        settings = {
-          trusted-users = [
-            "root"
-            "@wheel"
-          ];
-          experimental-features = [
-            "nix-command"
-            "flakes"
-          ];
+          settings = {
+            trusted-users = [
+              "root"
+              "@wheel"
+            ];
+            experimental-features = [
+              "nix-command"
+              "flakes"
+            ];
 
-          accept-flake-config = true;
-          allow-import-from-derivation = true;
-          builders-use-substitutes = true;
-          keep-derivations = true;
-          keep-outputs = true;
-          warn-dirty = false;
+            accept-flake-config = true;
+            allow-import-from-derivation = true;
+            builders-use-substitutes = true;
+            keep-derivations = true;
+            keep-outputs = true;
+            warn-dirty = false;
 
-          # https://bmcgee.ie/posts/2023/12/til-how-to-optimise-substitutions-in-nix/
-          max-substitution-jobs = 128;
-          http-connections = 128;
-          max-jobs = "auto";
+            # https://bmcgee.ie/posts/2023/12/til-how-to-optimise-substitutions-in-nix/
+            max-substitution-jobs = 128;
+            http-connections = 128;
+            max-jobs = "auto";
 
-          substituters = [
-            # mentat's harmonia: serves our own builds (zellij fork, packages/).
-            # nix orders by priority, not list position; harmonia defaults to 50, cache.nixos.org is 40
-            "https://cache.keyruu.de?priority=10"
-            "https://cache.numtide.com"
-            "https://vicinae.cachix.org"
-            "https://niri-epireyn.cachix.org"
-            "https://nix-cache.duxlabs.dev"
-          ];
-          trusted-public-keys = [
-            "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
-            "vicinae.cachix.org-1:1kDrfienkGHPYbkpNj1mWTr7Fm1+zcenzgTizIcI3oc="
-            "niri-epireyn.cachix.org-1:tlVyFN7CtsDT+ZcLPS+ekFWeT1X6X4OqvWqbBMyIzFA="
-            "dux-1:lrBykuzHKu9F6WsCbK83C9/uOrfqUY1kflRZtrUcMF0="
-            "cache.keyruu.de:BifJnHe/XQhZmmFwLSZttthsXT4u2/L4aeo0k9zV+Kc="
-          ];
+            substituters = [
+              # glass's harmonia: serves our own builds (zellij fork, packages/).
+              # nix orders by priority, not list position; harmonia defaults to 50, cache.nixos.org is 40
+              "https://cache.keyruu.de?priority=10"
+              "https://cache.numtide.com"
+              "https://vicinae.cachix.org"
+              "https://niri-epireyn.cachix.org"
+              "https://nix-cache.duxlabs.dev"
+            ];
+            trusted-public-keys = [
+              "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
+              "vicinae.cachix.org-1:1kDrfienkGHPYbkpNj1mWTr7Fm1+zcenzgTizIcI3oc="
+              "niri-epireyn.cachix.org-1:tlVyFN7CtsDT+ZcLPS+ekFWeT1X6X4OqvWqbBMyIzFA="
+              "dux-1:lrBykuzHKu9F6WsCbK83C9/uOrfqUY1kflRZtrUcMF0="
+              "cache.keyruu.de:BifJnHe/XQhZmmFwLSZttthsXT4u2/L4aeo0k9zV+Kc="
+            ];
+          };
+          extraOptions = ''
+            # Ensure we can still build when a binary cache is not accessible
+            fallback = true
+          '';
         };
-        extraOptions = ''
-          # Ensure we can still build when a binary cache is not accessible
-          fallback = true
-        '';
-      };
     };
   };
 }

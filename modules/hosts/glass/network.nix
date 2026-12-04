@@ -1,6 +1,6 @@
 { ... }:
 {
-  den.aspects.mentat.nixos = { ... }: {
+  den.aspects.glass.nixos = { ... }: {
     networking = {
       firewall = {
         enable = true;
