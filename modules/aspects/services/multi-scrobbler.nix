@@ -56,7 +56,7 @@
 
             containers.multi-scrobbler.containerConfig = {
               user = "65532:65532";
-              image = "ghcr.io/foxxmd/multi-scrobbler:0.21.2";
+              image = "ghcr.io/foxxmd/multi-scrobbler:0.21.4";
               publishPorts = [ "127.0.0.1:${toString my.port}:9078" ];
               volumes = [ "${my.stack.path}/config:/config" ];
               environments = {
