@@ -13,8 +13,7 @@
         sops.secrets = {
           multiScrobblerKoitoToken = { };
           multiScrobblerListenBrainzToken = { };
-          multiScrobblerLastfmApiKey = { };
-          multiScrobblerLastfmSharedSecret = { };
+          multiScrobblerListenBrainzUserToken = { };
         };
 
         sops.templates."multi-scrobbler.env" = {
@@ -27,13 +26,12 @@
             LZE_ID=listenbrainz-endpoint
             LZE_ENABLE=true
             LZE_TOKEN=${config.sops.placeholder.multiScrobblerListenBrainzToken}
-            LASTFM_API_KEY=${config.sops.placeholder.multiScrobblerLastfmApiKey}
-            LASTFM_SECRET=${config.sops.placeholder.multiScrobblerLastfmSharedSecret}
-            SOURCE_LASTFM_ID=lastfm-source
-            SOURCE_LASTFM_NAME=Last.fm
-            SOURCE_LASTFM_ENABLE=true
-            SOURCE_LASTFM_API_KEY=${config.sops.placeholder.multiScrobblerLastfmApiKey}
-            SOURCE_LASTFM_SECRET=${config.sops.placeholder.multiScrobblerLastfmSharedSecret}
+            # ListenBrainz account as source; SOURCE_LZ_* is MS's env prefix for it.
+            SOURCE_LZ_ID=listenbrainz-source
+            SOURCE_LZ_NAME=ListenBrainz
+            SOURCE_LZ_ENABLE=true
+            SOURCE_LZ_USER=keyruu
+            SOURCE_LZ_TOKEN=${config.sops.placeholder.multiScrobblerListenBrainzUserToken}
           '';
         };
 
