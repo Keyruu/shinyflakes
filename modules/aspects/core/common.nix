@@ -93,7 +93,7 @@
             usbutils
             dig
             trippy
-            isd
+            systemctl-tui
           ];
 
           variables = {

@@ -79,7 +79,6 @@
         runc
         powertop
         ryzen-monitor-ng
-        systemctl-tui
         nvtopPackages.nvidia
         rustic
       ];
