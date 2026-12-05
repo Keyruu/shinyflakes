@@ -14,6 +14,8 @@
           multiScrobblerKoitoToken = { };
           multiScrobblerListenBrainzToken = { };
           multiScrobblerListenBrainzUserToken = { };
+          multiScrobblerLastfmApiKey = { };
+          multiScrobblerLastfmSharedSecret = { };
         };
 
         sops.templates."multi-scrobbler.env" = {
@@ -26,6 +28,15 @@
             LZE_ID=listenbrainz-endpoint
             LZE_ENABLE=true
             LZE_TOKEN=${config.sops.placeholder.multiScrobblerListenBrainzToken}
+            # Last.fm target: free API keys may scrobble, only reading history is Pro.
+            # First start needs the interactive auth at https://scrobble.keyruu.de; the
+            # session key is then cached in the config dir (currentCreds-lastfm-*.json).
+            LASTFM_ID=lastfm-target
+            LASTFM_NAME=Last.fm
+            LASTFM_ENABLE=true
+            LASTFM_API_KEY=${config.sops.placeholder.multiScrobblerLastfmApiKey}
+            LASTFM_SECRET=${config.sops.placeholder.multiScrobblerLastfmSharedSecret}
+            LASTFM_REDIRECT_URI=https://${my.domain}/lastfm/callback
             # ListenBrainz account as source; SOURCE_LZ_* is MS's env prefix for it.
             SOURCE_LZ_ID=listenbrainz-source
             SOURCE_LZ_NAME=ListenBrainz
