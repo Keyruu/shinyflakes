@@ -202,9 +202,9 @@
     "type": "git",
     "url": "https://git.keyruu.de/lucas/homepage",
     "ref": "HEAD",
-    "rev": "3d28390bbb8ab12ffac08ef8cd0cca1d0fcd97ed",
-    "narHash": "sha256-GfZFsMMgpeLTmlvYwkBIYgEAbDfLjMOiR4HwexL0DVs=",
-    "lastModified": 1796364029
+    "rev": "ef7e498ba8a54284d0f5b1188e4e4adeac1e2e88",
+    "narHash": "sha256-Lfb9EY3GFRwZh/QqMZ0EdmfRwOIK3F4Xp/vmk8YRcmo=",
+    "lastModified": 1796475279
   },
   "iets": {
     "type": "github",
