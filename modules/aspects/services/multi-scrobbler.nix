@@ -10,17 +10,6 @@
         my = config.services.my.multi-scrobbler;
       in
       {
-        users = {
-          groups.multi-scrobbler.gid = 1001;
-          users = {
-            multi-scrobbler = {
-              isSystemUser = true;
-              uid = 1001;
-              group = "multi-scrobbler";
-            };
-          };
-        };
-
         sops.secrets = {
           multiScrobblerKoitoToken = { };
           multiScrobblerListenBrainzToken = { };
@@ -30,8 +19,6 @@
 
         sops.templates."multi-scrobbler.env" = {
           restartUnits = [ "multi-scrobbler.service" ];
-          owner = "multi-scrobbler";
-          group = "multi-scrobbler";
           content = ''
             KOITO_ID=koito
             KOITO_USER=admin
@@ -57,34 +44,27 @@
           monitor.enable = false;
           stack = {
             enable = true;
-            user = {
-              enable = true;
-              uid = 1001;
-              gid = 1001;
-            };
             directories = [
+              # Image runs as its built-in nonroot uid 65532; PUID/PGID are not honoured.
               {
                 path = "config";
                 mode = "0750";
-                owner = "multi-scrobbler";
-                group = "multi-scrobbler";
+                owner = "65532";
+                group = "65532";
               }
             ];
 
-            containers.multi-scrobbler = {
-              containerConfig = {
-                image = "ghcr.io/foxxmd/multi-scrobbler:0.21.2";
-                publishPorts = [ "127.0.0.1:${toString my.port}:9078" ];
-                volumes = [ "${my.stack.path}/config:/config" ];
-                environments = {
-                  TZ = "Europe/Berlin";
-                  BASE_URL = "https://${my.domain}";
-                  PUID = "1001";
-                  PGID = "1001";
-                };
-                environmentFiles = [ config.sops.templates."multi-scrobbler.env".path ];
-                networks = [ config.virtualisation.quadlet.networks.koito.ref ];
+            containers.multi-scrobbler.containerConfig = {
+              user = "65532:65532";
+              image = "ghcr.io/foxxmd/multi-scrobbler:0.21.2";
+              publishPorts = [ "127.0.0.1:${toString my.port}:9078" ];
+              volumes = [ "${my.stack.path}/config:/config" ];
+              environments = {
+                TZ = "Europe/Berlin";
+                BASE_URL = "https://${my.domain}";
               };
+              environmentFiles = [ config.sops.templates."multi-scrobbler.env".path ];
+              networks = [ config.virtualisation.quadlet.networks.koito.ref ];
             };
           };
         };
