@@ -461,12 +461,12 @@
     "type": "github",
     "owner": "Keyruu",
     "repo": "zellij",
-    "rev": "1be5c7c088125866d72c8acf59fe270da7f797c2",
-    "narHash": "sha256-TdRUZ3MXhWHDQHc5xIURF7/VjBdJzvmvtuovRtc6fvY=",
-    "lastModified": 1793199325,
+    "rev": "add08ae1a9878ebc20cdec97bd4db5eabc05df79",
+    "narHash": "sha256-fbW4mB7mz6AtpBKRfuO1BJ6YtrjNyn7AK5RAiX9I52E=",
+    "lastModified": 1796912220,
     "archive": {
-      "hash": "sha256-LKcpWw9HBmNKjdHpylSq52ZbN7xFWU9BC5wb5pUYXlg=",
-      "outHash": "sha256-L+fWmTvgg1EVwh+IMOImMIod2bE6D9Cg5QYaqadphRk="
+      "hash": "sha256-sE3RjeqB1F38rXD+qmV8yQ412IBFCowDv63ulUspl+U=",
+      "outHash": "sha256-oYj93gavDCi+6/aSW2kIMh7j3ZniMPtONFzRJwNSVSo="
     },
     "public": true
   }

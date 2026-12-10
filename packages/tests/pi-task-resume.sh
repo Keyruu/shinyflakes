@@ -118,7 +118,7 @@ cp "$review" "$tmp/saved-review.json"
 # First launch delivers request/model once; live resume uses saved initial identity.
 printf '[]\n' >"$tmp/panes.json"
 : >"$tmp/calls"
-run new first --request 'Initial task only' --model example/model >"$tmp/out"
+run new first --switch --request 'Initial task only' --model example/model >"$tmp/out"
 first="$root.worktrees/first"
 first_key=$(jq -r --arg root "$first" 'select(.root == $root) | .id' "$state"/*.json)
 first_metadata="$state/$first_key.json"
@@ -143,7 +143,7 @@ cp "$marker" "$tmp/first-marker.json"
 
 # A second task in the same repository gets its own session, not another task tab.
 printf '[]\n' >"$tmp/panes.json"
-run new second >"$tmp/out"
+run new second --switch >"$tmp/out"
 second_metadata=$(jq -r --arg root "$root.worktrees/second" 'select(.root == $root) | .id' "$state"/*.json)
 second_session=$(jq -r '.session' "$state/$second_metadata.json")
 [[ "$second_session" == repo-second-* && "$second_session" != "$first_session" ]]
@@ -175,7 +175,7 @@ grep -q 'workspace closed; use resume' "$tmp/err"
 
 # Claude tasks share the workspace layout but have no herd marker or review coordinator.
 printf '[]\n' >"$tmp/panes.json"
-run new claudy --agent claude --request 'Claude once' --model opus >"$tmp/out"
+run new claudy --switch --agent claude --request 'Claude once' --model opus >"$tmp/out"
 claudy_id=$(jq -r --arg root "$root.worktrees/claudy" 'select(.root == $root) | .id' "$state"/*.json)
 jq -e '.agent == "claude" and .piLaunch == false' "$state/$claudy_id.json" >/dev/null
 grep -q '"claude" "--session-id" "[0-9a-f-]*" "--model" "opus" "--" "Claude once"' "$tmp/calls"
@@ -271,7 +271,7 @@ unset MOCK_EXTRA_CLIENT
 # Automation must opt into a window; rejection precedes worktree creation.
 reset_presentation
 unset ZELLIJ ZELLIJ_SESSION_NAME ZELLIJ_PANE_ID
-if run new unattended --request never </dev/null >"$tmp/out" 2>"$tmp/err"; then exit 1; fi
+if run new unattended --switch --request never </dev/null >"$tmp/out" 2>"$tmp/err"; then exit 1; fi
 grep -q 'no interactive terminal' "$tmp/err"
 [ ! -e "$root.worktrees/unattended" ]
 [ ! -s "$tmp/calls" ]
@@ -361,10 +361,10 @@ unset MOCK_NO_CLIENT
 reset_presentation
 export ZELLIJ_SESSION_NAME=mock
 printf '{"mock":1}\n' >"$tmp/sessions.json"
-MOCK_VISIBLE_ON=20 run new delayed >"$tmp/out"
+MOCK_VISIBLE_ON=20 run new delayed --switch >"$tmp/out"
 delayed=$(jq -r 'select(.name=="delayed") | .session' "$state"/*.json)
 export ZELLIJ_SESSION_NAME="$delayed"
-if MOCK_VISIBLE_ON=21 run new invisible >"$tmp/out" 2>"$tmp/err"; then exit 1; fi
+if MOCK_VISIBLE_ON=21 run new invisible --switch >"$tmp/out" 2>"$tmp/err"; then exit 1; fi
 grep -q 'Pi launch not visible' "$tmp/err"
 invisible=$(jq -r 'select(.name=="invisible") | .id' "$state"/*.json)
 jq -e '.piLaunch == true' "$state/$invisible.json" >/dev/null
@@ -378,7 +378,7 @@ grep -q 'previous Pi launch uncertain' "$tmp/err"
 reset_presentation
 export ZELLIJ_SESSION_NAME=mock
 printf '{"mock":1}\n' >"$tmp/sessions.json"
-if MOCK_CLIENT_AFTER_TAB=1 run new ambiguous >"$tmp/out" 2>"$tmp/err"; then exit 1; fi
+if MOCK_CLIENT_AFTER_TAB=1 run new ambiguous --switch >"$tmp/out" 2>"$tmp/err"; then exit 1; fi
 grep -q 'exactly one client for safe navigation' "$tmp/err"
 ambiguous=$(jq -r 'select(.name=="ambiguous") | .id' "$state"/*.json)
 jq -e '.piLaunch == true' "$state/$ambiguous.json" >/dev/null

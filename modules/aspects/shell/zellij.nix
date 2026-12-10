@@ -227,6 +227,9 @@
                   bind "i" { TogglePanePinned; SwitchToMode "Locked"; }
                   bind "a" { Run "pi" { stacked true; }; SwitchToMode "Locked"; }
                   bind "A" { Run "claude" { stacked true; }; SwitchToMode "Locked"; }
+                  bind "u" { MutePane; SwitchToMode "Locked"; }
+                  bind "g" { IgnorePaneOutput; SwitchToMode "Locked"; }
+                  bind "v" { WatchPane; SwitchToMode "Locked"; }
                 }
 
                 move {
@@ -260,6 +263,7 @@
                   bind "8" { GoToTab 8; SwitchToMode "Locked"; }
                   bind "9" { GoToTab 9; SwitchToMode "Locked"; }
                   bind "Tab" { ToggleTab; }
+                  bind "u" { MuteTab; SwitchToMode "Locked"; }
                 }
 
                 resize {
@@ -322,6 +326,8 @@
                 session {
                   bind "o" { SwitchToMode "Normal"; }
                   bind "d" { Detach; }
+                  bind "u" { MuteSession; SwitchToMode "Locked"; }
+                  bind "n" { GoToNextAttention; SwitchToMode "Locked"; }
                   bind "w" {
                     LaunchOrFocusPlugin "session-manager" {
                       in_place true
@@ -391,6 +397,7 @@
                   bind "Alt l" { GoToNextTab; }
                   bind "Alt n" { NewPane; }
                   bind "Alt f" { ToggleFloatingPanes; }
+                  bind "Alt a" { ToggleSessionCard; }
                   bind "Alt t" {
                     Run "${lib.getExe self'.packages.agent-task}" {
                       scratchpad true
