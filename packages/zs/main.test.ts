@@ -41,6 +41,7 @@ import {
   paneIdentity,
   recordVisit,
   removeWorktree,
+  resolveDestination,
   resurrectableSessions,
   selectedPane,
   sessionNames,
@@ -99,6 +100,9 @@ class FakeCLI {
   calls: string[][] = [];
   picks: ([string, string] | null)[] = [];
   headers: string[] = [];
+  alreadyFocused = false;
+  /** Pane the first client of a session has focused; others focus terminal_1. */
+  focused = new Map<string, string>();
   launchHandler?: (args: string[], options: LaunchOptions) => RunningCommand;
 
   async capture(
@@ -142,8 +146,22 @@ class FakeCLI {
       }
     } else if (args[0] === "zellij") {
       const session = args[1].replace(/^--session=/, ""),
-        action = args[3];
-      if (action === "list-panes") {
+        action = args[3],
+        attached = this.clients.get(session) ?? 0;
+      // Like the fork: navigation needs exactly one client or an explicit --client-id.
+      const navigates = [
+        "focus-pane-id",
+        "switch-session",
+        "hide-floating-panes",
+      ].includes(action);
+      if (this.sessions.get(session) == null) {
+        stderr = `Session '${session}' not found.`;
+      } else if (navigates && !args.includes("--client-id") && attached !== 1) {
+        code = 1;
+        stderr = attached
+          ? "Multiple interactive clients are attached; specify --client-id from list-clients"
+          : "No interactive client is attached to this session";
+      } else if (action === "list-panes") {
         if (this.sessions.get(session) == null) {
           code = 1;
           stderr = "Session not found";
@@ -153,7 +171,8 @@ class FakeCLI {
           "CLIENT_ID ZELLIJ_PANE_ID RUNNING_COMMAND\n" +
           Array.from(
             { length: this.clients.get(session) ?? 0 },
-            (_, n) => `${n} terminal_1 fish\n`,
+            (_, n) =>
+              `${n} ${(n === 0 && this.focused.get(session)) || "terminal_1"} fish\n`,
           ).join("");
       } else if (action === "switch-session") {
         this.clients.set(
@@ -167,7 +186,10 @@ class FakeCLI {
         if (this.resurrectable.delete(args.at(-1)!))
           this.sessions.set(args.at(-1)!, []);
       } else if (action === "hide-floating-panes") code = 2;
-      else
+      else if (action === "focus-pane-id" && this.alreadyFocused) {
+        code = 2;
+        stderr = `Error: ${args[4]} is already focused`;
+      } else
         assert.equal(
           action,
           "focus-pane-id",
@@ -303,6 +325,7 @@ async function source(session = "source") {
     pane(9, root, { title: "zs", is_floating: true }),
   ]);
   fake.clients.set(session, 1);
+  fake.focused.set(session, "terminal_9");
   Object.assign(process.env, {
     ZELLIJ_SESSION_NAME: session,
     ZELLIJ_PANE_ID: "9",
@@ -471,7 +494,8 @@ test("repo/worktree/agent groups stay intact while priority and visits propagate
     tree = join(root, "urgent");
   await git(z, "worktree", "add", "-b", "urgent", tree);
   fake.dirs = [a, b, z, tree];
-  fake.sessions.set("work", [
+  const work = await newSessionName(tree);
+  fake.sessions.set(work, [
     pane(1, tree, {
       program_status: [{ app: "pi" }],
       attention: { status: "NeedsYou" },
@@ -489,7 +513,7 @@ test("repo/worktree/agent groups stay intact while priority and visits propagate
     id: "agent",
     label: "agent",
     path: tree,
-    session: "work",
+    session: work,
     pane: 2,
   });
   now += 100;
@@ -777,6 +801,11 @@ test("task launch path is not a title", () => {
   });
   assert.equal(taskRoot(p), "/a path/repo's checkout");
   assert.equal(taskRoot(pane(1, null, { title: "PI_TASK_ROOT=/wrong" })), null);
+  const unset = pane(1, null, {
+    terminal_command:
+      "env -u PI_SESSION_ID -u PI_SESSION_FILE PI_TASK_ROOT=/task PI_TASK_REVIEW_STATE=/state pi",
+  });
+  assert.equal(taskRoot(unset), "/task");
 });
 
 test("same-session exact focus and idempotent cleanup", async () => {
@@ -846,20 +875,26 @@ test("switching to an attached session neither rejects clients nor forces pane f
     row.session,
   ]);
   assert.equal(fake.clients.get(row.session!), 3);
-  assert.ok(!fake.calls.some((c) => c.includes("list-clients")));
+  assert.ok(!fake.calls.some((c) => c.includes("list-clients") && c.includes(`--session=${row.session}`)));
 });
 
-for (const count of [0, 2]) {
-  test(`navigation allows ${count} source clients`, async () => {
-    await source();
-    fake.clients.set("source", count);
-    const origin = await sourceContext();
-    await navigation(target(), origin);
-    assert.ok(fake.mutations().some((c) => c.includes("switch-session")));
-    assert.ok(fake.mutations().some((c) => c.includes("hide-floating-panes")));
-    assert.ok(!fake.calls.some((c) => c.includes("list-clients")));
-  });
-}
+test("navigation with 2 source clients targets the picker's own client", async () => {
+  await source();
+  fake.clients.set("source", 2);
+  const origin = await sourceContext();
+  await navigation(target(), origin);
+  for (const verb of ["switch-session", "hide-floating-panes"]) {
+    const call = fake.mutations().find((c) => c.includes(verb))!;
+    assert.deepEqual(call.slice(call.indexOf("--client-id"), call.indexOf("--client-id") + 2), ["--client-id", "0"]);
+  }
+});
+
+test("navigation with 0 source clients reports Zellij's refusal", async () => {
+  await source();
+  fake.clients.set("source", 0);
+  const origin = await sourceContext();
+  await assert.rejects(navigation(target(), origin), /No interactive client/);
+});
 
 test("source context still requires the caller pane to exist", async () => {
   await source();
@@ -900,6 +935,40 @@ for (const dmenu of [false, true]) {
     assert.ok(lastVisit(row) > 0);
   });
 }
+
+test("a terminal attach that fails after attaching waits for Zellij instead of orphaning it", async () => {
+  const row = target();
+  let waited = false;
+  fake.launchHandler = () => {
+    // Two clients arrive at once, so ours is ambiguous and the fork refuses focus.
+    fake.clients.set(row.session!, 2);
+    return {
+      poll: () => undefined,
+      wait: async () => {
+        waited = true;
+        return { code: 0 };
+      },
+      release: () => {},
+    };
+  };
+  await assert.rejects(navigation(row, null, false), /Multiple interactive clients/);
+  assert.ok(waited);
+});
+
+test("attaching to a pane that already has focus still succeeds", async () => {
+  const row = target();
+  fake.alreadyFocused = true;
+  fake.launchHandler = () => {
+    fake.clients.set(row.session!, 1);
+    return {
+      poll: () => undefined,
+      wait: async () => ({ code: 0 }),
+      release: () => {},
+    };
+  };
+  await navigation(row, null, true);
+  assert.ok(lastVisit(row) > 0);
+});
 
 for (const fails of [false, true]) {
   test(`existing clients cannot signal arrival before the new terminal ${fails ? "fails" : "attaches"}`, async () => {
@@ -1242,6 +1311,20 @@ for (const otherKind of ["repository", "directory"]) {
     });
   }
 }
+
+test("a new commit in a worktree does not block navigating to it", async () => {
+  const path = await repo("app"),
+    linked = join(root, "linked");
+  await git(path, "worktree", "add", "-b", "task/commit", linked);
+  const catalog = new Catalog();
+  await catalog.locate(linked);
+  catalog.buildRows();
+  const row = catalog.rows.find(
+    (r) => r.kind === "worktree" && r.path === linked,
+  )!;
+  await git(linked, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "--allow-empty", "-m", "agent commit");
+  assert.equal((await resolveDestination(row)).kind, "create");
+});
 
 test("saved branch name with changed checkout or unverified session remains a collision", async () => {
   const path = await repo("app"),
@@ -2168,6 +2251,16 @@ test("Ctrl-X removes a worktree then refreshes without deleting its Zellij sessi
   assert.equal(fake.calls.filter((c) => c[0] === "zoxide").length, 3);
 });
 
+test("Ctrl-D refuses to kill the picker's own session", async () => {
+  await source();
+  const row: Row = { id: "s", label: "s", kind: "session", session: "source" };
+  await assert.rejects(
+    deleteSession(await new Catalog().discover(), row),
+    /session this picker runs in/,
+  );
+  assert.deepEqual(fake.mutations(), []);
+});
+
 test("Ctrl-D kills live sessions then deletes saved state without confirmation", async () => {
   const row = target();
   await deleteSession(await new Catalog().discover(), row);
@@ -2419,7 +2512,7 @@ test("attention colors respect native seen/muted state and fallback uncertainty"
 test("compact rows retain attention and end in a grey repo name without paths or repo icons", async () => {
   const path = await repo("repo · with delimiters");
   fake.dirs = [path];
-  fake.sessions.set("target", [
+  fake.sessions.set(await newSessionName(path), [
     pane(1, path, {
       attention: { status: "NeedsYou" },
       program_status: [{ app: "pi" }],
@@ -2450,7 +2543,7 @@ test("compact rows retain attention and end in a grey repo name without paths or
   );
   assert.match(
     rowPreview(rows.find((r) => r.kind === "worktree")!),
-    /sessions: none/,
+    /sessions: repo-with-delimiters/,
   );
   assert.match(renderRow(rows.find((r) => r.kind === "worktree")!), /⎇ main/);
   assert.match(renderRow(rows.find((r) => r.kind === "agent")!), /◆ shell/);
@@ -2805,15 +2898,29 @@ test("matching repository names outrank shorter path matches without changing em
   );
 });
 
+test("panes of a scratch session stay under that session even inside a repo", async () => {
+  const path = await repo("app");
+  fake.dirs = [path];
+  fake.sessions.set(await newSessionName(path), [pane(1, path)]);
+  fake.sessions.set("scratchpad", [
+    pane(2, path, { program_status: [{ app: "claude" }] }),
+  ]);
+  const rows = (await new Catalog().discover()).rows;
+  const scratch = rows.findIndex((r) => r.kind === "session" && r.session === "scratchpad");
+  assert.ok(scratch >= 0);
+  assert.equal(rows[scratch + 1].pane, 2);
+  assert.ok(!rows.some((r) => r.pane === 2 && r.repo));
+});
+
 test("repo searches include children and branch searches include agents in both views", async () => {
   const path = await workspaceWithAgents();
   const linked = join(root, "linked");
   await git(path, "worktree", "add", "-b", "feature/search", linked);
-  fake.sessions.set("linked-session", [
+  fake.sessions.set(await newSessionName(linked), [
     pane(7, linked, { program_status: [{ app: "pi" }] }),
   ]);
   const unrelated = await repo("unrelated");
-  fake.sessions.set("unrelated-session", [
+  fake.sessions.set(await newSessionName(unrelated), [
     pane(8, unrelated, { program_status: [{ app: "pi" }] }),
   ]);
   const catalog = await new Catalog().discover();

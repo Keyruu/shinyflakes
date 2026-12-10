@@ -8,6 +8,8 @@ export interface CommandOptions {
   optional?: boolean;
   cancel?: boolean;
   signal?: AbortSignal;
+  /** Treat a zero exit as failure when stderr matches. */
+  stderrFailure?: RegExp;
 }
 export interface CommandResult {
   code: number | null;
@@ -98,7 +100,11 @@ export async function run(
   options: CommandOptions = {},
 ): Promise<string | null> {
   const result = await commands.capture(args, options);
-  if (result.error || result.code !== 0) {
+  if (
+    result.error ||
+    result.code !== 0 ||
+    options.stderrFailure?.test(result.stderr)
+  ) {
     if (
       options.optional ||
       (!result.error && options.cancel && [1, 130].includes(result.code!))

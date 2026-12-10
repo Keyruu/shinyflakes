@@ -3,16 +3,16 @@
   ...
 }:
 let
-  version = "0.1.0.2498";
-  site = "https://assets.sunbird.tools";
+  version = "2.0.100825";
+  site = "https://assets.sunbird.tools/prerelease";
 
   phoenix = pkgs.stdenvNoCC.mkDerivation {
     pname = "discord-phoenix";
     inherit version;
     src = pkgs.fetchurl {
       name = "discord-phoenix-linux-x64.distro";
-      url = "https://development.dl2.discordapp.net/distro/phoenix/development/linux/x64/2.0.1/full.distro";
-      hash = "sha256-HBLOjhvHxbapC8wt4s+F9R3gOUfHZTjxF+Q3zo+lI9c=";
+      url = "https://development.dl2.discordapp.net/distro/phoenix/development/linux/x64/${version}/full.distro";
+      hash = "sha256-DXwvix5nLvluDtKT46Urf/IEvJfuE2pXh/3+V73aVAI=";
     };
     nativeBuildInputs = [ pkgs.brotli ];
     dontUnpack = true;

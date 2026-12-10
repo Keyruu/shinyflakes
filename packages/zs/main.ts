@@ -98,7 +98,24 @@ async function action(
   args: string[],
   options?: CommandOptions,
 ): Promise<string | null> {
-  return run(["zellij", `--session=${session}`, "action", ...args], options);
+  // The fork exits 0 for actions on a missing session and only says so on stderr.
+  return run(["zellij", `--session=${session}`, "action", ...args], {
+    stderrFailure: /Session '.*' not found/,
+    ...options,
+  });
+}
+async function focusPane(
+  session: string,
+  pane: number,
+  client: string[] = [],
+): Promise<void> {
+  try {
+    await action(session, ["focus-pane-id", ...client, `terminal_${pane}`]);
+  } catch (error) {
+    // The fork errors when the pane already has focus; that is the state we want.
+    if (!(error instanceof PickerError && /already focused/.test(error.message)))
+      throw error;
+  }
 }
 
 export interface Pane {
@@ -377,7 +394,8 @@ export async function panes(session: string): Promise<Pane[] | null> {
     return null;
   return value as Pane[];
 }
-export async function clients(session: string): Promise<string[]> {
+/** Attached clients as [client id, focused pane such as "terminal_3"]. */
+export async function clientRows(session: string): Promise<[string, string][]> {
   const output = lines((await action(session, ["list-clients"]))!);
   if (output[0]?.trim().split(/\s+/)[0] !== "CLIENT_ID")
     throw new PickerError(`Cannot validate clients for ${clean(session)}`);
@@ -385,13 +403,22 @@ export async function clients(session: string): Promise<string[]> {
     .slice(1)
     .filter((line) => line.trim())
     .map((line) => {
-      const id = line.trim().split(/\s+/)[0];
+      const [id, pane = ""] = line.trim().split(/\s+/);
       if (!/^\d+$/.test(id))
         throw new PickerError(
           "Unrecognized client listing; refusing navigation",
         );
-      return id;
+      return [id, pane];
     });
+}
+export async function clients(session: string): Promise<string[]> {
+  return (await clientRows(session)).map(([id]) => id);
+}
+// The fork refuses navigation without --client-id once a second client attaches.
+async function sourceClient(source: Source): Promise<string[]> {
+  const rows = await clientRows(source.session);
+  const mine = rows.filter(([, pane]) => pane === `terminal_${source.pane}`);
+  return rows.length > 1 && mine.length === 1 ? ["--client-id", mine[0][0]] : [];
 }
 export function processStamp(pid: number): string | null {
   try {
@@ -446,7 +473,7 @@ export async function agentMarkers(): Promise<Marker[]> {
 export function taskRoot(pane: Pane): string | null {
   // RunCommand::fmt joins argv without quoting; only decode pi-task's adjacent bindings.
   return (
-    /^(?:\S*\/)?env PI_TASK_ROOT=(\/.*?) PI_TASK_REVIEW_STATE=\//s.exec(
+    /^(?:\S*\/)?env(?: -u \S+)* PI_TASK_ROOT=(\/.*?) PI_TASK_REVIEW_STATE=\//s.exec(
       pane.terminal_command ?? "",
     )?.[1] ?? null
   );
@@ -468,11 +495,12 @@ export async function gitPreview(
 ): Promise<string> {
   const current = (
     await run(
-      ["git", "-C", path, "symbolic-ref", "--quiet", "--short", "HEAD"],
+      // Not --short: it prints heads/<b> when a tag shares the branch name.
+      ["git", "-C", path, "symbolic-ref", "--quiet", "HEAD"],
       { optional: true },
     )
   )?.trim();
-  if (current !== branch)
+  if (current !== `refs/heads/${branch}`)
     return "Git: checkout changed or detached; refresh the picker";
   const upstream = (
     await run(["git", "-C", path, "rev-parse", "--abbrev-ref", "@{upstream}"], {
@@ -628,8 +656,14 @@ export class Catalog {
       const id = key(marker.zellijSession, String(marker.zellijPaneId));
       byPane.set(id, [...(byPane.get(id) ?? []), marker]);
     }
+    let cwd: string | undefined;
+    try {
+      cwd = process.cwd();
+    } catch {
+      // The shell's directory was deleted (a just-removed worktree); zs is how you leave it.
+    }
     const candidates = [
-      process.cwd(),
+      ...(cwd ? [cwd] : []),
       ...lines(
         (await run(["zoxide", "query", "-l"], { optional: true })) ?? "",
       ),
@@ -684,7 +718,8 @@ export class Catalog {
             sessionId: marker.sessionId,
             sessionFile: marker.sessionFile,
           };
-          target.title = `Pi · ${pane.tab_name || pane.title || marker.pid}`;
+          // Pane title first: several Pi workers often share one tab.
+          target.title = `Pi · ${pane.title || pane.tab_name || marker.pid}`;
         }
         const group = key(root, session, pane.tab_id);
         grouped.set(group, [...(grouped.get(group) ?? []), target]);
@@ -750,6 +785,15 @@ export class Catalog {
 
   buildRows(): void {
     this.rows = [];
+    // A pane lists under a repo only when its session is one of that repo's project
+    // sessions; panes in other sessions (scratchpad) stay under their own session.
+    const repoSessions = new Map<string, Set<string | undefined>>();
+    for (const [common, repo] of this.repos)
+      repoSessions.set(common, new Set(repo.trees.map((t) => this.projectSession(t))));
+    const inRepo = (target: Target) => {
+      const repo = target.path ? this.locations.get(target.path)?.repo : null;
+      return !!repo && !!repoSessions.get(repo)?.has(target.session);
+    };
     const summary = (targets: Target[]) => {
       const target = [...targets].sort((a, b) => b.rank - a.rank)[0];
       return {
@@ -761,7 +805,7 @@ export class Catalog {
       const loc = this.locations.get(root)!;
       // Panes outside a repository belong to their session row, not to a path row.
       const targets = loc.repo
-        ? this.targets.filter((target) => target.path === root)
+        ? this.targets.filter((target) => target.path === root && inRepo(target))
         : [];
       const session = this.projectSession(root);
       const savedSession =
@@ -808,7 +852,8 @@ export class Catalog {
         repo: common,
         ...summary(
           this.targets.filter(
-            (target) => target.path && repo.trees.includes(target.path),
+            (target) =>
+              target.path && repo.trees.includes(target.path) && inRepo(target),
           ),
         ),
         open: repo.trees.some((root) => {
@@ -825,8 +870,6 @@ export class Catalog {
       if (loc.repo === null) locationRows(root, "", "Directories");
     }
     const mapped = new Set(this.rows.flatMap((row) => row.sessions ?? []));
-    const inRepo = (target: Target) =>
-      !!target.path && !!this.locations.get(target.path)?.repo;
     const unmapped = new Set(
       this.targets
         .filter((target) => !inRepo(target))
@@ -1281,11 +1324,14 @@ export async function hidePicker(source: Source | null): Promise<void> {
     `--session=${source.session}`,
     "action",
     "hide-floating-panes",
+    ...(await sourceClient(source)),
     "--tab-id",
     String(source.tab),
   ]);
   if (result.error || ![0, 2].includes(result.code!))
-    throw new PickerError("Could not hide the source picker");
+    throw new PickerError(
+      `Could not hide the source picker: ${clean(result.stderr.trim() || String(result.code))}`,
+    );
   source.hidden = true;
 }
 function sessionNameForLocation(catalog: Catalog, root: string): string {
@@ -1314,6 +1360,8 @@ export type Destination =
   | { kind: "resurrect"; session: string }
   | { kind: "create"; session: string; path: string };
 
+const withoutHead = (fields?: string[]) =>
+  fields?.filter((field) => !field.startsWith("HEAD "));
 export async function resolveDestination(row: Row): Promise<Destination> {
   if (row.session !== undefined) {
     if (
@@ -1341,7 +1389,8 @@ export async function resolveDestination(row: Row): Promise<Destination> {
     row.worktree &&
     (root !== row.path ||
       location?.repo !== row.repo ||
-      !isDeepStrictEqual(location?.worktree, row.worktree))
+      // A new commit (HEAD line) is not a different checkout.
+      !isDeepStrictEqual(withoutHead(location?.worktree), withoutHead(row.worktree)))
   )
     throw new PickerError("Checkout changed; refresh before navigating");
 
@@ -1395,12 +1444,13 @@ export async function navigation(
     );
   }
   checkInterrupt();
-  if (source) await hidePicker(source);
-  checkInterrupt();
   if (origin) {
+    // Resolve before hiding: the picker pane loses focus once the layer hides.
+    const client = await sourceClient(source!);
+    if (source) await hidePicker(source);
+    checkInterrupt();
     if (origin === session) {
-      if (row.pane !== undefined)
-        await action(origin, ["focus-pane-id", `terminal_${row.pane}`]);
+      if (row.pane !== undefined) await focusPane(origin, row.pane, client);
     } else {
       const options =
         destination.kind === "create"
@@ -1408,7 +1458,13 @@ export async function navigation(
           : [];
       if (row.pane !== undefined)
         options.push("--pane-id", `terminal_${row.pane}`);
-      await action(origin, ["switch-session", ...options, "--", session]);
+      await action(origin, [
+        "switch-session",
+        ...client,
+        ...options,
+        "--",
+        session,
+      ]);
     }
     recordVisit({ ...row, session });
     return;
@@ -1447,18 +1503,23 @@ export async function navigation(
     const deadline = performance.now() + 10000;
     while (true) {
       checkInterrupt();
-      if (child.poll())
+      const exited = child.poll();
+      if (exited)
         throw new PickerError(
-          "Terminal exited before navigation; inspect before retrying",
+          `Terminal exited before navigation${exited.error ? `: ${exited.error.message}` : ` (${exited.code})`}; inspect before retrying`,
         );
       if ((await panes(session)) !== null) {
-        const attached = (await clients(session)).some(
-          (id) => !previousClients.has(id),
-        );
-        if (attached) {
+        const all = await clients(session);
+        const fresh = all.filter((id) => !previousClients.has(id));
+        if (fresh.length) {
           if (row.pane !== undefined) {
             await selectedPane(row);
-            await action(session, ["focus-pane-id", `terminal_${row.pane}`]);
+            // Exactly one new client is ours; otherwise let Zellij decide or refuse.
+            const client =
+              all.length > 1 && fresh.length === 1
+                ? ["--client-id", fresh[0]]
+                : [];
+            await focusPane(session, row.pane, client);
           }
           recordVisit({ ...row, session });
           break;
@@ -1470,6 +1531,14 @@ export async function navigation(
         );
       await sleep(100);
     }
+  } catch (error) {
+    // A foreground attach owns the terminal: exiting now would orphan a live client
+    // that blocks every retry. Report once the user leaves Zellij instead.
+    if (!dmenu && !child.poll()) await child.wait();
+    child.release();
+    throw error;
+  }
+  try {
     if (!dmenu) {
       const result = await child.wait();
       if (result.code !== 0 || result.error)
@@ -1564,31 +1633,37 @@ export async function removeWorktree(
       }
     }
     // Git's normal removal discards ignored files: changes block, ignored files are listed in the confirmation.
-    const status = await run([
-      "git",
-      "--no-optional-locks",
-      "-C",
-      path,
-      "status",
-      "--porcelain=v1",
-      "--untracked-files=all",
-      "--ignored",
-      "--ignore-submodules=none",
-    ]);
-    const entries = lines(status ?? "").filter(Boolean);
-    const changed = entries.filter((line) => !line.startsWith("!! "));
+    const status = (untracked: string, ...extra: string[]) =>
+      run(
+        [
+          "git",
+          "--no-optional-locks",
+          "-C",
+          path,
+          "status",
+          "--porcelain=v1",
+          `--untracked-files=${untracked}`,
+          "--ignore-submodules=none",
+          ...extra,
+        ],
+        { timeout: 60000 },
+      );
+    const changed = lines((await status("all")) ?? "").filter(Boolean);
     if (changed.length)
       throw new PickerError(
         `Worktree has ${changed.length} changed or untracked file${changed.length === 1 ? "" : "s"}; nothing removed`,
       );
-    const ignored = entries.map((line) => line.slice(3));
+    // "normal" collapses ignored directories (node_modules/) instead of listing every file in them.
+    const ignored = lines((await status("normal", "--ignored")) ?? "")
+      .filter((line) => line.startsWith("!! "))
+      .map((line) => line.slice(3));
     const stat = statSync(path);
     return { gitDir, dev: stat.dev, ino: stat.ino, ignored };
   };
   const before = await validate();
   const counts = new Map<string, number>();
   for (const file of before.ignored) {
-    const top = file.split("/")[0];
+    const top = file.replace(/\/$/, "").split("/")[0];
     counts.set(top, (counts.get(top) ?? 0) + 1);
   }
   const groups = [...counts].sort((a, b) => b[1] - a[1]);
@@ -1611,7 +1686,7 @@ export async function removeWorktree(
           "\nKeep branch, GitHub PR and Pi review history. No force removal." +
           (groups.length
             ? "\n\nIgnored files that will be deleted:\n" +
-              groups.map(([top, n]) => clean(`  ${top}  ${n} file${n === 1 ? "" : "s"}`)).join("\n")
+              groups.map(([top, n]) => clean(`  ${top}  ${n} entr${n === 1 ? "y" : "ies"}`)).join("\n")
             : ""),
       },
     ],
@@ -1660,6 +1735,9 @@ export async function deleteSession(
       : ["enter", choices[0]];
   if (pressed !== "enter" || !chosen) return;
   const name = chosen.session;
+  // Killing the caller's session would also kill this picker mid-action.
+  if (name === process.env.ZELLIJ_SESSION_NAME)
+    throw new PickerError("Refusing to kill the session this picker runs in");
   if (!(await sessionNames()).includes(name))
     throw new PickerError("Session disappeared; nothing deleted");
   const before = catalog.sessions.get(name) ?? null,
@@ -1794,6 +1872,8 @@ export async function main(args = process.argv.slice(2)): Promise<void> {
             : removeWorktree(catalog, row),
         reload: async () => {
           const fresh = await new Catalog().discover();
+          // Copying before the first fetch lands would keep empty PR data for good (gh is capped at 3 s).
+          await github;
           // Keep loaded PR metadata instead of refetching GitHub after every action.
           const previous = new Map(catalog.rows.map((r) => [r.id, r]));
           for (const row of fresh.rows) {
@@ -1848,8 +1928,15 @@ export async function main(args = process.argv.slice(2)): Promise<void> {
     githubController?.abort();
     await github;
     // Only the caller's verified floating layer, never a guessed title match.
-    if (source && !source.hidden && (await panes(source.session)) !== null)
-      await hidePicker(source);
+    // Cleanup must not replace the error that brought us here.
+    try {
+      if (source && !source.hidden && (await panes(source.session)) !== null)
+        await hidePicker(source);
+    } catch (error) {
+      console.error(
+        `zs: ${clean(error instanceof Error ? error.message : error)}`,
+      );
+    }
   }
 }
 

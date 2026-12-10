@@ -19,6 +19,7 @@ pkgs.writeShellApplication {
     zoxide
     fzf
     bash
+    coreutils # fzf bindings call sort, head, cut and cat.
     gawk
     git
     gh
