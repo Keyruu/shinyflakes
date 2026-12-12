@@ -89,7 +89,9 @@ Shared tabs use per-Pi tool-wait/question status, not competing tab-wide
 `! ` cues or task-title renames. Live Pi outside its verified workspace refuses
 duplicate launch; return to its existing terminal.
 
-`pi-task --repo /path/to/repo new ...` reuses the caller's window. Inside Zellij,
+`pi-task --repo /path/to/repo new NAME` starts an isolated task detached: a
+background Zellij session with no client or focus change; attach later with
+`resume NAME`. `new NAME --switch` reuses the caller's window. Inside Zellij,
 it switches the current client to the saved detached task session or creates a
 new session with the task workspace as its first and only tab at the selected
 checkout. The initial layout is saved beside its metadata; resume never replays it. `--here` keeps stacking in the current session; `--here --tab`
