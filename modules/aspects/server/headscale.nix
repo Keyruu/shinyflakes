@@ -29,8 +29,7 @@
 
         glassAuthKey = config.sops.secrets.glassTailnetAuthKey.path;
 
-        # Non-empty acls = default deny; only the plan's DNS exception is
-        # tailnet-wide, everything else is per-person canAccess.
+        # DNS is the only tailnet-wide exception to default deny.
         policy = {
           groups = lib.listToAttrs (map (p: lib.nameValuePair "group:${p.name}" [ p.email ]) people);
 
@@ -39,8 +38,10 @@
             "tag:server" = [ "group:lucas" ];
           };
 
-          # shares the route glass advertises in modules/hosts/glass/tailnet.nix
-          autoApprovers.routes.${networks.home} = [ "tag:router" ];
+          autoApprovers = {
+            routes.${networks.home} = [ "tag:router" ];
+            exitNode = [ "tag:router" ];
+          };
 
           acls = [
             {
@@ -56,6 +57,11 @@
               action = "accept";
               src = [ "autogroup:member" ];
               dst = [ "${glassLanIp}:53" ];
+            }
+            {
+              action = "accept";
+              src = [ "group:lucas" ];
+              dst = [ "autogroup:internet:*" ];
             }
           ]
           ++ lib.concatMap (

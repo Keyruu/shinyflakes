@@ -81,6 +81,7 @@
           tailscale up \
             --login-server=https://headscale.peeraten.net \
             --advertise-routes=${mesh.networks.home} \
+            --advertise-exit-node \
             --auth-key="file:${authFile}" \
             --timeout=120s
         '';
