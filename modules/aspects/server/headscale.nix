@@ -169,9 +169,12 @@
         # Authelia is co-located and the issuer is reached through shard's own
         # Caddy, so order after both. A provider that is still slow only delays
         # the start: Restart=always retries the discovery every 5s.
-        systemd.services.headscale.after =
-          lib.optionals config.services.authelia.instances.main.enable [ "authelia-main.service" ]
-          ++ lib.optionals config.services.caddy.enable [ "caddy.service" ];
+        systemd.services.headscale = {
+          wants = [ "tailscaled-set.service" ];
+          after = [ "tailscaled-set.service" ]
+            ++ lib.optionals config.services.authelia.instances.main.enable [ "authelia-main.service" ]
+            ++ lib.optionals config.services.caddy.enable [ "caddy.service" ];
+        };
 
         # Import glass's key here, on the machine that owns the database, so a
         # fresh DB or a freshly deployed glass both get it before glass joins.
@@ -279,6 +282,8 @@
           enable = true;
           port = 41641;
           openFirewall = true;
+          # OIDC discovery must not depend on Tailnet DNS on the control server.
+          extraSetFlags = [ "--accept-dns=false" ];
         };
 
         systemd.services.tailnet-selfjoin = {
@@ -372,6 +377,7 @@
             tailscale up \
               --login-server=${lib.escapeShellArg "http://${config.services.headscale.settings.listen_addr}"} \
               --advertise-tags=tag:server \
+              --accept-dns=false \
               --accept-routes=false \
               --auth-key="file:''${authFile}" \
               --timeout=120s
