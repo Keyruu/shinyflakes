@@ -172,7 +172,7 @@
               default_mode "locked"
               default_shell "${fish}"
               scrollback_editor "${lib.getExe self'.packages.nvim-scrollback}"
-              default_stack_list_orientation "horizontal"
+              stacked_pane_list_orientation "horizontal"
 
               // Zellij's official "unlock-first" preset (from presets.rs),
               // adapted: unlock is Ctrl-Space (not Ctrl-g), secondary modifier
@@ -495,11 +495,11 @@
                     pane split_direction="vertical" {
                       pane {
                         pane command="nvim"
-                        pane stacked=true stack_direction="horizontal" size="30%" {
+                        pane stacked=true stack_orientation="horizontal" size="30%" {
                           pane
                         }
                       }
-                      pane stacked=true stack_direction="vertical" size="40%" {
+                      pane stacked=true stack_orientation="vertical" size="40%" {
                         pane command="pi"
                       }
                     }

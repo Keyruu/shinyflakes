@@ -31,13 +31,13 @@ import-tree                  = { url = "gh:denful/import-tree" }
 flake-parts                  = { url = "gh:hercules-ci/flake-parts" }
 pkgs-by-name-for-flake-parts = { url = "gh:drupol/pkgs-by-name-for-flake-parts" }
 treefmt-nix                  = { url = "gh:numtide/treefmt-nix" }
-crane                        = { url = "gh:ipetkov/crane/v0.24.0" }
+crane                        = { url = "gh:ipetkov/crane", tag = "v{version}" }
 iets = { url = "gh:numtide/iets" }
 
 [inputs.system]
 home-manager       = { url = "gh:nix-community/home-manager/master" }
 disko              = { url = "gh:nix-community/disko" }
-lanzaboote         = { url = "gh:nix-community/lanzaboote/v1.1.0" }
+lanzaboote         = { url = "gh:nix-community/lanzaboote", tag = "v{version}" }
 sops-nix           = { url = "gh:Mic92/sops-nix" }
 nix-index-database = { url = "gh:nix-community/nix-index-database" }
 nixos-hardware     = { url = "gh:nixos/nixos-hardware" }
@@ -69,7 +69,7 @@ dux-shell = { url = "gh:duxlabs-dev/dux-shell", exclude_follow = ["*"] }
 dux-calendar = { url = "gh:duxlabs-dev/dux-calendar", exclude_follow = ["*"] }
 # plain sources: fetched at lock time, so reading files from them during
 # eval is not import-from-derivation
-betterfox = { url = "gh:yokoffing/Betterfox/154.0", type = "fetch" }
+betterfox = { url = "gh:yokoffing/Betterfox", tag = "{version}", type = "fetch" }
 zellij    = { url = "gh:Keyruu/zellij/integration", type = "fetch" }
 
 [inputs.tools]
@@ -77,12 +77,9 @@ zellij    = { url = "gh:Keyruu/zellij/integration", type = "fetch" }
 llm-agents = { url = "gh:numtide/llm-agents.nix", exclude_follow = ["*"] }
 dash0-cli  = { url = "gh:dash0hq/dash0-cli" }
 tack       = { url = "gh:manic-systems/tack" }
-# Pinned: unfloating this would pull v0.31.0, whose Cargo.lock has hyper
-# 1.12.0 (published 2026-10-06). The registry refuses crates younger than a
-# day, so the sofka build fails. Bump once the newer crates age past 24h.
-# Own nixpkgs: newer nixpkgs sets AWS_LC_SYS_USE_SYSTEM=1, which its
-# aws-lc-sys 0.45 can't satisfy.
-sofka = { url = "gh:nklmilojevic/sofka/v0.30.0", exclude_follow = ["*"] }
+# Frozen a few releases back: Aikido blocks crates younger than a day and
+# sofka ships near-daily. `tack update sofka` jumps to the newest tag; check its age.
+sofka = { url = "gh:nklmilojevic/sofka", tag = "v{version}", frozen = true, exclude_follow = ["*"] }
 
 [inputs.web]
 homepage    = { url = "keyruu:homepage" }
