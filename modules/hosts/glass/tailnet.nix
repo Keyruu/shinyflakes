@@ -58,20 +58,18 @@
         script = ''
           set -eu
 
-          # tailscaled may still be settling. An enrolled node needs nothing:
-          # its prefs (login server, advertised routes) live in
-          # /var/lib/tailscale, so a reboot rejoins without touching the key.
+          # A fresh daemon can stay in NoState until its first `tailscale up`.
           state=
           for _ in $(seq 60); do
             state=$(tailscale status --json --peers=false 2>/dev/null | jq -r '.BackendState // empty' || true)
             case "$state" in
               Running) exit 0 ;;
-              NeedsLogin | NeedsMachineAuth | Stopped) break ;;
+              NoState | NeedsLogin | NeedsMachineAuth | Stopped) break ;;
             esac
             sleep 1
           done
           case "$state" in
-            NeedsLogin | NeedsMachineAuth | Stopped) ;;
+            NoState | NeedsLogin | NeedsMachineAuth | Stopped) ;;
             *)
               echo "glass-tailnet-join: tailscaled stayed in state ''${state:-unknown}" >&2
               exit 1

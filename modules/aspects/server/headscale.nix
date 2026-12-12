@@ -315,19 +315,18 @@
 
             authFile=/run/tailnet-selfjoin/authkey
 
-            # tailscaled may still be settling. These are the states
-            # tailscaled-autoconnect sends a key for; Running needs nothing.
+            # A fresh daemon can stay in NoState until its first `tailscale up`.
             state=
             for _ in $(seq 60); do
               state=$(tailscale status --json --peers=false 2>/dev/null | jq -r '.BackendState // empty' || true)
               case "$state" in
                 Running) exit 0 ;;
-                NeedsLogin | NeedsMachineAuth | Stopped) break ;;
+                NoState | NeedsLogin | NeedsMachineAuth | Stopped) break ;;
               esac
               sleep 1
             done
             case "$state" in
-              NeedsLogin | NeedsMachineAuth | Stopped) ;;
+              NoState | NeedsLogin | NeedsMachineAuth | Stopped) ;;
               *)
                 echo "tailnet-selfjoin: tailscaled stayed in state ''${state:-unknown}" >&2
                 exit 1
@@ -367,6 +366,7 @@
             tailscale up \
               --login-server=${lib.escapeShellArg "http://${config.services.headscale.settings.listen_addr}"} \
               --advertise-tags=tag:server \
+              --accept-routes=false \
               --auth-key="file:''${authFile}" \
               --timeout=120s
 
