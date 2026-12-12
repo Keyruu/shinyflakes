@@ -19,10 +19,10 @@ in
       };
       networks = lib.mkOption {
         type = attrsOf str;
-        default = { };
-        example = {
+        default = {
           home = "192.168.100.0/24";
-          nas = "192.168.100.7/32";
+          # glass's NAS share, on the same address as its LAN interface
+          nas = "${lucas.devices.glass.lanIp}/32";
         };
         description = "Named networks that can be referenced in canAccess";
       };

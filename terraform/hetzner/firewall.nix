@@ -66,6 +66,26 @@ let
         "::/0"
       ];
     }
+    # headscale embedded DERP STUN
+    {
+      direction = "in";
+      protocol = "udp";
+      port = "3479";
+      source_ips = [
+        "0.0.0.0/0"
+        "::/0"
+      ];
+    }
+    # shard's tailscaled
+    {
+      direction = "in";
+      protocol = "udp";
+      port = "41641";
+      source_ips = [
+        "0.0.0.0/0"
+        "::/0"
+      ];
+    }
   ];
 
   allRules = httpsRules ++ otherRules;

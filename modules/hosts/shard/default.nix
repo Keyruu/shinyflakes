@@ -19,6 +19,7 @@
       den.aspects.server.caddy
 
       den.aspects.server.mesh-server
+      den.aspects.server.headscale
 
       den.aspects.server.authelia
       den.aspects.server.dashboard

@@ -13,6 +13,7 @@
     "dux-lyrics": "github:Keyruu/dux-lyrics",
     "dux-shell": "github:duxlabs-dev/dux-shell",
     "flake-parts": "github:hercules-ci/flake-parts",
+    "headscale": "github:Keyruu/headscale/auth-key-file",
     "helium": "github:schembriaiden/helium-browser-nix-flake",
     "home-manager": "github:nix-community/home-manager/master",
     "homepage": "git+https://git.keyruu.de/lucas/homepage",
@@ -183,6 +184,15 @@
     "rev": "cd489559845d81f673a12885576016c65cbe9363",
     "narHash": "sha256-o7ey9gEilsxaifqJWnBDlYSKbNWYQYtKwDyXeZU2kaU=",
     "lastModified": 1794427683
+  },
+  "headscale": {
+    "type": "github",
+    "owner": "Keyruu",
+    "repo": "headscale",
+    "rev": "6a5e50466180b7bbfbbceae97bd369910128eb68",
+    "narHash": "sha256-hCnTPIJzhK82+UFETFDrJiWbRgA7XLTKzthGJ/NsC78=",
+    "lastModified": 1797072732,
+    "public": true
   },
   "helium": {
     "type": "github",

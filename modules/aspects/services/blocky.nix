@@ -1,10 +1,10 @@
-{ ... }:
+{ den, ... }:
 {
   den.aspects.services.blocky = {
     nixos =
       { config, lib, ... }:
       let
-        glass = "192.168.100.7";
+        glass = den.people.lucas.devices.glass.lanIp;
         desktop = "192.168.100.32";
         router = "192.168.100.1";
 

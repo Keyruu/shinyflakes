@@ -44,6 +44,8 @@ nixos-hardware     = { url = "gh:nixos/nixos-hardware" }
 nix-on-droid       = { url = "gh:nix-community/nix-on-droid", follows = { home-manager = "home-manager" } }
 
 [inputs.server]
+# Router enrollment requires the fork's local --key-file import and its pinned Go toolchain.
+headscale   = { url = "gh:Keyruu/headscale/auth-key-file", exclude_follow = ["*"] }
 terranix    = { url = "gh:terranix/terranix" }
 quadlet-nix = { url = "gh:SEIAROTg/quadlet-nix" }
 comin       = { url = "gh:nlewo/comin" }

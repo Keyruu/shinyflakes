@@ -10,6 +10,11 @@ let
         type = lib.types.str;
         example = "10.67.0.2";
       };
+      lanIp = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        description = "The device's static LAN address, distinct from its mesh IP.";
+      };
       publicKey = lib.mkOption {
         type = lib.types.str;
         example = "nDCk5Y9nEaoV51hLDGCjzlRyglAx/UcH9v1W9F9/imw=";

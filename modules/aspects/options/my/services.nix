@@ -141,6 +141,11 @@
                             default = false;
                             description = "Reject traffic not originating from Cloudflare (caddy only).";
                           };
+                          waf = lib.mkOption {
+                            type = lib.types.bool;
+                            default = true;
+                            description = "Import the coraza-waf snippet (caddy only). Off for services whose websocket or streaming paths the CRS breaks.";
+                          };
                           cert = lib.mkOption {
                             type = lib.types.submodule {
                               options = {
@@ -457,7 +462,7 @@
                   {
                     ${serviceCfg.domain} = {
                       extraConfig = ''
-                        import coraza-waf
+                        ${lib.optionalString serviceCfg.proxy.waf "import coraza-waf"}
                         ${lib.optionalString serviceCfg.proxy.cloudflareOnly "import cloudflare-only"}
                         reverse_proxy http://127.0.0.1:${toString serviceCfg.port}
                       '';
