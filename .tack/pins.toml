@@ -48,7 +48,7 @@ nix-on-droid       = { url = "gh:nix-community/nix-on-droid", follows = { home-m
 headscale   = { url = "gh:Keyruu/headscale/auth-key-file", exclude_follow = ["*"] }
 terranix    = { url = "gh:terranix/terranix" }
 quadlet-nix = { url = "gh:SEIAROTg/quadlet-nix" }
-comin       = { url = "gh:nlewo/comin" }
+comin       = { url = "gh:Keyruu/comin/manifest-deploy" }
 niks3       = { url = "gh:Mic92/niks3", tag = "v{version}" }
 copyparty   = { url = "gh:9001/copyparty" }
 dux-lyrics  = { url = "gh:Keyruu/dux-lyrics" }

@@ -2,7 +2,7 @@
   "$declared": {
     "betterfox": "github:yokoffing/Betterfox",
     "buymeaspezi": "git+https://git.keyruu.de/lucas/buymeaspezi",
-    "comin": "github:nlewo/comin",
+    "comin": "github:Keyruu/comin/manifest-deploy",
     "copyparty": "github:9001/copyparty",
     "crane": "github:ipetkov/crane",
     "dash0-cli": "github:dash0hq/dash0-cli",
@@ -71,11 +71,11 @@
   },
   "comin": {
     "type": "github",
-    "owner": "nlewo",
+    "owner": "Keyruu",
     "repo": "comin",
-    "rev": "547a10f3a3ff24c776425bc518f06c778de06d89",
-    "narHash": "sha256-cbRRXdwLBYkGL74keUyH8rI2I1B1KojfXG3PHWXWqok=",
-    "lastModified": 1796635704,
+    "rev": "209d59d265bdecc5685237a984be90eb5cef7d49",
+    "narHash": "sha256-LhHa6v3mOxTvTDoot9EsRjVDCeLk3DfKgrR3unkU4CI=",
+    "lastModified": 1797203836,
     "public": true
   },
   "copyparty": {

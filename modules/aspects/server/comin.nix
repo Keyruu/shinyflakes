@@ -1,4 +1,4 @@
-{ inputs, ... }:
+{ inputs, lib, ... }:
 {
   den.aspects.server.comin = {
     nixos = { config, pkgs, ... }: {
@@ -7,12 +7,13 @@
       ];
 
       sops.secrets = {
-        cominForgejoToken = { };
+        cominForgejoToken = lib.mkIf (config.services.comin.manifest == null) { };
         cominGotifyToken = { };
       };
 
       services.comin =
         let
+          gitMode = config.services.comin.manifest == null;
           comin-notify = pkgs.writeShellApplication {
             name = "comin-notify";
             runtimeInputs = [ pkgs.gotify-cli ];
@@ -25,7 +26,7 @@
                 hostname="''${COMIN_HOSTNAME:-unknown}"
                 phase="''${COMIN_PHASE:-unknown}"
                 gitRef="''${COMIN_GIT_REF:-}"
-                gitMsg="''${COMIN_GIT_MSG:-}"
+                gitMsg="''${COMIN_GIT_MSG:-''${COMIN_REVISION:-}}"
                 generation="''${COMIN_GENERATION:-}"
                 errorMsg="''${COMIN_ERROR_MSG:-}"
 
@@ -62,8 +63,8 @@
         {
           enable = true;
           hostname = config.networking.hostName;
-          submodules = true;
-          remotes = [
+          submodules = gitMode;
+          remotes = lib.optionals gitMode [
             {
               name = "forgejo";
               url = "https://git.keyruu.de/lucas/shinyflakes.git";
