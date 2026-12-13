@@ -7,7 +7,7 @@ if (( $# > 3 )) || [[ ! $host =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
   exit 2
 fi
 release=${2:-/var/lib/nixos-releases}
-cache=${3:-https://deploy-glass.lab.keyruu.de}
+cache=${3:-https://deploy-cache.lab.keyruu.de}
 manifest=$release/manifests/$host.json
 roots=$release/roots/$host
 revision=$(git rev-parse --verify HEAD)
