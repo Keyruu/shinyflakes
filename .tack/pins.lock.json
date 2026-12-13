@@ -21,7 +21,7 @@
     "import-tree": "github:denful/import-tree",
     "lanzaboote": "github:nix-community/lanzaboote",
     "llm-agents": "github:numtide/llm-agents.nix",
-    "niks3-source": "github:Mic92/niks3/v1.19.0",
+    "niks3": "github:Mic92/niks3",
     "niri": "github:epireyn/niri-flake",
     "nix-gaming": "github:fufexan/nix-gaming",
     "nix-index-database": "github:nix-community/nix-index-database",
@@ -259,18 +259,16 @@
     "lastModified": 1796993132,
     "public": true
   },
-  "niks3-source": {
+  "niks3": {
     "type": "github",
     "owner": "Mic92",
     "repo": "niks3",
     "rev": "3a0b84e4f909726de179b9f210e1ed1e56767b2e",
     "narHash": "sha256-shQ1apGK+oPUvQhTaMXkTlSKyFWSy34iyisqTqQPvaQ=",
     "lastModified": 1795171452,
-    "archive": {
-      "hash": "sha256-1Qs2yOl8hs1I46f2hJztu+thMPExLky1PgiS400LbP4=",
-      "outHash": "sha256-hUVpXnb2EWQor3ccZe7i1rsedc9UzfKMmiKfAjpe5KU="
-    },
-    "public": true
+    "public": true,
+    "tag": "v1.19.0",
+    "version": "1.19.0"
   },
   "niri": {
     "type": "github",

@@ -4,7 +4,7 @@
     {
       config,
       lib,
-      pkgs,
+      inputs',
       ...
     }:
     let
@@ -12,12 +12,12 @@
       inherit (config.services) niks3;
     in
     {
-      imports = [ "${inputs.niks3-source}/nix/nixosModules/niks3.nix" ];
+      imports = [ inputs.niks3.nixosModules.niks3 ];
 
       services.niks3 = {
         enable = true;
-        package = pkgs.niks3;
-        serverPackage = pkgs.niks3;
+        package = inputs'.niks3.packages.niks3;
+        serverPackage = inputs'.niks3.packages.niks3-server;
         httpAddr = "127.0.0.1:5751";
         database.createLocally = true;
         nginx.enable = false;

@@ -49,7 +49,7 @@ headscale   = { url = "gh:Keyruu/headscale/auth-key-file", exclude_follow = ["*"
 terranix    = { url = "gh:terranix/terranix" }
 quadlet-nix = { url = "gh:SEIAROTg/quadlet-nix" }
 comin       = { url = "gh:nlewo/comin" }
-niks3-source = { url = "gh:Mic92/niks3/v1.19.0", type = "fetch" }
+niks3       = { url = "gh:Mic92/niks3", tag = "v{version}" }
 copyparty   = { url = "gh:9001/copyparty" }
 dux-lyrics  = { url = "gh:Keyruu/dux-lyrics" }
 # Tangled (knot/spindle/bobbin). Keeps its own nixpkgs + fenix pin: the

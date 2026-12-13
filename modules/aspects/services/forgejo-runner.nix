@@ -2,7 +2,12 @@
 {
   den.aspects.services.forgejo-runner = {
     nixos =
-      { pkgs, config, ... }:
+      {
+        pkgs,
+        config,
+        inputs',
+        ...
+      }:
       {
         sops.secrets.forgejoRunnerToken = { };
 
@@ -33,7 +38,7 @@
               gitFull
               gnused
               config.nix.package
-              niks3
+              inputs'.niks3.packages.niks3
               nixos-rebuild-ng
               just
               nodejs
