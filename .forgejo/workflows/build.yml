@@ -17,11 +17,14 @@ jobs:
   build:
     runs-on: nixos-x86_64-linux
     strategy:
+      fail-fast: false
       matrix:
         host: ${{ fromJSON(needs.setup.outputs.hosts).host }}
     needs: setup
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: ${{ matrix.host != 'glass' && github.ref == 'refs/heads/main' && '0' || '1' }}
       - uses: ./.forgejo/actions/fetch-submodules
         with:
           token: ${{ secrets.FORGEJO_PAT }}
@@ -29,7 +32,11 @@ jobs:
         env:
           HOST: ${{ matrix.host }}
         run: |
-          nix build ".?submodules=1#nixosConfigurations.$HOST.config.system.build.toplevel" --no-link --print-out-paths
+          if [[ "$HOST" != glass && "$GITHUB_REF" == refs/heads/main ]]; then
+            nix run '.?submodules=1#publish-nixos-release' -- "$HOST"
+          else
+            nix build ".?submodules=1#nixosConfigurations.$HOST.config.system.build.toplevel" --no-link --print-out-paths
+          fi
   publish-packages:
     if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: nixos-x86_64-linux

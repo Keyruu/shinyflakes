@@ -43,7 +43,9 @@
       # ciSkip hosts are built locally only, kept out of the CI matrix
       lib.hostMatrix.host =
         let
-          ciSkip = [ "powder" ];
+          ciSkip = [
+            "powder"
+          ];
         in
         builtins.filter (host: !builtins.elem host ciSkip) (builtins.attrNames flake.nixosConfigurations);
     };
