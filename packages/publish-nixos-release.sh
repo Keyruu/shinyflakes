@@ -66,8 +66,10 @@ if [[ $revision != "$tip" ]]; then
   echo "Skipping $revision: main advanced during the build"
   exit 0
 fi
+printf 'Publishing %s.json for %s\n' "$host" "$revision"
 mv -fT -- "$tmp" "$manifest"
 trap - EXIT
+printf 'Published %s.json for %s: %s\n' "$host" "$revision" "$out"
 
 for link in "$roots"/*; do
   name=${link##*/}
@@ -75,4 +77,3 @@ for link in "$roots"/*; do
     rm -f -- "$link"
   fi
 done
-printf 'Published %s as %s\n' "$revision" "$out"
