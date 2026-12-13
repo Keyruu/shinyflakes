@@ -34,6 +34,21 @@ Never commit private keys or decrypted secrets.
    private key across reinstallations if SOPS uses it; a freshly generated
    key won't decrypt the file addressed to the old one.
 
+## Provision a Glass Tailnet enrollment key
+
+If Glass loses its Tailscale state and the key is used or expired, run this
+from the Shinyflakes root with access to SOPS:
+
+```sh
+nix run '.?submodules=1#hs-auth-key'
+```
+
+This replaces `glassTailnetAuthKey` in `secrets.yaml` without printing the key.
+Commit the encrypted change and deploy the same revision to `shard` and `glass`.
+Shard imports the new key automatically, and Glass retries enrollment. The
+single-use key expires one hour after import. A Glass node that is already
+enrolled does not need a new key just to reboot.
+
 ## Add a secret for a container
 
 1. Run `sops secrets.yaml` and add a single key for the new value.
