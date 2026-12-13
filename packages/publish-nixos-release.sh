@@ -1,5 +1,6 @@
 set -euo pipefail
 umask 007
+started=$SECONDS
 
 host=${1:-}
 if (( $# > 3 )) || [[ ! $host =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
@@ -49,13 +50,18 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+build_started=$SECONDS
+printf 'Building %s (release checks took %ss)\n' "$host" "$((build_started - started))"
 out=$(nix build --no-accept-flake-config --out-link "$root" --print-out-paths \
   ".?submodules=1#nixosConfigurations.$host.config.system.build.toplevel")
+verify_started=$SECONDS
+printf 'Built %s in %ss; verifying private cache\n' "$host" "$((verify_started - build_started))"
 [[ $out =~ ^/nix/store/[0-9abcdfghijklmnpqrsvwxyz]{32}-nixos-system-$host-[^/[:space:]]+$ ]]
 test -x "$out/bin/switch-to-configuration"
 nix-store --query --roots "$out" | grep -Fx -- "$root -> $out" >/dev/null
 nix store verify --store "$cache" --no-contents --sigs-needed 1 \
   --option narinfo-cache-negative-ttl 0 "$out"
+printf 'Verified %s in %ss\n' "$host" "$((SECONDS - verify_started))"
 
 tmp=$(mktemp "$release/manifests/.$host.json.XXXXXX")
 jq -n --arg host "$host" --arg rev "$revision" --arg path "$out" --arg time "$(date -u +%FT%TZ)" \
