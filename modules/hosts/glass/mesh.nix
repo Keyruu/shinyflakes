@@ -45,6 +45,9 @@
         mode = "0600";
       };
 
+      # Keep dhcpcd from removing the address owned by wg-quick on restart.
+      networking.dhcpcd.denyInterfaces = [ mesh.interface ];
+
       networking.nat = {
         enable = true;
         internalInterfaces = [ "mesh0" ];
