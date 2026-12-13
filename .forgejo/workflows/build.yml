@@ -13,7 +13,7 @@ jobs:
         id: hosts
         run: |
           hosts=$(nix eval --json '.?submodules=1#lib.hostMatrix' 2>/dev/null)
-          echo "hosts=$hosts" >> $GITHUB_OUTPUT
+          echo "hosts=$hosts" >> "$GITHUB_OUTPUT"
   build:
     runs-on: nixos-x86_64-linux
     strategy:
@@ -30,3 +30,27 @@ jobs:
           HOST: ${{ matrix.host }}
         run: |
           nix build ".?submodules=1#nixosConfigurations.$HOST.config.system.build.toplevel" --no-link --print-out-paths
+  publish-packages:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: nixos-x86_64-linux
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.forgejo/actions/fetch-submodules
+        with:
+          token: ${{ secrets.FORGEJO_PAT }}
+      - name: Publish allowlisted packages
+        env:
+          NIKS3_SERVER_URL: http://127.0.0.1:5751
+          NIKS3_UPLOAD_TOKEN: ${{ secrets.PUBLIC_PACKAGE_CACHE_PUSH_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${NIKS3_UPLOAD_TOKEN:-}" ]]; then
+            echo 'Skipping cache upload: PUBLIC_PACKAGE_CACHE_PUSH_TOKEN is not configured'
+            exit 0
+          fi
+          export NIKS3_AUTH_TOKEN_FILE
+          NIKS3_AUTH_TOKEN_FILE=$(mktemp)
+          trap 'rm -f -- "$NIKS3_AUTH_TOKEN_FILE"' EXIT
+          printf '%s' "$NIKS3_UPLOAD_TOKEN" > "$NIKS3_AUTH_TOKEN_FILE"
+          unset NIKS3_UPLOAD_TOKEN
+          bash .forgejo/scripts/publish-packages.sh

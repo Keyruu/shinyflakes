@@ -6,6 +6,9 @@
       {
         sops.secrets.forgejoRunnerToken = { };
 
+        # NikS3 automatically attaches local build logs unless it cannot read them.
+        systemd.services.forgejo-runner-nix.serviceConfig.InaccessiblePaths = [ "-/nix/var/log/nix/drvs" ];
+
         services.forgejo-runner = {
           package = pkgs.forgejo-runner;
           instances.nix = {
@@ -30,6 +33,7 @@
               gitFull
               gnused
               config.nix.package
+              niks3
               nixos-rebuild-ng
               just
               nodejs

@@ -74,7 +74,6 @@
               "lab.keyruu.de" = glass;
               "port.peeraten.net" = glass;
               "files.keyruu.de" = glass;
-              "cache.keyruu.de" = glass;
               "hass.peeraten.net" = glass;
               "tv.peeraten.net" = glass;
 

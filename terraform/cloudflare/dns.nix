@@ -32,7 +32,6 @@
               "scrobble"
               "oblivion"
               "notify"
-              "cache"
               "a"
               "@"
               "*"

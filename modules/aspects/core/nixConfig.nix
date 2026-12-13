@@ -57,8 +57,7 @@
             max-jobs = "auto";
 
             substituters = [
-              # glass's harmonia: serves our own builds (zellij fork, packages/).
-              # nix orders by priority, not list position; harmonia defaults to 50, cache.nixos.org is 40
+              # Named public packages on R2; Glass's live store is mesh-only.
               "https://cache.keyruu.de?priority=10"
               "https://cache.numtide.com"
               "https://vicinae.cachix.org"

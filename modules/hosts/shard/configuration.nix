@@ -19,10 +19,7 @@
       networking = {
         nftables.enable = true;
 
-        hosts."10.67.0.2" = [
-          "cache.keyruu.de"
-          "git.lab.keyruu.de"
-        ];
+        hosts."10.67.0.2" = [ "git.lab.keyruu.de" ];
 
         interfaces.eth0.ipv6.addresses = [
           {

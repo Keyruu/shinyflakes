@@ -137,6 +137,15 @@ in
               "MX"
             ]);
 
+        fqdn =
+          domain: rawName:
+          let
+            name = lib.removeSuffix "." rawName;
+          in
+          if name == "@" then domain
+          else if name == domain || lib.hasSuffix ".${domain}" name then name
+          else "${name}.${domain}";
+
         mkRecord =
           domain: zone: recordType: recordName: record:
           let
@@ -149,7 +158,7 @@ in
 
             baseRecord = {
               zone_id = zone.zoneId;
-              name = recordName;
+              name = fqdn domain recordName;
               type = typeUpper;
               inherit (record) content;
               ttl = 1;
@@ -171,9 +180,9 @@ in
             in
             lib.nameValuePair resourceName {
               zone_id = zone.zoneId;
-              name = cname;
+              name = fqdn domain cname;
               type = "CNAME";
-              content = "${recordName}.${domain}";
+              content = fqdn domain recordName;
               ttl = 1;
               proxied = true;
             }

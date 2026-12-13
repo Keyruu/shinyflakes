@@ -43,13 +43,6 @@ in
             reverse_proxy http://${glass}:3210
           '';
         };
-        "cache.keyruu.de" = {
-          extraConfig = ''
-            import coraza-waf
-            import cloudflare-only
-            reverse_proxy http://${glass}:7384
-          '';
-        };
         "${karaokeDomain}" = {
           extraConfig = ''
             import coraza-waf
