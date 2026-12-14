@@ -76,6 +76,7 @@
         };
 
         environment = {
+          shellAliases.isd = "systemctl-tui";
           shells = [
             pkgs.bashInteractive
             pkgs.fish
