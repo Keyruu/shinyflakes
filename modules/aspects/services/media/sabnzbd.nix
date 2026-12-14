@@ -20,7 +20,7 @@
             containers = {
               sabnzbd = {
                 containerConfig = {
-                  image = "lscr.io/linuxserver/sabnzbd:5.1.3";
+                  image = "lscr.io/linuxserver/sabnzbd:5.2.0";
                   environments = {
                     PUID = "0";
                     PGID = "0";
