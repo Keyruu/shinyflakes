@@ -1,0 +1,135 @@
+{ ... }:
+{
+  den.aspects.services.norish.nixos =
+    { config, ... }:
+    let
+      my = config.services.my.norish;
+      inherit (config.sops) templates;
+    in
+    {
+      sops.secrets = {
+        mistralKey = { };
+        norishDbPassword = { };
+        norishRendererToken = { };
+      };
+      sops.templates = {
+        "norish-app.env" = {
+          restartUnits = [ "norish-app.service" ];
+          content = ''
+            DATABASE_PASSWORD=${config.sops.placeholder.norishDbPassword}
+            AI_API_KEY=${config.sops.placeholder.mistralKey}
+          '';
+        };
+        "norish-db.env" = {
+          restartUnits = [ "norish-db.service" ];
+          content = "POSTGRES_PASSWORD=${config.sops.placeholder.norishDbPassword}";
+        };
+        "norish-renderer.env" = {
+          restartUnits = [
+            "norish-app.service"
+            "norish-obscura.service"
+          ];
+          content = "OBSCURA_CDP_TOKEN=${config.sops.placeholder.norishRendererToken}";
+        };
+      };
+
+      services.my.norish = {
+        title = "Norish";
+        description = "Recipes and shared groceries";
+        domain = "norish.lab.keyruu.de";
+        port = 3038;
+        topology = "internal";
+        proxy.enable = true;
+        monitor.healthPath = "/api/v1/health/live";
+        backup.enable = true;
+        stack = {
+          enable = true;
+          network.enable = true;
+          security.enable = true;
+          directories = [
+            {
+              path = "uploads";
+              owner = "1000";
+              group = "1000";
+              mode = "0700";
+            }
+            {
+              path = "postgres";
+              owner = "70";
+              group = "70";
+              mode = "0700";
+            }
+            {
+              path = "valkey";
+              owner = "999";
+              group = "1000";
+              mode = "0700";
+            }
+          ];
+
+          containers = {
+            app = {
+              dependsOn = [
+                "db"
+                "valkey"
+                "obscura"
+              ];
+              containerConfig = {
+                image = "docker.io/norishapp/norish:v0.28.0-beta";
+                user = "1000:1000";
+                publishPorts = [ "127.0.0.1:${toString my.port}:3000" ];
+                volumes = [ "${my.stack.path}/uploads:/app/uploads" ];
+                environmentFiles = [
+                  templates."norish-app.env".path
+                  templates."norish-renderer.env".path
+                ];
+                environments = {
+                  AUTH_URL = "https://${my.domain}";
+                  DATABASE_HOST = "norish-db";
+                  DATABASE_USER = "norish";
+                  DATABASE = "norish";
+                  VALKEY_URL = "valkey://norish-valkey:6379";
+                  OBSCURA_ENDPOINT = "ws://norish-obscura:9222";
+                  # Norish seeds these settings on first boot; subsequent changes go through its admin UI.
+                  AI_ENABLED = "true";
+                  AI_PROVIDER = "generic-openai";
+                  AI_ENDPOINT = "https://api.mistral.ai/v1";
+                  AI_MODEL = "mistral-small-latest";
+                  VIDEO_PARSING_ENABLED = "true";
+                  TRANSCRIPTION_PROVIDER = "mistral";
+                  TRANSCRIPTION_MODEL = "voxtral-mini-latest";
+                };
+              };
+            };
+            db.containerConfig = {
+              image = "docker.io/library/postgres:17-alpine";
+              user = "70:70";
+              volumes = [ "${my.stack.path}/postgres:/var/lib/postgresql/data" ];
+              podmanArgs = [ "--tmpfs=/var/run/postgresql:rw,uid=70,gid=70,mode=3775" ];
+              environments = {
+                POSTGRES_DB = "norish";
+                POSTGRES_USER = "norish";
+              };
+              environmentFiles = [ templates."norish-db.env".path ];
+              healthCmd = "pg_isready -h 127.0.0.1 -U norish -d norish";
+              healthInterval = "5s";
+              notify = "healthy";
+            };
+            valkey.containerConfig = {
+              image = "docker.io/valkey/valkey:9-alpine";
+              user = "999:1000";
+              volumes = [ "${my.stack.path}/valkey:/data" ];
+              healthCmd = "valkey-cli ping";
+              healthInterval = "5s";
+              notify = "healthy";
+            };
+            obscura.containerConfig = {
+              image = "docker.io/norishapp/obscura:0.2.7-norish.1";
+              user = "65532:65532";
+              environmentFiles = [ templates."norish-renderer.env".path ];
+            };
+          };
+        };
+      };
+    };
+}

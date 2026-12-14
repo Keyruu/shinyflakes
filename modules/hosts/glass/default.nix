@@ -38,6 +38,7 @@
       den.aspects.services.karakeep
       den.aspects.services.karaoke
       den.aspects.services.media
+      den.aspects.services.norish
       den.aspects.services.paperless
       den.aspects.services.radicale
       den.aspects.services.speedtest-tracker

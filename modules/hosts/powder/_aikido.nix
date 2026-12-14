@@ -2,8 +2,9 @@
 # datapath sees all host traffic. Upstream only ships .deb/.rpm; this mirrors
 # their systemd unit + postinst. Token lives in state, not the store:
 #   sudo aikido-doctor token set
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 let
+  caFile = "/etc/ssl/certs/ca-certificates.crt";
   stateDir = "/var/lib/aikidosecurity/endpoint-protection";
   logDir = "/var/log/aikidosecurity/endpoint-protection";
 
@@ -99,6 +100,12 @@ in
   # makes it report "CA install failed": copy
   # /usr/local/share/ca-certificates/aikido-endpoint-protection.crt here and rebuild.
   security.pki.certificateFiles = [ ./aikido-ca.pem ];
+
+  # Fixed-output fetchers inherit the daemon's CA path but need the public bundle inside the sandbox too.
+  systemd.services.nix-daemon.environment.NIX_SSL_CERT_FILE = caFile;
+  nix.settings.extra-sandbox-paths = [
+    "${caFile}=${config.environment.etc."ssl/certs/ca-certificates.crt".source}"
+  ];
 
   systemd.tmpfiles.rules = [
     "d ${stateDir} 0755 root root -"
