@@ -21,7 +21,6 @@
         ReadWritePaths = [ releaseDir ];
       };
 
-      networking.hosts.${mesh.ip} = [ hostname ];
       services.nginx.virtualHosts.${hostname} = {
         onlySSL = true;
         useACMEHost = "lab.keyruu.de";

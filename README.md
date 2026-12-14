@@ -1,4 +1,4 @@
-<img src="assets/shinyflakes.png" alt="Shinyflakes logo" width="200" />
+<img src="assets/shinyflakes-crystal.png" alt="Shinyflakes logo" width="200" />
 
 # ✨ shinyflakes ❄️
 
