@@ -10,6 +10,7 @@
       sops.secrets = {
         mistralKey = { };
         norishDbPassword = { };
+        norishClientSecret = { };
         norishRendererToken = { };
       };
       sops.templates = {
@@ -18,6 +19,7 @@
           content = ''
             DATABASE_PASSWORD=${config.sops.placeholder.norishDbPassword}
             AI_API_KEY=${config.sops.placeholder.mistralKey}
+            OIDC_CLIENT_SECRET=${config.sops.placeholder.norishClientSecret}
           '';
         };
         "norish-db.env" = {
@@ -46,6 +48,13 @@
         port = 3038;
         topology = "internal";
         proxy.enable = true;
+        oidc = {
+          enable = true;
+          clientSecret = "$pbkdf2-sha512$310000$FXfLDMKC4dEmXbrAFDM5Gw$kSSMJgh/4Ysp40s45EBOWD0RWP9uyJPzlUsk9Lrmp4G9z5oSSFBFWn8XdDnc5keCuSBp724JWNrG9QLUPZwhLQ";
+          redirectUris = [ "https://${my.domain}/api/auth/callback/oidc" ];
+          requirePkce = true;
+          tokenEndpointAuthMethod = "client_secret_post";
+        };
         monitor.healthPath = "/api/v1/health/live";
         backup.enable = true;
         stack = {
@@ -91,6 +100,10 @@
                 ];
                 environments = {
                   AUTH_URL = "https://${my.domain}";
+                  PASSWORD_AUTH_ENABLED = "false";
+                  OIDC_NAME = "Authelia";
+                  OIDC_ISSUER = "https://auth.peeraten.net";
+                  OIDC_CLIENT_ID = my.oidc.clientId;
                   DATABASE_HOST = "norish-db";
                   DATABASE_USER = "norish";
                   DATABASE = "norish";
