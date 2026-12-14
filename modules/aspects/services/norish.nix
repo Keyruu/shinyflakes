@@ -33,6 +33,12 @@
         };
       };
 
+      # Keep the database socket private on the host even if Postgres changes its directory mode.
+      systemd.tmpfiles.rules = [
+        "d /run/norish 0700 root root -"
+        "d /run/norish/postgresql 3775 70 70 -"
+      ];
+
       services.my.norish = {
         title = "Norish";
         description = "Recipes and shared groceries";
@@ -104,8 +110,10 @@
             db.containerConfig = {
               image = "docker.io/library/postgres:17-alpine";
               user = "70:70";
-              volumes = [ "${my.stack.path}/postgres:/var/lib/postgresql/data" ];
-              podmanArgs = [ "--tmpfs=/var/run/postgresql:rw,uid=70,gid=70,mode=3775" ];
+              volumes = [
+                "${my.stack.path}/postgres:/var/lib/postgresql/data"
+                "/run/norish/postgresql:/var/run/postgresql"
+              ];
               environments = {
                 POSTGRES_DB = "norish";
                 POSTGRES_USER = "norish";
