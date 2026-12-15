@@ -1,0 +1,77 @@
+model {
+  cloudflare = provider 'Cloudflare' 'Public edge services' {
+    icon ./icons/cloudflare.svg
+  }
+  b2 = provider 'Backblaze B2' 'Off-site snapshots' {
+    icon ./icons/backblaze.svg
+  }
+  shard = host 'shard' 'Hetzner CX22 · public edge' {
+    icon bootstrap:hdd-rack
+    description 'Hetzner Cloud VPS with a separate 40 GB volume for the Nix store. Runs Caddy and Authelia.'
+    caddy = proxy 'Caddy' 'Public edge' {
+      icon ./icons/caddy.svg
+    }
+  }
+  glass = host 'glass' 'AMD · home server and ZFS NAS' {
+    icon bootstrap:device-hdd
+    description 'AMD host with KVM and encrypted ZFS datasets. Runs Nginx and the home services.'
+    style { color green }
+    nginx = proxy 'Nginx' 'Home server' {
+      icon ./icons/nginx.svg
+    }
+  }
+  blow = host 'blow' 'AMD · gaming desktop' {
+    icon bootstrap:pc-display
+    description 'AMD desktop with the Zen kernel, encrypted Btrfs and a second NVMe mount.'
+    style { color green }
+  }
+  crystal = laptop 'crystal' 'Framework Laptop 13 Pro' {
+    description 'Intel Core Ultra X7 358H · 32 GiB RAM · 2880 × 1920 at 120 Hz. Encrypted Btrfs on NVMe.'
+  }
+  powder = laptop 'powder' 'ThinkPad X1 Carbon Gen 14' {
+    description 'Work laptop · Intel Core Ultra 7 356H · 32 GiB RAM. Encrypted Btrfs on NVMe.'
+  }
+  thopter = laptop 'thopter' 'ThinkPad X1 Yoga Gen 7' {
+    description 'Intel CPU and graphics, Goodix fingerprint reader and encrypted Btrfs on NVMe.'
+  }
+
+  cloudflare -> shard 'HTTPS'
+  shard -> glass 'WireGuard'
+  glass -> b2 'Restic copy'
+}
+
+views {
+  view index {
+    title 'Shinyflakes · Fleet'
+    description 'Open glass or shard for services and domains. Inspect a machine for hardware details.'
+    order 1
+    group 'Shinyflakes' {
+      color sky
+      group 'External services' {
+        color slate
+        include cloudflare, b2
+      }
+      group 'Hetzner' {
+        color indigo
+        include shard
+      }
+      group 'Home' {
+        color green
+        include glass, blow
+      }
+      group 'Laptops' {
+        color sky
+        include crystal, powder, thopter
+      }
+      group 'How it works' {
+        color amber
+        include networkMap, release, walkthrough
+      }
+    }
+    exclude walkthrough -> glass
+    rank source { cloudflare, b2, networkMap, release, walkthrough }
+    rank same { shard, glass, blow }
+    rank sink { crystal, powder, thopter }
+    autoLayout TopBottom 80 36
+  }
+}

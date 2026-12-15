@@ -1,0 +1,81 @@
+model {
+  release = guide 'CI & Comin' 'From a push to a running system' {
+    icon ./icons/forgejo.svg
+    description 'Forgejo builds each host on glass. The two servers use Comin to pull releases independently. CI never switches a running host.'
+    push = guide 'Git push' 'Forgejo checks out the revision and its submodules.' {
+      icon ./icons/forgejo.svg
+    }
+    matrix = guide 'Host matrix' 'Five host jobs. Only two servers run Comin.' {
+      icon bootstrap:grid
+      description 'Forgejo evaluates lib.hostMatrix and builds blow, crystal, glass, shard and thopter independently. Powder builds locally. Only glass and shard run Comin.'
+    }
+    build = guide 'NixOS build' 'Builds a system. Only main can release it.' {
+      icon bootstrap:boxes
+      description 'Each job builds the NixOS toplevel. Non-main branches stop here. On main, publish-nixos-release checks the branch tip before building.'
+    }
+    packages = guide 'Public package cache' 'NikS3 on glass publishes packages to Cloudflare R2.' {
+      icon bootstrap:box-seam
+      style { color slate }
+      description 'On main, CI pushes allowlisted packages and their dependencies through NikS3. The public-packages pin protects the latest upload from garbage collection. Nix clients download directly from R2 at cache.keyruu.de. Comin uses the private cache for system releases.'
+    }
+    cache = guide 'Harmonia' 'Serves signed Nix store paths from glass.' {
+      icon bootstrap:device-hdd
+      style { color sky }
+      description 'The release job keeps the system and its dependencies in the local Nix store with a garbage collection root. This is separate from the public package cache.'
+    }
+    publish = guide 'Release checks' 'CI checks the signature and confirms main still points to this commit.' {
+      icon bootstrap:shield-check
+      style { color sky }
+      description 'CI publishes each system independently. If the build fails, verification fails or main moves ahead, the previous release stays available.'
+    }
+    manifest = guide 'Release manifest' 'Nginx serves one JSON file per host over the mesh.' {
+      icon bootstrap:filetype-json
+      style { color sky }
+      description 'The publisher atomically replaces the file for this host. It names the Git revision and the exact prebuilt system, not a branch to rebuild.'
+    }
+    onGlass = guide 'Comin · glass' 'Reuses the local CI build and switches to it.' {
+      icon bootstrap:device-hdd
+      style { color green }
+      description 'Comin polls glass.json for the system built by the local runner. Open this card to explore services on glass.'
+    }
+    onShard = guide 'Comin · shard' 'Fetches missing paths from Harmonia and switches.' {
+      icon bootstrap:hdd-rack
+      style { color indigo }
+      description 'Comin polls shard.json and fetches the signed system from the private cache. Neither server checks out the repository or evaluates the flake for deployment.'
+    }
+    push -> packages 'main only'
+    push -> matrix
+    matrix -> build
+    build -> publish 'main only'
+    publish -> cache 'Checks signature'
+    publish -> manifest 'Publish if current'
+    onShard -> manifest 'Polls shard.json'
+    onGlass -> manifest 'Polls glass.json'
+    onShard -> cache 'Fetches missing paths'
+  }
+}
+
+views {
+  view releaseGuide of release {
+    title 'How it works · CI & Comin'
+    description 'Forgejo builds on push. Only main publishes releases. Comin pulls the published system for its own host.'
+    order 3
+    group '1 · Forgejo CI on glass' {
+      color amber
+      include push, matrix, build, packages
+    }
+    group '2 · Private deployment cache on glass' {
+      color sky
+      include publish, manifest, cache
+    }
+    group '3 · Each server polls its own manifest' {
+      color green
+      include onShard with { navigateTo shardServices }
+      include onGlass with { navigateTo glassServices }
+    }
+    // Pin two columns so the polling clients stay below the cache they query.
+    rank same { push, build, cache, onShard }
+    rank same { packages, matrix, publish, manifest, onGlass }
+    autoLayout LeftRight 70 56
+  }
+}

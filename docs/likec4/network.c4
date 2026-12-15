@@ -1,0 +1,67 @@
+model {
+  networkMap = guide 'Network' 'Target state · WireGuard, tailnet and LAN' {
+    icon bootstrap:diagram-3
+
+    edge = zone 'Hetzner · shard' {
+      style { color indigo }
+      control = host 'Headscale' 'headscale.peeraten.net' {
+        icon ./icons/headscale.svg
+      }
+      shard = host 'shard' 'WAN 168.119.225.165 · WG 10.67.0.1' {
+        style { color sky }
+        icon bootstrap:hdd-rack
+      }
+    }
+
+    home = zone 'Home · 192.168.100.0/24' {
+      style { color green }
+      lan = host 'Home LAN' 'Gateway · 192.168.100.1' {
+        icon bootstrap:router
+        style { color green }
+      }
+      glass = host 'glass · Subnet router' 'LAN 192.168.100.7 · WG 10.67.0.2' {
+        icon bootstrap:device-hdd
+        style { color sky }
+      }
+      blocky = proxy 'Blocky · glass' 'DNS ad blocker · 192.168.100.7:53' {
+        icon ./icons/blocky.svg
+      }
+    }
+
+    clients = zone 'Clients' {
+      style { color sky }
+      blow = host 'blow' {
+        style { color sky }
+        icon bootstrap:pc-display
+      }
+      crystal = laptop 'crystal'
+      powder = laptop 'powder'
+      thopter = laptop 'thopter'
+      mobile = host 'Mobile devices' {
+        style { color sky }
+        icon bootstrap:phone
+      }
+    }
+
+    edge.shard <-> home.glass 'WireGuard · mesh0 · 10.67.0.0/24'
+    clients -> edge.control 'Coordination'
+    clients -> home.blocky 'DNS'
+    home.lan -> home.blocky 'DNS'
+  }
+}
+
+views {
+  view network of networkMap {
+    title 'Network · Target state'
+    order 5
+    group 'Tailnet · 100.69.0.0/24' {
+      color sky
+      include clients, clients.*
+      include edge, edge.*
+      include home, home.*
+      include edge.shard with { navigateTo shardServices }
+      include home.glass with { navigateTo glassServices }
+    }
+    autoLayout TopBottom 84 44
+  }
+}

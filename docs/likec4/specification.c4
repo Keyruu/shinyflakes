@@ -1,0 +1,32 @@
+specification {
+  element provider { style { color slate } }
+  element host { style { color indigo } }
+  element laptop {
+    style {
+      color sky
+      icon bootstrap:laptop
+    }
+  }
+  element proxy { style { color amber } }
+  element guide {
+    style {
+      color amber
+      iconSize sm
+      padding xs
+    }
+  }
+  element zone
+  element service {
+    style {
+      size small
+      padding xs
+      iconSize sm
+    }
+  }
+  element container {
+    style {
+      color green
+      icon bootstrap:box-seam
+    }
+  }
+}

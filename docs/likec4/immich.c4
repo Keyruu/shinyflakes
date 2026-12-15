@@ -1,0 +1,67 @@
+model {
+  walkthrough = guide 'Immich' 'SOPS and Quadlet' {
+    icon ./icons/immich.svg
+    description 'What happens when the Immich configuration changes? Follow the Nix stack and the SOPS template from Git to the running server.'
+    stack = guide 'immich.nix' 'Defines four containers and their dependencies.' {
+      icon bootstrap:file-earmark-code
+    }
+    encrypted = guide 'secrets.yaml' 'SOPS keeps secrets encrypted in Git.' {
+      icon bootstrap:file-earmark-lock
+    }
+    quadlet = guide 'Quadlet' 'Reads one .container file per stack member.' {
+      icon bootstrap:boxes
+      style { color sky }
+      description 'The stack turns dependsOn into Requires and After. These control startup, not application readiness.'
+    }
+    units = guide 'systemd' 'Waits for encrypted storage before starting Immich.' {
+      icon bootstrap:gear
+      style { color sky }
+    }
+    decrypt = guide 'sops-nix' 'Decrypts secrets with the host identity at activation.' {
+      icon bootstrap:unlock
+      style { color sky }
+      description 'Nix builds the template with placeholders. On glass, sops-nix uses the SSH host key as its age identity. Plaintext stays out of Git and the Nix store.'
+    }
+    config = guide 'immich-config.json' 'Changes restart only the server.' {
+      icon bootstrap:filetype-json
+      style { color sky }
+      description 'The server mounts this file read-only. The template lists only immich-server.service in restartUnits. A change to this file does not restart Redis, PostgreSQL or machine learning.'
+    }
+    stack -> quadlet 'Writes .container files'
+    encrypted -> decrypt 'Encrypted file'
+    decrypt -> config 'Renders template'
+    quadlet -> units 'Generates units'
+    units -> glass.svc_immich.unit_immich-server 'Starts via Podman'
+    config -> glass.svc_immich.unit_immich-server 'Restarts on change' { style { color amber } }
+  }
+}
+
+views {
+  view immichGuide of walkthrough {
+    title 'How it works · Changing Immich'
+    description 'Follow the stack and the encrypted file to see what starts the server and what restarts it.'
+    order 4
+    group '1 · In Git' {
+      color amber
+      include stack, encrypted
+    }
+    group '2 · On glass' {
+      color sky
+      include quadlet, decrypt, units, config
+    }
+    group '3 · Running containers' {
+      color green
+      include glass.svc_immich.unit_immich-server with {
+        summary 'Reads the mounted config at startup.'
+        navigateTo glass_svc_immich
+      }
+      include glass.svc_immich.unit_immich-machine-learning with { summary 'No restart when the server config changes.' }
+      include glass.svc_immich.unit_immich-database with { summary 'PostgreSQL stores library metadata.' }
+      include glass.svc_immich.unit_immich-redis with { summary 'Redis queues background jobs.' }
+    }
+    rank same { quadlet, decrypt }
+    rank same { units, config }
+    rank same { glass.svc_immich.unit_immich-machine-learning, glass.svc_immich.unit_immich-server }
+    autoLayout TopBottom 58 36
+  }
+}

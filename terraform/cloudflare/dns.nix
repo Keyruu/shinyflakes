@@ -32,6 +32,7 @@
               "scrobble"
               "oblivion"
               "notify"
+              "shinyflakes"
               "a"
               "@"
               "*"

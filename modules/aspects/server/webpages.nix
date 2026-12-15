@@ -1,14 +1,20 @@
-# Static webpages served by shard — homepage + buymeaspezi.
-# Each vhost root is the package from a sibling flake input
-# (homepage repo, buymeaspezi repo).
-#
-# self'.X = this flake's packages; inputs'.X = flake input's outputs.
-# homepage + buymeaspezi are flake inputs with their own packages.
 { ... }:
 {
   den.aspects.server.webpages = {
-    nixos = { inputs', ... }: {
+    nixos = { inputs', self', ... }: {
       services.caddy.virtualHosts = {
+        "shinyflakes.keyruu.de".extraConfig = ''
+          import coraza-waf
+          import cloudflare-only
+
+          header {
+            -Last-Modified
+            Cache-Control "no-store"
+          }
+          encode
+          root ${self'.packages.service-map}
+          file_server
+        '';
         "keyruu.de" = {
           extraConfig = ''
             import coraza-waf

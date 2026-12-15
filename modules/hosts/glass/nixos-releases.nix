@@ -16,6 +16,21 @@
         "a+ ${releaseDir} - - - - u:${config.services.nginx.user}:--x"
         "a+ ${releaseDir}/manifests - - - - u:${config.services.nginx.user}:--x"
       ];
+      # Keep evaluation caching, but only pin builds with explicit release links.
+      services.forgejo-runner.instances.nix.settings.runner.envs.IETS_CONFIG = "build-gc-root = false";
+
+      systemd.services.forgejo-iets-gc = {
+        description = "Expire Forgejo's unused Iets cache entries before nightly Nix GC";
+        startAt = "23:30";
+        serviceConfig = {
+          Type = "oneshot";
+          # Iets requires the cache owner's UID and systemd's private state directory.
+          User = "forgejo-runner-nix";
+          inherit (config.systemd.services.forgejo-runner-nix.serviceConfig) DynamicUser StateDirectory;
+          ExecStart = "${config.iets.package}/bin/iets cache gc --ttl 3 --cache-dir \${STATE_DIRECTORY}/.cache/iets";
+        };
+      };
+
       systemd.services.forgejo-runner-nix.serviceConfig = {
         SupplementaryGroups = [ "nixos-releases" ];
         ReadWritePaths = [ releaseDir ];
