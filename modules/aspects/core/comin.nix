@@ -1,5 +1,6 @@
 { den, inputs, ... }:
 let
+  cacheIp = den.people.lucas.devices.glass.ip;
   cacheHost = "deploy-cache.lab.keyruu.de";
   cacheUrl = "https://${cacheHost}";
 in
@@ -9,7 +10,11 @@ in
     {
       imports = [ inputs.comin.nixosModules.comin ];
 
-      networking.hosts.${den.people.lucas.devices.glass.ip} = [ cacheHost ];
+      networking.hosts = {
+        ${cacheIp} = [ cacheHost ];
+        # Nix queries IPv6 separately; otherwise the public wildcard sends it to Cloudflare.
+        "::ffff:${cacheIp}" = [ cacheHost ];
+      };
 
       services.comin = {
         enable = true;
