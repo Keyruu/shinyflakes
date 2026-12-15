@@ -58,7 +58,7 @@ dux-lyrics  = { url = "gh:Keyruu/dux-lyrics" }
 tangled = { url = "git+https://tangled.org/did:plc:j5hmlfdrwkvtxm7cjmu7j2is", exclude_follow = ["*"] }
 
 [inputs.desktop]
-chilpa              = { url = "gh:vicrodh/chilpa", tag = "v{version}" }
+high-tide           = { url = "gh:Nokse22/high-tide", tag = "v{version}" }
 nix-gaming          = { url = "gh:fufexan/nix-gaming" }
 nvf                 = { url = "gh:NotAShelf/nvf" }
 nix-wrapper-modules = { url = "gh:nix-community/nix-wrapper-modules" }

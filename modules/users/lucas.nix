@@ -243,7 +243,12 @@
           tree-sitter
           zerotierone
           feishin
-          inputs'.chilpa.packages.chilpa
+          # Upstream 1.17.0 passes the GTK wrapper arguments as a literal shell variable.
+          (inputs'.high-tide.packages.high-tide.overrideAttrs {
+            patches = [ ../../packages/high-tide-mpris.patch ];
+            makeWrapperArgs = [ ];
+            inherit (pkgs.high-tide) preFixup;
+          })
           # FIXME: winboat fails to compile
           # winboat
           jira-cli-go
