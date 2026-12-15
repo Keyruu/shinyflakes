@@ -41,7 +41,7 @@
               granted = lib.attrValues (
                 lib.filterAttrs (_: p: builtins.elem name (p.service-access or [ ])) den.people
               );
-              ips = lib.concatMap (p: lib.concatMap (_: d: [ d.ip ]) (lib.attrValues p.devices)) granted;
+              ips = lib.concatMap (p: lib.mapAttrsToList (_: device: device.ip) p.devices) granted;
             in
             lib.concatMapStringsSep "\n" (ip: "allow ${ip};") ips;
         in
