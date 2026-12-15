@@ -243,6 +243,7 @@
           tree-sitter
           zerotierone
           feishin
+          inputs'.chilpa.packages.chilpa
           # FIXME: winboat fails to compile
           # winboat
           jira-cli-go

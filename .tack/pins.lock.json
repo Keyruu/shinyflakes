@@ -2,6 +2,7 @@
   "$declared": {
     "betterfox": "github:yokoffing/Betterfox",
     "buymeaspezi": "git+https://git.keyruu.de/lucas/buymeaspezi",
+    "chilpa": "github:vicrodh/chilpa",
     "comin": "github:Keyruu/comin/manifest-deploy",
     "copyparty": "github:9001/copyparty",
     "crane": "github:ipetkov/crane",
@@ -68,6 +69,17 @@
     "rev": "21d212c5423b3c0781f294ad88af8080a2f9a2a4",
     "narHash": "sha256-YaKThZNhMYdFcwFrmxBj43YvxfcLem6m2bbwo1HnS2U=",
     "lastModified": 1797166821
+  },
+  "chilpa": {
+    "type": "github",
+    "owner": "vicrodh",
+    "repo": "chilpa",
+    "rev": "13cd9b4be0fd343bddad79946e54d919532e84f4",
+    "narHash": "sha256-6+hWGFBSu5Z8MJ7crfCBuNwQpy2cWxcTuSfMnz0+j3E=",
+    "lastModified": 1797206381,
+    "public": true,
+    "tag": "v0.1.5",
+    "version": "0.1.5"
   },
   "comin": {
     "type": "github",
