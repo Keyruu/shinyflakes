@@ -6,8 +6,8 @@ Why: Authelia needs `authelia-merge-users`, `<name>PasswordHash` secrets and `au
 
 **Status: the [standalone pairing](https://github.com/Keyruu/declarative-runtime/blob/e1046ebd7bcd82658baa717903735066f8b6228b/services/pocket-id/README.md) and
 [Shinyflakes aspect](../modules/aspects/server/pocket-id/) pass local VM
-tests. Pocket ID is disabled on `shard`.** No live SOPS, DNS, issuer or proxy
-changes are part of this work.
+tests. The next deployment starts Pocket ID privately on `shard`.** Invitations
+remain opt-in, Caddy stays off and applications still use Authelia.
 
 ## Starting the trial (requires separate deployment authorization)
 
@@ -15,12 +15,13 @@ changes are part of this work.
    to [SOPS](secrets.md). Keep the encryption key stable and recoverable.
    Check the existing `<clientId>ClientSecret` keys and `resendApiKey`; do not
    regenerate them. Keep at least one active admin in private `den.people`.
-2. In [shard's NixOS config](../modules/hosts/shard/default.nix), set
-   `services.pocket-id.enable = true;`. The aspect is already included. Build
+2. [Shard](../modules/hosts/shard/default.nix) already includes
+   `den.aspects.server.pocket-id`, which enables the service. Build
    with `nixos-rebuild build --flake '.?submodules=1#shard'`. After an approved
    activation, verify `declarative-pocket-id.service` succeeded and
    `http://127.0.0.1:1411/healthz` returns 204 **before** exposing the site.
-3. Separately provision proxied DNS for `id.peeraten.net` and enable
+3. Apply the [proxied DNS record](../terraform/cloudflare/dns.nix) for
+   `id.peeraten.net` separately. When ready, enable
    `services.my.pocket-id.proxy.enable = true;` on shard. This opts into
    Caddy's WAF, Cloudflare-only access and the Gatus check. Verify the setup
    page cannot create another admin and client IP headers are trustworthy.

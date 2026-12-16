@@ -91,17 +91,14 @@ pkgs.testers.runNixOSTest {
     specialisation.rekey.configuration.sops.defaultSopsFile = lib.mkForce "${fixture}/rekey.yaml";
     services.mailpit.instances.test = { };
     systemd.services.declarative-pocket-id.after = [ "mailpit-test.service" ];
-    services.pocket-id = {
-      enable = true;
-      settings = {
-        APP_URL = "http://localhost:1411";
-        VERSION_CHECK_DISABLED = true;
-        SMTP_HOST = lib.mkForce "127.0.0.1";
-        SMTP_PORT = lib.mkForce 1025;
-        SMTP_USER = lib.mkForce "";
-        SMTP_TLS = lib.mkForce "none";
-        SMTP_FROM = lib.mkForce "auth@example.test";
-      };
+    services.pocket-id.settings = {
+      APP_URL = "http://localhost:1411";
+      VERSION_CHECK_DISABLED = true;
+      SMTP_HOST = lib.mkForce "127.0.0.1";
+      SMTP_PORT = lib.mkForce 1025;
+      SMTP_USER = lib.mkForce "";
+      SMTP_TLS = lib.mkForce "none";
+      SMTP_FROM = lib.mkForce "auth@example.test";
     };
     environment.systemPackages = [ pkgs.jq ];
   };
