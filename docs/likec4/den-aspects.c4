@@ -1,0 +1,129 @@
+model {
+  aspectGuide = guide 'Aspects & classes' 'How does one feature configure both system and home?' {
+    icon bootstrap:layers
+    bundle = guide 'User scope' 'The user includes the tools bundle.' {
+      icon bootstrap:person
+      link ./repo/modules/aspects/tools/default.nix "View source"
+      description '''
+        The user aspect selects the tools bundle. Discovering a file alone does not enable its settings.
+
+        ```nix
+        {
+          includes = [ den.aspects.tools.default ];
+        }
+        ```
+      '''
+    }
+    feature = guide 'KDE Connect' 'One aspect contains two class modules.' {
+      icon bootstrap:layers
+      link ./repo/modules/aspects/tools/kdeconnect.nix "View source"
+      description '''
+        The tools bundle includes this aspect. Both class modules belong to the same feature.
+
+        ```nix
+        {
+          den.aspects.tools.kdeconnect = {
+            nixos.programs.kdeconnect.enable = true;
+            homeManager.services.kdeconnect = {
+              enable = true;
+              indicator = true;
+            };
+          };
+        }
+        ```
+      '''
+    }
+    systemModule = guide 'nixos' 'The host accepts system settings via user-aspects.' {
+      icon bootstrap:gear
+      link ./repo/modules/den.nix "View source"
+      style { color sky }
+      description '''
+        The host accepts NixOS settings from its users’ aspect trees. Shinyflakes includes this battery on every host.
+
+        ```nix
+        {
+          den.schema.host.includes = [
+            den.batteries.user-aspects
+          ];
+        }
+        ```
+      '''
+    }
+    homeModule = guide 'homeManager' 'The user selects Home Manager as a class.' {
+      icon bootstrap:house
+      link ./repo/modules/den.nix "View source"
+      style { color sky }
+      description '''
+        Users on a host get Home Manager by default. This is separate from defining a standalone home.
+
+        ```nix
+        {
+          den.schema.user.classes =
+            lib.mkDefault [ "homeManager" ];
+        }
+        ```
+      '''
+    }
+    system = guide 'NixOS' 'Enable KDE Connect on the machine.' {
+      icon bootstrap:pc-display
+      link ./repo/modules/aspects/tools/kdeconnect.nix "View source"
+      style { color green }
+      description '''
+        Inside the aspect, the nixos module contributes a system option. The host merges it with all other NixOS settings.
+
+        ```nix
+        {
+          nixos = {
+            programs.kdeconnect.enable = true;
+          };
+        }
+        ```
+      '''
+    }
+    home = guide 'Home Manager' 'Enable the user service and tray indicator.' {
+      icon bootstrap:person
+      link ./repo/modules/aspects/tools/kdeconnect.nix "View source"
+      style { color green }
+      description '''
+        The homeManager module configures the service and tray indicator for the user.
+
+        ```nix
+        {
+          homeManager.services.kdeconnect = {
+            enable = true;
+            indicator = true;
+          };
+        }
+        ```
+      '''
+    }
+    bundle -> feature 'includes'
+    feature -> systemModule
+    feature -> homeModule
+    systemModule -> system
+    homeModule -> home
+  }
+}
+
+views {
+  view denAspects of aspectGuide {
+    title 'Den · Aspects & classes'
+    description 'Scope tells you where the aspect applies. Class tells you which module system evaluates each part.'
+    order 8
+    group '1 · Select an aspect' {
+      color amber
+      include bundle, feature
+    }
+    group '2 · Separate the class modules' {
+      color sky
+      include systemModule, homeModule
+    }
+    group '3 · Merge settings in each class' {
+      color green
+      include system, home
+    }
+    rank same { systemModule, homeModule }
+    rank same { system, home }
+    autoLayout TopBottom 56 40
+  }
+}

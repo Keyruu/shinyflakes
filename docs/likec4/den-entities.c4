@@ -1,0 +1,112 @@
+model {
+  entityGuide = guide 'Entities & schemas' 'How can several modules use the same typed record?' {
+    icon bootstrap:people
+    schema = guide 'Public schema' 'Declares field types and defaults for people.' {
+      icon bootstrap:file-earmark-code
+      link ./repo/modules/entities/people.nix "View source"
+      description '''
+        Shinyflakes marks people as a custom entity kind. The registry uses a submodule type for each entry.
+
+        ```nix
+        {
+          config.den.schema.people.isEntity = true;
+          options.den.people = lib.mkOption {
+            type = lib.types.attrsOf peopleType;
+            default = { };
+          };
+        }
+        ```
+      '''
+    }
+    entries = guide 'Private declarations' 'Supply values for each person outside the public repo.' {
+      icon bootstrap:file-earmark-lock
+      link ./repo/modules/entities/people.nix "View source"
+      description '''
+        The private module supplies values. This excerpt from the public schema shows the field types instead of any personal data.
+
+        ```nix
+        {
+          options.email = lib.mkOption {
+            type = lib.types.str;
+          };
+          options.displayname = lib.mkOption {
+            type = lib.types.str;
+          };
+        }
+        ```
+      '''
+    }
+    registry = guide 'den.people' 'A registry of typed records, not OS accounts.' {
+      icon bootstrap:people
+      link ./repo/modules/entities/people.nix "View source"
+      style { color sky }
+      description '''
+        Each person imports the shared schema. This excerpt shows the empty default for service access. A record does not create an OS account.
+
+        ```nix
+        lib.types.submodule {
+          imports = [ den.schema.people ];
+          options.service-access = lib.mkOption {
+            type = lib.types.listOf lib.types.str;
+            default = [ ];
+          };
+        }
+        ```
+      '''
+    }
+    auth = guide 'Authelia' 'Derive service access policies.' {
+      icon bootstrap:shield-check
+      link ./repo/modules/aspects/server/authelia.nix "View source"
+      style { color green }
+      description '''
+        Authelia reads service names from the registry to build access policies. This simplified expression omits the per-person records.
+
+        ```nix
+        lib.unique (lib.concatMap
+          (person: person.service-access)
+          (builtins.attrValues den.people)
+        )
+        ```
+      '''
+    }
+    mesh = guide 'WireGuard' 'Derive peer configuration.' {
+      icon bootstrap:diagram-3
+      link ./repo/modules/aspects/server/mesh-server.nix "View source"
+      style { color green }
+      description '''
+        The mesh server flattens each person’s device set into one list before building peers. No second inventory is needed.
+
+        ```nix
+        with builtins;
+        concatMap
+          (person: attrValues person.devices)
+          (attrValues den.people)
+        ```
+      '''
+    }
+    schema -> registry 'Types and defaults'
+    entries -> registry 'Values'
+    registry -> auth 'service-access'
+    registry -> mesh 'devices'
+  }
+}
+
+views {
+  view denEntities of entityGuide {
+    title 'Den · Entities & schemas'
+    description 'A schema describes the shape of an entity. Aspects decide what to do with its fields.'
+    order 10
+    group '1 · Define a custom entity' {
+      color amber
+      include schema, entries
+    }
+    include registry
+    group '2 · Read the fields each module needs' {
+      color green
+      include auth, mesh
+    }
+    rank same { schema, entries }
+    rank same { auth, mesh }
+    autoLayout TopBottom 64 44
+  }
+}

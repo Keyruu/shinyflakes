@@ -42,6 +42,10 @@ for an app with dependencies and secrets. For the available options, see the
 
 ## Generated names and restarts
 
+[![Quadlet generates systemd units. A SOPS template change restarts only the service that reads it.](https://shinyflakes.keyruu.de/immich.png)](https://shinyflakes.keyruu.de/#/view/immichGuide/)
+
+[SOPS & Quadlet on the interactive map](https://shinyflakes.keyruu.de/#/view/immichGuide/)
+
 - A single container keeps its key as the unit name: `radicale` →
   `radicale.service`. Name its key after the stack to avoid collisions.
   Multi-container stacks prefix each key: `paperless` + `broker` →
@@ -50,7 +54,8 @@ for an app with dependencies and secrets. For the available options, see the
   references, and any explicit backup unit overrides.
 - `backup.enable` uses the generated container units and defaults paths to
   `[ stack.path ]`. The module only backs up configured paths, not every
-  volume mounted by Podman.
+  volume mounted by Podman. The [Immich restore drill](restore.md) shows how
+  to check a stack backup against a separate photo backup.
 - For a **non-secret** config file, use `unitConfig.X-RestartTrigger` with the
   file's store path (see Radicale). For a config containing secrets, render
   it with SOPS at activation time and use template `restartUnits` instead.

@@ -4,42 +4,91 @@ model {
     description 'Forgejo builds each host on glass. The two servers use Comin to pull releases independently. CI never switches a running host.'
     push = guide 'Git push' 'Forgejo checks out the revision and its submodules.' {
       icon ./icons/forgejo.svg
+      link ./repo/.forgejo/workflows/build.yml "View source"
     }
     matrix = guide 'Host matrix' 'Five host jobs. Only two servers run Comin.' {
       icon bootstrap:grid
-      description 'Forgejo evaluates lib.hostMatrix and builds blow, crystal, glass, shard and thopter independently. Powder builds locally. Only glass and shard run Comin.'
+      link ./repo/flake.nix "View source"
+      description '''
+        The workflow reads the host list from the flake. The matrix excludes powder, which builds locally. Only glass and shard run Comin.
+
+        ```sh
+        flake='.?submodules=1'
+        nix eval --json "$flake#lib.hostMatrix"
+        ```
+      '''
     }
     build = guide 'NixOS build' 'Builds a system. Only main can release it.' {
       icon bootstrap:boxes
-      description 'Each job builds the NixOS toplevel. Non-main branches stop here. On main, publish-nixos-release checks the branch tip before building.'
+      link ./repo/.forgejo/workflows/build.yml "View source"
+      description '''
+        Each job builds one system. The non-main path builds without switching. On main the workflow runs the release publisher instead. Here is the build-only equivalent for glass.
+
+        ```sh
+        flake='.?submodules=1'
+        host="$flake#nixosConfigurations.glass"
+        output="$host.config.system.build.toplevel"
+        nix build --no-link "$output"
+        ```
+      '''
     }
     packages = guide 'Public package cache' 'NikS3 on glass publishes packages to Cloudflare R2.' {
       icon bootstrap:box-seam
+      link ./repo/.forgejo/scripts/publish-packages.sh "View source"
       style { color slate }
       description 'On main, CI pushes allowlisted packages and their dependencies through NikS3. The public-packages pin protects the latest upload from garbage collection. Nix clients download directly from R2 at cache.keyruu.de. Comin uses the private cache for system releases.'
     }
     cache = guide 'Harmonia' 'Serves signed Nix store paths from glass.' {
       icon bootstrap:device-hdd
+      link ./repo/modules/aspects/services/harmonia.nix "View source"
       style { color sky }
       description 'The release job keeps the system and its dependencies in the local Nix store with a garbage collection root. This is separate from the public package cache.'
     }
     publish = guide 'Release checks' 'CI checks the signature and confirms main still points to this commit.' {
       icon bootstrap:shield-check
       style { color sky }
-      description 'CI publishes each system independently. If the build fails, verification fails or main moves ahead, the previous release stays available.'
+      link ./repo/packages/publish-nixos-release.sh "View source"
+      description '''
+        The publisher checks the cache signature and reads the main tip again before replacing the manifest. If main advanced during the build, the previous release stays available.
+
+        ```sh
+        main_tip() {
+          ref=refs/heads/main
+          git ls-remote --exit-code origin "$ref" |
+            cut -f1
+        }
+        ```
+      '''
     }
     manifest = guide 'Release manifest' 'Nginx serves one JSON file per host over the mesh.' {
       icon bootstrap:filetype-json
       style { color sky }
-      description 'The publisher atomically replaces the file for this host. It names the Git revision and the exact prebuilt system, not a branch to rebuild.'
+      link ./repo/modules/aspects/core/comin.nix "View source"
+      description '''
+        The publisher atomically replaces one JSON file per host. Comin uses its own hostname to select that file, which names an exact build rather than a branch.
+
+        ```nix
+        let
+          host = config.services.comin.hostname;
+        in {
+          services.comin.manifest = {
+            inherit cacheUrl;
+            url = "${cacheUrl}/releases/${host}.json";
+            operation = "switch";
+          };
+        }
+        ```
+      '''
     }
     onGlass = guide 'Comin · glass' 'Reuses the local CI build and switches to it.' {
       icon bootstrap:device-hdd
+      link ./repo/modules/aspects/core/comin.nix "View source"
       style { color green }
       description 'Comin polls glass.json for the system built by the local runner. Open this card to explore services on glass.'
     }
     onShard = guide 'Comin · shard' 'Fetches missing paths from Harmonia and switches.' {
       icon bootstrap:hdd-rack
+      link ./repo/modules/aspects/core/comin.nix "View source"
       style { color indigo }
       description 'Comin polls shard.json and fetches the signed system from the private cache. Neither server checks out the repository or evaluates the flake for deployment.'
     }

@@ -6,6 +6,7 @@
       packages.service-map =
         let
           src = ../docs/likec4;
+          sourceBase = "https://git.keyruu.de/lucas/shinyflakes/src/branch/main";
           icons = pkgs.callPackage (src + "/icons.nix") { };
           symbols = {
             karaoke = "mic";
@@ -30,6 +31,7 @@
           hosts = { inherit (nixosConfigurations) glass shard; };
           lines = f: attrs: lib.concatStringsSep "\n" (lib.mapAttrsToList f attrs);
           quote = builtins.toJSON;
+          imageCode = ref: if ref == "Local image archive" then ref else "`${ref}`";
 
           # Exact vhost matches include routes declared outside services.my.
           proxyFor =
@@ -77,6 +79,26 @@
                   ref = containers.${unit}.containerConfig.image;
                 in
                 if lib.hasPrefix "docker-archive:" ref then "Local image archive" else ref;
+              # Den labels definitions by aspect. The original attribute position still points to the file.
+              sourceFor =
+                name:
+                let
+                  paths = map (
+                    def:
+                    let
+                      pos = builtins.unsafeGetAttrPos name def.value;
+                    in
+                    lib.removePrefix "${toString ../.}/" (pos.file or "")
+                  ) machine.options.services.my.definitionsWithLocations;
+                  public =
+                    path:
+                    lib.any (prefix: lib.hasPrefix prefix path) [
+                      "modules/aspects/services/"
+                      "modules/aspects/server/"
+                      "modules/hosts/${host}/"
+                    ];
+                in
+                lib.findFirst public null paths;
               # Stack dependencies use .container; explicit systemd dependencies use .service.
               requirements =
                 unit:
@@ -109,7 +131,7 @@
                     if images == { } then
                       "No associated Quadlet containers"
                     else
-                      lines (unit: ref: "${unit}: ${ref}") images;
+                      lines (unit: ref: "- ${unit}: ${imageCode ref}") images;
                 in
                 {
                   inherit
@@ -123,6 +145,7 @@
                   inherit (svc) title;
                   id = "svc_${name}";
                   icon = serviceIcon name;
+                  source = svc.source or (sourceFor name);
                   description = "${label}\n\n${details}";
                 };
               # Gatus is a native service with a bespoke Caddy route, outside services.my.
@@ -130,6 +153,7 @@
                 gatus = {
                   title = "Gatus";
                   domain = "status.peeraten.net";
+                  source = "modules/aspects/server/monitoring/gatus.nix";
                 };
               };
             in
@@ -156,8 +180,16 @@
                   style { color ${zones.${app.zone}.color} }
                   icon ${app.icon}
                   summary ${quote app.summary}
-                  description ${quote app.description}
-                  ${lines (unit: ref: "unit_${unit} = container ${quote unit} ${quote ref}") app.images}
+                  description """${app.description}"""
+                  ${lib.optionalString (
+                    zones.${app.zone}.sources != [ ]
+                  ) ''link https://${app.domain} "Open service"''}
+                  ${lib.optionalString (app.source != null) ''link ${sourceBase}/${app.source} "View source"''}
+                  ${lines (unit: ref: ''
+                    unit_${unit} = container ${quote unit} ${quote ref} {
+                      description """${imageCode ref}"""
+                    }
+                  '') app.images}
                   ${lines (
                     unit: deps: lib.concatMapStringsSep "\n" (dep: "unit_${unit} -> unit_${dep} 'Requires'") deps
                   ) app.requires}
@@ -247,6 +279,7 @@
           mkdir -p model/icons
           ${lines (_: icon: "cp ${icon} model/icons/${icon.name}") icons.images}
           cp ${src}/*.c4 model/
+          substituteInPlace model/*.c4 --replace-quiet 'link ./repo/' 'link ${sourceBase}/'
           ${lines (host: apps: "cp ${model host apps} model/${host}.c4") inventory}
           export HOME="$TMPDIR"
           likec4=${renderer}/node_modules/.bin/likec4

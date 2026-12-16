@@ -1,0 +1,111 @@
+model {
+  restore = guide 'Restic restore drill' 'Check database records against restored files.' {
+    icon bootstrap:arrow-counterclockwise
+    description 'Arrows follow the data into private scratch space. The drill never writes to the running stack.'
+    localRepo = guide 'Local Restic' 'On glass, after ZFS unlock.' {
+      icon bootstrap:device-hdd
+      link ./repo/modules/aspects/server/backup.nix "View source"
+    }
+    offsite = guide 'Backblaze B2' 'Daily copy with separate retention.' {
+      icon ./icons/backblaze.svg
+      style { color slate }
+      link ./repo/modules/aspects/server/backup.nix "View source"
+      description '''
+        The daily timer runs the copy job. Persistent lets it catch up after downtime. The off-site repository has its own retention policy.
+
+        ```nix
+        {
+          systemd.timers.restic-copy-to-b2 = {
+            timerConfig = {
+              OnCalendar = "daily";
+              Persistent = true;
+            };
+          };
+        }
+        ```
+      '''
+    }
+    pair = guide 'Restic' 'Pick two IDs from the same backup window.' {
+      icon bootstrap:archive
+      style { color sky }
+      link ./repo/docs/restore.md "View source"
+      description '''
+        List both tags in the same repository using the helper from the drill. Pick two explicit IDs: the jobs run separately, so a matching date does not guarantee consistent contents.
+
+        ```bash
+        r snapshots --host glass --tag immich
+        r snapshots --host glass --tag immich-photos
+        ```
+      '''
+    }
+    database = guide 'PostgreSQL copy' 'Start only the restored pgdata, offline.' {
+      icon bootstrap:database
+      style { color sky }
+      link ./repo/docs/restore.md "View source"
+      description '''
+        Check the scratch database over its own socket. Use only the disposable container ID from the drill, never the running service.
+
+        ```bash
+        podman exec "${cid:?}" pg_isready -h /tmp
+        ```
+      '''
+    }
+    media = guide 'Photo library' 'Keep the original directory layout.' {
+      icon bootstrap:images
+      style { color sky }
+      link ./repo/modules/aspects/services/immich.nix "View source"
+      description '''
+        The photo library lives outside the stack directory. Its own backup job preserves the directory tree mounted at /data.
+
+        ```nix
+        {
+          services.restic.backupsWithDefaults = {
+            immich-photos.paths = [
+              "/main/immich"
+            ];
+          };
+        }
+        ```
+      '''
+    }
+    verify = guide 'Check an original' 'Match a database path and checksum to a restored file.' {
+      icon bootstrap:check-circle
+      style { color green }
+      link ./repo/docs/restore.md "View source"
+      description '''
+        Compare the first field with the 40-character digest from the scratch database. Use a path relative to /data inside the restored media tree.
+
+        ```bash
+        sha1sum -- "${media:?}/${relative:?}"
+        ```
+      '''
+    }
+    localRepo -> pair
+    offsite -> pair
+    pair -> database 'immich'
+    pair -> media 'immich-photos'
+    database -> verify 'Asset record'
+    media -> verify 'File bytes'
+  }
+}
+
+views {
+  view restoreGuide of restore {
+    title 'How it works · Restic restore drill'
+    description 'A recovery drill, not a production cutover. Arrows show data flow.'
+    order 6
+    group '1 · Choose one repository' {
+      color amber
+      include localRepo, offsite
+    }
+    include pair
+    group '2 · Restore both snapshots to scratch' {
+      color sky
+      include database, media
+    }
+    include verify
+    rank same { localRepo, offsite }
+    rank same { database, media }
+    autoLayout TopBottom 58 36
+  }
+}

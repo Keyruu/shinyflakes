@@ -1,9 +1,24 @@
 model {
-  walkthrough = guide 'Immich' 'SOPS and Quadlet' {
-    icon ./icons/immich.svg
-    description 'What happens when the Immich configuration changes? Follow the Nix stack and the SOPS template from Git to the running server.'
+  walkthrough = guide 'SOPS & Quadlet' 'How a config change restarts one container.' {
+    icon bootstrap:file-earmark-lock
+    description 'Follow a stack definition and an encrypted secret from Git to systemd. Immich shows how a template change restarts only the service that reads it.'
     stack = guide 'immich.nix' 'Defines four containers and their dependencies.' {
       icon bootstrap:file-earmark-code
+      link ./repo/modules/aspects/services/immich.nix "View source"
+      description '''
+        The server names its siblings by their short keys. The stack module expands the keys to Quadlet references.
+
+        ```nix
+        {
+          services.my.immich.stack.containers = {
+            server.dependsOn = [
+              "redis"
+              "database"
+            ];
+          };
+        }
+        ```
+      '''
     }
     encrypted = guide 'secrets.yaml' 'SOPS keeps secrets encrypted in Git.' {
       icon bootstrap:file-earmark-lock
@@ -11,21 +26,59 @@ model {
     quadlet = guide 'Quadlet' 'Reads one .container file per stack member.' {
       icon bootstrap:boxes
       style { color sky }
-      description 'The stack turns dependsOn into Requires and After. These control startup, not application readiness.'
+      link ./repo/modules/aspects/options/my/stack.nix "View source"
+      description '''
+        The stack appends sibling references to both lists. Requires pulls the units in; After orders startup. Neither tests application readiness.
+
+        ```nix
+        {
+          After =
+            (withNetwork.unitConfig.After or [ ])
+            ++ depRefs;
+          Requires =
+            (withNetwork.unitConfig.Requires or [ ])
+            ++ depRefs;
+        }
+        ```
+      '''
     }
     units = guide 'systemd' 'Waits for encrypted storage before starting Immich.' {
       icon bootstrap:gear
       style { color sky }
+      link ./repo/modules/aspects/options/my/stack.nix "View source"
+      description '''
+        The service opts into encrypted storage. The stack then adds zfs-encrypted.target to After and Requires on its container units.
+
+        ```nix
+        {
+          services.my.immich.zfs = true;
+        }
+        ```
+      '''
     }
     decrypt = guide 'sops-nix' 'Decrypts secrets with the host identity at activation.' {
       icon bootstrap:unlock
+      link ./repo/docs/secrets.md "View source"
       style { color sky }
       description 'Nix builds the template with placeholders. On glass, sops-nix uses the SSH host key as its age identity. Plaintext stays out of Git and the Nix store.'
     }
     config = guide 'immich-config.json' 'Changes restart only the server.' {
       icon bootstrap:filetype-json
       style { color sky }
-      description 'The server mounts this file read-only. The template lists only immich-server.service in restartUnits. A change to this file does not restart Redis, PostgreSQL or machine learning.'
+      link ./repo/modules/aspects/services/immich.nix "View source"
+      description '''
+        The server mounts the rendered file read-only. The template lists only the server unit, so a change does not restart Redis, PostgreSQL or machine learning.
+
+        ```nix
+        {
+          sops.templates."immich-config.json" = {
+            restartUnits = [
+              "immich-server.service"
+            ];
+          };
+        }
+        ```
+      '''
     }
     stack -> quadlet 'Writes .container files'
     encrypted -> decrypt 'Encrypted file'
@@ -38,7 +91,7 @@ model {
 
 views {
   view immichGuide of walkthrough {
-    title 'How it works · Changing Immich'
+    title 'How it works · SOPS & Quadlet'
     description 'Follow the stack and the encrypted file to see what starts the server and what restarts it.'
     order 4
     group '1 · In Git' {

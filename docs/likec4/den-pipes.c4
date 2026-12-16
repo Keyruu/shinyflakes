@@ -1,0 +1,125 @@
+model {
+  pipeGuide = guide 'Quirks & pipes' 'How does one host use facts from another?' {
+    icon bootstrap:diagram-3
+    bookmarks = guide 'Karakeep' 'Opts into OIDC in its service entry.' {
+      icon bootstrap:bookmark
+      link ./repo/modules/aspects/services/karakeep.nix "View source"
+      description '''
+        Karakeep opts into the registry’s OIDC integration. This excerpt shows only the switch, not the client settings.
+
+        ```nix
+        {
+          services.my.karakeep.oidc.enable = true;
+        }
+        ```
+      '''
+    }
+    photos = guide 'Immich' 'Opts into OIDC in its service entry.' {
+      icon bootstrap:images
+      link ./repo/modules/aspects/services/immich.nix "View source"
+      description '''
+        Immich uses the same registry option. Neither app needs to know which host runs Authelia.
+
+        ```nix
+        {
+          services.my.immich.oidc.enable = true;
+        }
+        ```
+      '''
+    }
+    fact = guide 'oidc-config' 'The registry emits one record per enabled client.' {
+      icon bootstrap:list-ul
+      link ./repo/modules/policies/services-collect.nix "View source"
+      description '''
+        Register the quirk name so Den treats matching aspect fields as data. The registry emits records for enabled services in the current host scope.
+
+        ```nix
+        {
+          den.quirks.oidc-config = {
+            description = "OIDC client settings";
+          };
+        }
+        ```
+      '''
+    }
+    collect = guide 'pipe.collect' 'Collect matching records from sibling hosts.' {
+      icon bootstrap:diagram-3
+      link ./repo/modules/policies/services-collect.nix "View source"
+      style { color sky }
+      description '''
+        The host policy selects oidc-config and collects records from sibling hosts. The predicate accepts every host.
+
+        ```nix
+        let
+          inherit (den.lib.policy) pipe;
+        in
+        pipe.from "oidc-config" [
+          (pipe.collect ({ host, ... }: true))
+        ]
+        ```
+      '''
+    }
+    consumer = guide 'Authelia' 'The NixOS module requests the oidc-config argument.' {
+      icon bootstrap:gear
+      link ./repo/modules/aspects/server/authelia.nix "View source"
+      style { color green }
+      description '''
+        The Authelia module requests the collected list by name. This excerpt shows where each record becomes a client.
+
+        ```nix
+        {
+          nixos = { oidc-config, ... }: {
+            services.authelia.instances.main.settings
+              .identity_providers.oidc.clients =
+                map buildClient oidc-config;
+          };
+        }
+        ```
+      '''
+    }
+    clients = guide 'OIDC clients' 'One client per record. Access is a separate policy.' {
+      icon bootstrap:shield-check
+      link ./repo/modules/aspects/server/authelia.nix "View source"
+      style { color green }
+      description '''
+        Each client references a policy by service name. These fields are part of buildClient. Registering a client does not grant access.
+
+        ```nix
+        entry: {
+          client_id = entry.clientId;
+          redirect_uris = entry.redirectUris;
+          authorization_policy =
+            "${entry.name}_access";
+        }
+        ```
+      '''
+    }
+    bookmarks -> fact
+    photos -> fact
+    fact -> collect 'pipe.from "oidc-config"'
+    collect -> consumer 'Collected list'
+    consumer -> clients 'map buildClient'
+  }
+}
+
+views {
+  view denPipes of pipeGuide {
+    title 'Den · Quirks & pipes'
+    description 'Arrows show data flow during Nix evaluation, not login requests or runtime communication.'
+    order 9
+    group '1 · Producer on glass' {
+      color amber
+      include bookmarks, photos, fact
+    }
+    group '2 · Host policy' {
+      color sky
+      include collect
+    }
+    group '3 · Consumer on shard' {
+      color green
+      include consumer, clients
+    }
+    rank same { bookmarks, photos }
+    autoLayout TopBottom 64 44
+  }
+}

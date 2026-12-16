@@ -35,6 +35,15 @@ model {
     description 'Intel CPU and graphics, Goodix fingerprint reader and encrypted Btrfs on NVMe.'
   }
 
+  guides = guide 'How it works' {
+    icon bootstrap:book
+    style { size small }
+  }
+
+  denGuides = guide 'Den' 'How Shinyflakes composes Nix configuration.' {
+    icon bootstrap:layers
+  }
+
   cloudflare -> shard 'HTTPS'
   shard -> glass 'WireGuard'
   glass -> b2 'Restic copy'
@@ -63,15 +72,30 @@ views {
         color sky
         include crystal, powder, thopter
       }
-      group 'How it works' {
-        color amber
-        include networkMap, release, walkthrough
-      }
+      include guides
     }
-    exclude walkthrough -> glass
-    rank source { cloudflare, b2, networkMap, release, walkthrough }
+    rank source { cloudflare, b2, guides }
     rank same { shard, glass, blow }
     rank sink { crystal, powder, thopter }
     autoLayout TopBottom 80 36
+  }
+
+  view howItWorks of guides {
+    title 'How it works'
+    description 'Explore Den, the network, deployments, service configuration or recovery.'
+    order 2
+    include denGuides, networkMap, release, walkthrough, restore
+    rank source { denGuides, networkMap, release }
+    rank sink { walkthrough, restore }
+    autoLayout TopBottom 48 36
+  }
+
+  view den of denGuides {
+    title 'How it works · Den'
+    description 'Choose a question about how Den evaluates this configuration.'
+    order 7
+    include aspectGuide, pipeGuide, entityGuide
+    rank same { aspectGuide, pipeGuide, entityGuide }
+    autoLayout TopBottom 48 36
   }
 }

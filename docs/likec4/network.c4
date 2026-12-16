@@ -6,6 +6,18 @@ model {
       style { color indigo }
       control = host 'Headscale' 'headscale.peeraten.net' {
         icon ./icons/headscale.svg
+        link ./repo/modules/aspects/server/headscale.nix "View source"
+        description '''
+          Target: Headscale approves the home route advertised by a router with the matching tag. Route approval is separate from permission to reach a service.
+
+          ```nix
+          {
+            autoApprovers.routes.${networks.home} = [
+              "tag:router"
+            ];
+          }
+          ```
+        '''
       }
       shard = host 'shard' 'WAN 168.119.225.165 · WG 10.67.0.1' {
         style { color sky }
@@ -22,9 +34,33 @@ model {
       glass = host 'glass · Subnet router' 'LAN 192.168.100.7 · WG 10.67.0.2' {
         icon bootstrap:device-hdd
         style { color sky }
+        link ./repo/modules/hosts/glass/tailnet.nix "View source"
+        description '''
+          Target: glass advertises the home subnet to the tailnet. This is the route argument from the join command, not the separate WireGuard link to shard.
+
+          ```nix
+          "--advertise-routes=${mesh.networks.home}"
+          ```
+        '''
       }
       blocky = proxy 'Blocky · glass' 'DNS ad blocker · 192.168.100.7:53' {
         icon ./icons/blocky.svg
+        link ./repo/modules/aspects/services/blocky.nix "View source"
+        description '''
+          Target: Headscale points clients at the LAN address of glass. Blocky listens on both LAN and mesh addresses. FreeBind lets it start before the mesh address exists.
+
+          ```nix
+          {
+            services.blocky.settings.ports = {
+              dns = [
+                "${glass}:53"
+                "${config.services.mesh.ip}:53"
+              ];
+              freeBind = true;
+            };
+          }
+          ```
+        '''
       }
     }
 
