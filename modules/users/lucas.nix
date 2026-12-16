@@ -158,6 +158,7 @@
           slack
           signal-desktop
           thunderbird
+          self'.packages.flectar-mail
           vlc
           flatpak
           libreoffice-qt
