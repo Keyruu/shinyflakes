@@ -27,7 +27,7 @@
         groups = if p.pocketId.disabled then [ ] else grants p;
       }) people;
     in
-    lib.mkIf config.services.pocket-id.enable {
+    {
       assertions = [
         {
           assertion = lib.any (u: u.is_admin) (lib.attrValues users);

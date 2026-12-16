@@ -68,7 +68,7 @@
         '';
       };
     in
-    lib.mkIf server.enable {
+    {
       environment.systemPackages = [ loginCode ];
       systemd.services.declarative-pocket-id.postStart = lib.mkIf (invited != [ ]) ''
         set -eu

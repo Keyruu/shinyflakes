@@ -1,9 +1,15 @@
 # Add an Authelia OIDC client
 
-Authelia on `shard` derives clients from the `oidc-config` quirk instead of
-maintaining a separate list of clients. The service's registry entry is the
-source for client settings; `den.people` grants access and generates group
-membership and authorization policies.
+Declare the client on the host running the app. During Nix evaluation,
+Den collects the `oidc-config` records for Authelia on `shard`. Registering
+a client does not grant access: group membership and authorization policies
+come from `den.people`.
+
+[![During Nix evaluation, the service registry emits OIDC records on glass. A policy collects them for Authelia on shard.](https://shinyflakes.keyruu.de/den-pipes.png)](https://shinyflakes.keyruu.de/#/view/denPipes/)
+
+[Quirks & pipes on the interactive map](https://shinyflakes.keyruu.de/#/view/denPipes/) · [How Den collects client settings](den.md#quirks-and-pipes)
+
+## Configure the client
 
 1. **Check the app's settings.** Copy the exact redirect URI, token endpoint
    auth method, scopes, and PKCE settings from the app and its

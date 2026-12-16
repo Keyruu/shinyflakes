@@ -14,7 +14,6 @@ in
   den.aspects.server.pocket-id.nixos =
     {
       config,
-      lib,
       pkgs,
       ...
     }:
@@ -27,36 +26,35 @@ in
     in
     {
       imports = [ runtime.nixosModules.pocket-id ];
-      config = lib.mkIf config.services.pocket-id.enable {
-        sops.secrets = {
-          pocketIdEncryptionKey.restartUnits = restart;
-          pocketIdStaticApiKey.restartUnits = restart;
-          resendApiKey.restartUnits = restart;
+      sops.secrets = {
+        pocketIdEncryptionKey.restartUnits = restart;
+        pocketIdStaticApiKey.restartUnits = restart;
+        resendApiKey.restartUnits = restart;
+      };
+      services.pocket-id = {
+        enable = true;
+        credentials = {
+          ENCRYPTION_KEY = secrets.pocketIdEncryptionKey.path;
+          STATIC_API_KEY = secrets.pocketIdStaticApiKey.path;
+          SMTP_PASSWORD = secrets.resendApiKey.path;
+          # The NixOS settings option only accepts a boolean; true trusts every proxy.
+          TRUST_PROXY = pkgs.writeText "pocket-id-local-proxy" "127.0.0.1";
         };
-        services.pocket-id = {
-          credentials = {
-            ENCRYPTION_KEY = secrets.pocketIdEncryptionKey.path;
-            STATIC_API_KEY = secrets.pocketIdStaticApiKey.path;
-            SMTP_PASSWORD = secrets.resendApiKey.path;
-            # The NixOS settings option only accepts a boolean; true trusts every proxy.
-            TRUST_PROXY = pkgs.writeText "pocket-id-local-proxy" "127.0.0.1";
-          };
-          settings = {
-            HOST = "127.0.0.1";
-            PORT = 1411;
-            TRUSTED_PLATFORM = "CF-Connecting-IP";
-            ANALYTICS_DISABLED = true;
-            UI_CONFIG_DISABLED = true;
-            AUTO_CREATE_OIDC_CLIENT_SECRET = false;
-            ALLOW_USER_SIGNUPS = "disabled";
-            EMAIL_ONE_TIME_ACCESS_AS_ADMIN_ENABLED = true;
-            EMAIL_ONE_TIME_ACCESS_AS_UNAUTHENTICATED_ENABLED = false;
-            SMTP_HOST = "smtp.resend.com";
-            SMTP_PORT = 587;
-            SMTP_TLS = "starttls";
-            SMTP_USER = "resend";
-            SMTP_FROM = "auth@lab.keyruu.de";
-          };
+        settings = {
+          HOST = "127.0.0.1";
+          PORT = 1411;
+          TRUSTED_PLATFORM = "CF-Connecting-IP";
+          ANALYTICS_DISABLED = true;
+          UI_CONFIG_DISABLED = true;
+          AUTO_CREATE_OIDC_CLIENT_SECRET = false;
+          ALLOW_USER_SIGNUPS = "disabled";
+          EMAIL_ONE_TIME_ACCESS_AS_ADMIN_ENABLED = true;
+          EMAIL_ONE_TIME_ACCESS_AS_UNAUTHENTICATED_ENABLED = false;
+          SMTP_HOST = "smtp.resend.com";
+          SMTP_PORT = 587;
+          SMTP_TLS = "starttls";
+          SMTP_USER = "resend";
+          SMTP_FROM = "auth@lab.keyruu.de";
         };
       };
     };

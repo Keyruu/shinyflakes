@@ -124,6 +124,7 @@
             "dash"
             "hass"
             "headscale"
+            "id"
             "service"
             "chat"
             "requests"

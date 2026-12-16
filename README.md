@@ -8,9 +8,11 @@ terminal. Because if it's not in Git, did it even happen?
 [Machines](#machines) · [Framework](#framework) ·
 [Build and deploy](#build-and-deploy) · [Nix-on-Droid](#nix-on-droid)
 
-<a href="https://shinyflakes.keyruu.de/#/view/index/"><img align="right" alt="Explore interactive map" src="https://shieldcn.dev/badge/Explore_interactive_map_%E2%86%97.svg?variant=branded&amp;logo=nixos&amp;size=sm&amp;mode=light" /></a>
-
 ## Machines
+
+<p align="right">
+  <a href="https://shinyflakes.keyruu.de/#/view/index/"><img alt="Explore interactive map" src="https://shieldcn.dev/badge/Explore_interactive_map_%E2%86%97.svg?variant=branded&amp;logo=nixos&amp;size=sm&amp;mode=light" /></a>
+</p>
 
 [![Shinyflakes fleet: Cloudflare fronts shard, which connects to glass over WireGuard. Glass backs up to Backblaze B2.](https://shinyflakes.keyruu.de/fleet.png)](https://shinyflakes.keyruu.de/#/view/index/)
 
