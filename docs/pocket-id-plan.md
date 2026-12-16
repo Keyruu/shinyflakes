@@ -4,7 +4,7 @@
 
 Why: Authelia needs `authelia-merge-users`, `<name>PasswordHash` secrets and `authelia-user-hash` only to make passwords "seed once, then the user owns it". Pocket ID has no passwords. The first login is a one-time link, and after that users manage their own passkeys.
 
-**Status: the [standalone pairing](https://github.com/Keyruu/declarative-runtime/blob/e1046ebd7bcd82658baa717903735066f8b6228b/services/pocket-id/README.md) and
+**Status: the [standalone pairing](https://github.com/Keyruu/declarative-runtime/blob/9658d6f0d2cca880253ebd5c6be155c7a4d71b79/services/pocket-id/README.md) and
 [Shinyflakes aspect](../modules/aspects/server/pocket-id/) pass local VM
 tests. The next deployment starts Pocket ID privately on `shard`.** Invitations
 remain opt-in, Caddy stays off and applications still use Authelia.
@@ -103,7 +103,9 @@ pairing is available there.
 - **Admin access:** the stock NixOS module receives `credentials.STATIC_API_KEY`
   from the `pocketIdStaticApiKey` path. The runtime's `tokenFile` defaults to that
   same path. Pocket ID [creates an internal admin identity on first use](https://github.com/pocket-id/pocket-id/blob/v2.19.3/backend/internal/apikey/service.go#L223-L260).
-  No manual bootstrap token is needed.
+  The reconciler authenticates once with `GET /api/user-groups` before OpenTofu
+  starts. Otherwise concurrent first writes can race to create that identity
+  and fail with HTTP 401 even with a valid key.
 - **Client access:** [Karakeep on glass](../modules/aspects/services/karakeep.nix)
   still reads `OAUTH_CLIENT_SECRET` from its SOPS template. On shard, the adapter
   declares the same `karakeepClientSecret` and passes its local path as
@@ -219,7 +221,7 @@ nix build --no-link \
   '.?submodules=1#checks.x86_64-linux.pocket-id-fleet'
 ```
 
-- [Portable pairing](https://github.com/Keyruu/declarative-runtime/blob/e1046ebd7bcd82658baa717903735066f8b6228b/services/pocket-id/checks.nix): first boot, live API
+- [Portable pairing](https://github.com/Keyruu/declarative-runtime/blob/9658d6f0d2cca880253ebd5c6be155c7a4d71b79/services/pocket-id/checks.nix): authenticated first read before 15 parallelizable group creations, live API
   membership and restrictions, credential delivery, state permissions, no-op
   second apply, disable-in-place and rejection of a combined delete and edit.
 - [Fleet integration](../tests/pocket-id.nix): synthetic people and service
