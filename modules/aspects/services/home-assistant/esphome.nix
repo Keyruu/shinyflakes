@@ -20,7 +20,7 @@
             security.enable = false;
             containers.esphome = {
               containerConfig = {
-                image = "ghcr.io/esphome/esphome:2026.11.3";
+                image = "ghcr.io/esphome/esphome:2026.12.0";
                 environments = {
                   TZ = "Europe/Berlin";
                 };
