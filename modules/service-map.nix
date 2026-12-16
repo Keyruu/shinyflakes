@@ -240,6 +240,12 @@
                   ${lines group groups}
                 }
               }
+              deployment {
+                machine ${host} '${if host == "glass" then "Home · glass" else "Hetzner · shard"}' {
+                  instanceOf ${host}.${if host == "glass" then "nginx" else "caddy"}
+                  ${lines (_: app: "instanceOf ${host}.${app.zone}.${app.id}") apps}
+                }
+              }
               views {
                 view ${host}Services of ${host} {
                   title '${host} · Services by proxy'
@@ -282,13 +288,15 @@
           substituteInPlace model/*.c4 --replace-quiet 'link ./repo/' 'link ${sourceBase}/'
           ${lines (host: apps: "cp ${model host apps} model/${host}.c4") inventory}
           export HOME="$TMPDIR"
-          likec4=${renderer}/node_modules/.bin/likec4
+          ln -s ${renderer}/node_modules node_modules
+          cp ${src}/deployments.mjs .
+          node deployments.mjs
+          likec4=node_modules/.bin/likec4
           "$likec4" validate --max-warnings 0 model
           "$likec4" build model --output-single-file --no-build-webcomponent \
             --use-hash-history --base ./ --title Shinyflakes -o "$out"
           cp ${icons.license} "$out/dashboard-icons-LICENSE"
 
-          ln -s ${renderer}/node_modules node_modules
           cp ${src}/fleet.mjs .
           export FONTCONFIG_FILE=${pkgs.makeFontsConf { fontDirectories = [ pkgs.liberation_ttf ]; }}
           node fleet.mjs ${lib.getExe pkgs.chromium} "$out"

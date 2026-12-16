@@ -1,0 +1,184 @@
+model {
+  arrStack = guide '*arr stack' 'From a request to the Jellyfin library.' {
+    icon ./icons/seerr.svg
+    link ./repo/modules/aspects/services/media/default.nix "View source"
+    description 'Follow the roles on glass. App settings determine indexers, download clients and library scans. The arrows are not systemd dependencies.'
+
+    requests = guide 'Seerr' 'Sends approved TV and movie requests.' {
+      icon ./icons/seerr.svg
+      link ./repo/modules/aspects/services/media/seerr.nix "View source"
+      description '''
+        Seerr checks availability in Jellyfin and sends the request to the manager for that media type. These are the Sonarr destinations in its settings.
+
+        ```nix
+        {
+          activeDirectory = "/data/Series";
+          activeAnimeDirectory = "/data/Anime";
+        }
+        ```
+      '''
+    }
+    profiles = guide 'Recyclarr' 'Syncs quality profiles, not media files.' {
+      icon ./icons/recyclarr.svg
+      link ./repo/modules/aspects/services/media/recyclarr.nix "View source"
+      description '''
+        Recyclarr configures the managers independently of each request. It reaches both APIs over the shared network namespace.
+
+        ```yaml
+        sonarr:
+          series:
+            base_url: http://localhost:8989
+        radarr:
+          movies:
+            base_url: http://localhost:7878
+        ```
+      '''
+    }
+    vpn = guide 'Gluetun' 'Shared network for managers and download clients.' {
+      icon bootstrap:shield-lock
+      style { color slate }
+      link ./repo/modules/aspects/services/media/gluetun.nix "View source"
+      link ./repo/modules/aspects/services/media/sonarr.nix "Network example"
+      description '''
+        Seerr, the managers, Prowlarr, Recyclarr, Bazarr and both download clients join this namespace. Gluetun publishes their ports. It does not move the files.
+
+        ```nix
+        {
+          containerConfig.networks = [
+            "media-gluetun.container"
+          ];
+          unitConfig = {
+            After = [ "media-gluetun.service" ];
+            Requires = [ "media-gluetun.service" ];
+          };
+        }
+        ```
+      '''
+    }
+    managers = guide 'Sonarr & Radarr' 'Sonarr picks episodes, Radarr picks movies.' {
+      icon ./icons/sonarr.svg
+      style { color sky }
+      link ./repo/modules/aspects/services/media/sonarr.nix "View source · Sonarr"
+      link ./repo/modules/aspects/services/media/radarr.nix "View source · Radarr"
+      description '''
+        Each manager searches its configured indexers, chooses a release and queues it with a client. Both can import completed files because their mount covers downloads and the library.
+
+        ```nix
+        { volumes = [ "/main/media:/data" ]; }
+        ```
+      '''
+    }
+    indexers = guide 'Prowlarr' 'Manages indexers. No media passes through it.' {
+      icon ./icons/prowlarr.svg
+      style { color sky }
+      link ./repo/modules/aspects/services/media/prowlarr.nix "View source"
+      description 'The managers can query indexers synced by Prowlarr. Configure indexers and app connections in the applications; the container definition alone does not establish them.'
+    }
+    clients = guide 'Download clients' 'qBittorrent for torrents or SABnzbd for Usenet.' {
+      icon bootstrap:download
+      style { color sky }
+      link ./repo/modules/aspects/services/media/qbittorrent.nix "View source · qBittorrent"
+      link ./repo/modules/aspects/services/media/sabnzbd.nix "View source · SABnzbd"
+      description 'The manager sends each job to one client, not both. Client connections and categories are configured in the applications.'
+    }
+    downloads = guide 'Completed downloads' 'Both clients write under /data/downloads.' {
+      icon bootstrap:folder
+      style { color sky }
+      link ./repo/modules/aspects/services/media/qbittorrent.nix "View source"
+      link ./repo/modules/aspects/services/media/sabnzbd.nix "SABnzbd mount"
+      description '''
+        The clients mount only the downloads subtree for media. Sonarr and Radarr see the same path through their wider /data mount.
+
+        ```nix
+        {
+          volumes = [
+            "/main/media/downloads:/data/downloads"
+          ];
+        }
+        ```
+      '''
+    }
+    library = guide 'Video library' 'Series, Anime and Movies under /main/media.' {
+      icon bootstrap:collection-play
+      style { color green }
+      link ./repo/modules/aspects/services/media/seerr.nix "View source"
+      description 'Sonarr or Radarr imports completed files into the requested library. The storage and app configuration determine whether import copies, moves or hard-links a file.'
+    }
+    subtitles = guide 'Bazarr' 'Adds subtitles alongside video files.' {
+      icon ./icons/bazarr.svg
+      style { color green }
+      link ./repo/modules/aspects/services/media/bazarr.nix "View source"
+      description 'Bazarr shares the managers’ /data mount. Subtitle providers and manager connections are application settings.'
+    }
+    player = guide 'Jellyfin' 'Scans the library as /media for playback.' {
+      icon ./icons/jellyfin.svg
+      style { color green }
+      link ./repo/modules/aspects/services/media/jellyfin.nix "View source"
+      description '''
+        A film under /data/Movies in Radarr appears under /media/Movies in Jellyfin. The app chooses which folders to scan.
+
+        ```nix
+        { volumes = [ "/main/media:/media" ]; }
+        ```
+      '''
+    }
+    music = guide 'Lidarr' 'Manages music separately from Seerr.' {
+      icon ./icons/lidarr.svg
+      style { color green }
+      link ./repo/modules/aspects/services/media/lidarr.nix "View source"
+      description 'Lidarr shares /main/media at /data. Its library root must be selected in the app. Seerr does not route requests to it here.'
+    }
+    audio = guide 'Navidrome' 'Reads Music/library as /music, read-only.' {
+      icon ./icons/navidrome.svg
+      style { color green }
+      link ./repo/modules/aspects/services/media/navidrome.nix "View source"
+      description '''
+        Navidrome can see files placed in this subtree, not every music download. This is a shared filesystem, not a Lidarr API connection.
+
+        ```nix
+        {
+          volumes = [
+            "/main/media/Music/library:/music:ro"
+          ];
+        }
+        ```
+      '''
+    }
+
+    requests -> managers 'Requests'
+    profiles -> managers 'Quality rules'
+    indexers -> managers 'Indexers · in app'
+    managers -> clients 'Queue · in app'
+    clients -> downloads 'Write files'
+    downloads -> library 'Sonarr or Radarr imports'
+    subtitles -> library 'Subtitles'
+    library -> player 'Library files'
+    music -> audio 'If in Music/library'
+  }
+}
+
+views {
+  view arrGuide of arrStack {
+    title 'How it works · The *arr stack on glass'
+    description 'Arrows show requests, settings or files. In-app connections are illustrative, not verified live settings.'
+    order 12
+    group 'Music · separate library' {
+      color green
+      include music, audio
+    }
+    group 'Requests and setup' {
+      color amber
+      include requests, profiles, indexers, vpn
+    }
+    include managers, clients
+    group 'Import and playback' {
+      color green
+      include downloads, library, subtitles, player
+    }
+    rank same { requests, profiles, indexers, vpn }
+    rank same { managers, clients }
+    rank same { music, downloads, subtitles }
+    rank same { library, player, audio }
+    autoLayout TopBottom 80 46
+  }
+}

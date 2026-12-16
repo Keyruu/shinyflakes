@@ -1,0 +1,203 @@
+model {
+  homeAutomation = guide 'Home Assistant' 'From USB radios to sensors and voice players.' {
+    icon ./icons/home-assistant.svg
+    link ./repo/modules/aspects/services/home-assistant/home-assistant.nix "View source"
+    description 'The services and USB radios run on glass. The two sensors are examples. Open a card to distinguish Nix configuration from in-app setup.'
+
+    sensor = guide 'Zigbee sensor' 'Example: reports a temperature change.' {
+      icon bootstrap:thermometer-half
+      style { color sky }
+      description 'A paired sensor sends its reading over Zigbee. The coordinator receives it. The sensor itself does not speak MQTT.'
+    }
+    coordinator = guide 'Sonoff USB dongle' 'Zigbee coordinator on glass.' {
+      icon bootstrap:usb-symbol
+      style { color sky }
+      link ./repo/modules/aspects/services/home-assistant/zigbee2mqtt.nix "View source"
+      description '''
+        The Sonoff Zigbee 3.0 USB Dongle Plus receives Zigbee reports. Zigbee2MQTT uses the Z-Stack adapter and sees the dongle at this container-local port.
+
+        ```yaml
+        serial:
+          adapter: zstack
+          port: /dev/ttyACM0
+        ```
+      '''
+    }
+    bridge = guide 'Zigbee2MQTT' 'Turns radio reports into MQTT messages.' {
+      icon ./icons/zigbee2mqtt.svg
+      style { color sky }
+      link ./repo/modules/aspects/services/home-assistant/zigbee2mqtt.nix "View source"
+      description '''
+        Zigbee2MQTT publishes readings under its base topic. Separate discovery messages tell Home Assistant which entities to create. These are the non-secret settings from the generated YAML.
+
+        ```yaml
+        mqtt:
+          base_topic: zigbee2mqtt
+          server: mqtt://mqtt
+        homeassistant:
+          enabled: true
+        ```
+      '''
+    }
+    broker = guide 'Mosquitto' 'Forwards discovery and state to subscribers.' {
+      icon ./icons/mqtt.svg
+      style { color sky }
+      link ./repo/modules/aspects/services/home-assistant/mqtt.nix "View source"
+      link ./repo/modules/aspects/services/home-assistant/zigbee2mqtt.nix "MQTT client"
+      description '''
+        The broker has the alias `mqtt` on its container network. Zigbee2MQTT joins that network and requires the broker unit. Home Assistant uses host networking, so configure its MQTT integration with a reachable broker address, not the container alias.
+
+        ```nix
+        {
+          containerConfig.networks = [ "mqtt" ];
+          unitConfig = {
+            After = [ "mqtt.service" ];
+            Requires = [ "mqtt.service" ];
+          };
+        }
+        ```
+      '''
+    }
+    threadDevice = guide 'Thread device' 'Example: a Matter contact sensor.' {
+      icon bootstrap:door-open
+      style { color indigo }
+      description 'Thread provides an IPv6 network for this example. Matter is the application protocol. A Matter device on Wi-Fi or Ethernet does not need the Thread border router.'
+    }
+    threadRadio = guide 'Connect ZBT-2' 'Thread radio on glass.' {
+      icon bootstrap:usb-symbol
+      style { color indigo }
+      link ./repo/modules/aspects/services/home-assistant/openthread.nix "View source"
+      description '''
+        Home Assistant Connect ZBT-2 handles Thread radio traffic. OpenThread communicates with it over USB using Spinel. This is the serial endpoint inside the border router container.
+
+        ```nix
+        {
+          environments.OT_RCP_DEVICE =
+            "spinel+hdlc+uart:///dev/ttyACM69?uart-baudrate=460800";
+        }
+        ```
+      '''
+    }
+    router = guide 'OpenThread' 'Routes IPv6 between Thread and the LAN.' {
+      icon ./icons/thread.svg
+      style { color indigo }
+      link ./repo/modules/aspects/services/home-assistant/openthread.nix "View source"
+      description '''
+        The border router forwards packets. It does not interpret Matter attributes or translate them to MQTT. These interface names belong to the OpenThread container.
+
+        ```nix
+        {
+          environments = {
+            OT_INFRA_IF = "eth0";
+            OT_THREAD_IF = "wpan0";
+          };
+        }
+        ```
+      '''
+    }
+    controller = guide 'Matter Server' 'Manages paired devices and their state.' {
+      icon ./icons/matter.svg
+      style { color indigo }
+      link ./repo/modules/aspects/services/home-assistant/matter.nix "View source"
+      description '''
+        The server runs on the host network and persists controller data. Connect the Matter integration in Home Assistant and commission devices separately.
+
+        ```nix
+        {
+          directories = [ "data" ];
+          containers.matter.containerConfig.networks = [ "host" ];
+        }
+        ```
+      '''
+    }
+    dashboard = guide 'ESPHome' 'Builds and installs device firmware.' {
+      icon ./icons/esphome.svg
+      style { color green }
+      link ./repo/modules/aspects/services/home-assistant/esphome.nix "View source"
+      description '''
+        The dashboard can build custom firmware for Voice PE. Home Assistant connects directly to Voice PE over the native API, not through the dashboard port below.
+
+        ```nix
+        {
+          port = 6052;
+          stack.containers.esphome.containerConfig.networks = [ "host" ];
+        }
+        ```
+      '''
+    }
+    voice = guide 'Home Assistant Voice PE' 'Voice satellites with media players.' {
+      icon bootstrap:mic
+      style { color green }
+      description 'Home Assistant Voice Preview Edition devices connect to Home Assistant through the ESPHome integration. Home Assistant exposes each device as a media player that Music Assistant can use.'
+    }
+    music = guide 'Music Assistant' 'Uses the Voice PE players in Home Assistant.' {
+      icon ./icons/music-assistant.svg
+      style { color green }
+      link ./repo/modules/aspects/services/home-assistant/music-assistant/default.nix "View source"
+      description '''
+        The Home Assistant player provider in Music Assistant connects to Home Assistant and uses the selected Voice PE media player entities. Player selection happens in the app, not in this Nix service definition.
+
+        ```nix
+        {
+          port = 8095;
+          stack.containers.music-assistant.containerConfig.networks = [ "host" ];
+        }
+        ```
+      '''
+    }
+    hub = guide 'Home Assistant' 'Updates sensor state and exposes media players.' {
+      icon ./icons/home-assistant.svg
+      link ./repo/modules/aspects/services/home-assistant/home-assistant.nix "View source"
+      description '''
+        For the Zigbee example, MQTT discovery describes the temperature entity. Later readings update its state. An automation can react to that change.
+
+        Nix runs the services. Configure integrations, pair devices and choose automations separately. Running a container does not confirm that an integration is connected.
+
+        ```nix
+        {
+          port = 8123;
+          stack.containers.home-assistant.containerConfig.networks = [ "host" ];
+        }
+        ```
+      '''
+    }
+
+    sensor -> coordinator 'Zigbee'
+    coordinator -> bridge 'USB'
+    bridge -> broker 'Publish'
+    broker -> hub 'MQTT'
+    threadDevice -> threadRadio 'Thread'
+    threadRadio -> router 'USB'
+    router -> controller 'IPv6'
+    controller -> hub 'Matter integration'
+    dashboard -> voice 'Firmware'
+    voice -> hub 'ESPHome API'
+    music -> hub 'Player control'
+  }
+}
+
+views {
+  view homeAssistantGuide of homeAutomation {
+    title 'How it works · Home Assistant'
+    description 'Example paths on glass. Nix runs the services; pairing and integration setup happen in the apps. Arrows show readings, setup or player control, not startup order.'
+    order 13
+    group 'Zigbee · discovery and state' {
+      color sky
+      include sensor, coordinator, bridge, broker
+    }
+    group 'Matter over Thread' {
+      color indigo
+      include threadDevice, threadRadio, router, controller
+    }
+    group 'ESPHome · voice and playback' {
+      color green
+      include dashboard, voice
+    }
+    include music, hub
+    rank same { sensor, threadDevice }
+    rank same { coordinator, threadRadio }
+    rank same { bridge, router, dashboard }
+    rank same { broker, controller, voice, music }
+    autoLayout LeftRight 100 48
+  }
+}

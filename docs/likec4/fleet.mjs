@@ -40,6 +40,8 @@ try {
   await render('index', 'fleet', 'cloudflare')
   await render('restoreGuide', 'restore', 'restore.verify')
   await render('immichGuide', 'immich', 'walkthrough.stack')
+  await render('arrGuide', 'arr-stack', 'arrStack.downloads')
+  await render('homeAssistantGuide', 'home-assistant', 'homeAutomation.bridge')
   await render('releaseGuide', 'ci-comin', 'release.push')
   await render('network', 'network', 'networkMap.clients')
   await render('denAspects', 'den-aspects', 'aspectGuide.feature')

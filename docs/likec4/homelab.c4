@@ -40,6 +40,10 @@ model {
     style { size small }
   }
 
+  placement = guide 'Service placement' 'Which server runs each service?' {
+    icon bootstrap:hdd-rack
+  }
+
   denGuides = guide 'Den' 'How Shinyflakes composes Nix configuration.' {
     icon bootstrap:layers
   }
@@ -82,12 +86,31 @@ views {
 
   view howItWorks of guides {
     title 'How it works'
-    description 'Explore Den, the network, deployments, service configuration or recovery.'
+    description 'Explore the infrastructure or follow a service from configuration to recovery.'
     order 2
-    include denGuides, networkMap, release, walkthrough, restore
-    rank source { denGuides, networkMap, release }
-    rank sink { walkthrough, restore }
-    autoLayout TopBottom 48 36
+    group 'Infrastructure' {
+      color sky
+      include denGuides
+      include placement with { navigateTo deployments }
+      include networkMap, release
+    }
+    group 'Service walkthroughs' {
+      color amber
+      include walkthrough, restore, arrStack, homeAutomation
+    }
+    rank source { denGuides, networkMap, placement, release }
+    rank sink { walkthrough, arrStack, restore, homeAutomation }
+    autoLayout TopBottom 52 36
+  }
+
+  deployment view deployments {
+    title 'Configured deployments'
+    description 'Configured service placement, not live health. A reverse proxy does not count as another instance of its upstream.'
+    order 11
+    include glass, glass.*, shard, shard.*
+    style glass, glass.* { color green }
+    style shard, shard.* { color indigo }
+    style glass.*, shard.* { size small }
   }
 
   view den of denGuides {

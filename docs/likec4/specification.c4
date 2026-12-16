@@ -1,6 +1,7 @@
 specification {
   element provider { style { color slate } }
   element host { style { color indigo } }
+  deploymentNode machine
   element laptop {
     style {
       color sky
