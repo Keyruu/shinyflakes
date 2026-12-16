@@ -50,6 +50,10 @@ let
         displayname = lib.mkOption {
           type = lib.types.str;
         };
+        pocketId = {
+          disabled = lib.mkEnableOption "keeping this Pocket ID account disabled without deleting it";
+          invite = lib.mkEnableOption "sending one Pocket ID invitation to this non-admin during migration";
+        };
         staticGroups = lib.mkOption {
           type = lib.types.listOf lib.types.str;
           default = [ ];

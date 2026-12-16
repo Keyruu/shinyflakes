@@ -1,0 +1,73 @@
+{ den, ... }:
+{
+  den.aspects.server.pocket-id.nixos =
+    {
+      config,
+      lib,
+      oidc-config,
+      ...
+    }:
+    let
+      inherit (den) people;
+      clients = oidc-config;
+      secrets = config.sops.secrets;
+      groupName = name: "${lib.replaceStrings [ "-" ] [ "_" ] name}_users";
+      grants = p: lib.unique (p.staticGroups ++ map groupName p.service-access);
+      groups = lib.unique (
+        map (s: groupName s.name) clients ++ lib.concatMap grants (lib.attrValues people)
+      );
+      public = c: c.tokenEndpointAuthMethod == "none";
+      clientSecret = c: "${c.clientId}ClientSecret";
+      confidential = builtins.filter (c: !public c) clients;
+      users = lib.mapAttrs (_: p: {
+        inherit (p) email;
+        display_name = p.displayname;
+        disabled = p.pocketId.disabled;
+        is_admin = !p.pocketId.disabled && builtins.elem "admin" p.staticGroups;
+        groups = if p.pocketId.disabled then [ ] else grants p;
+      }) people;
+    in
+    lib.mkIf config.services.pocket-id.enable {
+      assertions = [
+        {
+          assertion = lib.any (u: u.is_admin) (lib.attrValues users);
+          message = "Pocket ID needs at least one active administrator in den.people.";
+        }
+        {
+          assertion =
+            lib.allUnique (map (c: c.clientId) clients) && lib.allUnique (map (c: groupName c.name) clients);
+          message = "Pocket ID client IDs and normalized service groups must be unique.";
+        }
+      ];
+
+      sops.secrets = lib.genAttrs (map clientSecret confidential) (_: {
+        restartUnits = [ "declarative-pocket-id.service" ];
+      });
+      services.pocket-id.runtime = {
+        enable = true;
+        group = lib.genAttrs groups (name: {
+          friendly_name = lib.replaceStrings [ "_" ] [ " " ] name;
+        });
+        user = users;
+        client = lib.listToAttrs (
+          map (
+            c:
+            lib.nameValuePair c.name (
+              {
+                name = c.title;
+                client_id = c.clientId;
+                callback_urls = c.redirectUris;
+                pkce_enabled = c.requirePkce;
+                is_public = public c;
+                launch_url = "https://${c.domain}";
+                allowed_user_groups = [ (groupName c.name) ];
+              }
+              // lib.optionalAttrs (!public c) {
+                client_secretFile = secrets.${clientSecret c}.path;
+              }
+            )
+          ) clients
+        );
+      };
+    };
+}

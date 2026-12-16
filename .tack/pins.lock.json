@@ -6,6 +6,7 @@
     "copyparty": "github:9001/copyparty",
     "crane": "github:ipetkov/crane",
     "dash0-cli": "github:dash0hq/dash0-cli",
+    "declarative-runtime": "github:Keyruu/declarative-runtime/pocket-id",
     "den": "github:denful/den",
     "disko": "github:nix-community/disko",
     "dux-calendar": "github:duxlabs-dev/dux-calendar",
@@ -106,6 +107,15 @@
     "rev": "20fe3f906d00acee7bbdad8a8c042161d1da7eee",
     "narHash": "sha256-zmaZ2UAnPM0VOEl8nuwVAkhNv8DKpIOVNca1Lxfc8U4=",
     "lastModified": 1797255928,
+    "public": true
+  },
+  "declarative-runtime": {
+    "type": "github",
+    "owner": "Keyruu",
+    "repo": "declarative-runtime",
+    "rev": "e1046ebd7bcd82658baa717903735066f8b6228b",
+    "narHash": "sha256-BkwklpSWFMRmKwthJwvjYx6Zzep3vvVjKyKebAo9suw=",
+    "lastModified": 1797452611,
     "public": true
   },
   "den": {

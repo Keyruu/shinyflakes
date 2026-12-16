@@ -1,0 +1,148 @@
+# Keep Shinyflakes' SOPS and invitation policy out of the portable pairing's tests.
+{
+  pkgs,
+  inputs,
+  self,
+}:
+let
+  person = name: {
+    displayname = name;
+    email = "${name}@example.test";
+    staticGroups = [ ];
+    service-access = [ "book-shelf" ];
+    pocketId = {
+      invite = true;
+      disabled = false;
+    };
+  };
+  den.people = {
+    alice = person "alice";
+    owner = (person "owner") // {
+      staticGroups = [ "admin" ];
+    };
+    former = (person "former") // {
+      pocketId = {
+        invite = true;
+        disabled = true;
+      };
+    };
+  };
+  # Give the production class modules synthetic Den inputs instead of real fleet identities.
+  aspect = path: (import path { inherit den inputs self; }).den.aspects.server.pocket-id.nixos;
+  clients = [
+    {
+      name = "book-shelf";
+      title = "Books";
+      domain = "books.example.test";
+      clientId = "books";
+      redirectUris = [ "https://books.example.test/callback" ];
+      requirePkce = false;
+      tokenEndpointAuthMethod = "client_secret_post";
+    }
+  ];
+  # Disposable keys, never use a real SOPS identity in a test derivation.
+  fixture =
+    pkgs.runCommand "pocket-id-test-secrets"
+      {
+        nativeBuildInputs = [
+          pkgs.age
+          pkgs.sops
+        ];
+      }
+      ''
+        mkdir "$out"
+        age-keygen -o "$out/key"
+        for version in old new rekey; do
+          api=hackme-hackme-hackme-api
+          client=hackme-hackme-hackme-new
+          if [[ $version == old ]]; then client=hackme-hackme-hackme-old; fi
+          if [[ $version == rekey ]]; then api=hackme-hackme-hackme-rotated; fi
+          sops encrypt --age "$(age-keygen -y "$out/key")" --input-type yaml --output-type yaml /dev/stdin > "$out/$version.yaml" <<EOF
+        pocketIdStaticApiKey: $api
+        pocketIdEncryptionKey: SUeAyRRFZ1uf03ClOE+o++BVENSE/Ptb9YFRF2Sk+zM=
+        booksClientSecret: $client
+        resendApiKey: hackme
+        EOF
+        done
+      '';
+in
+pkgs.testers.runNixOSTest {
+  name = "pocket-id-fleet";
+  nodes.machine = { lib, ... }: {
+    imports = [
+      inputs.sops-nix.nixosModules.sops
+      (aspect ../modules/aspects/server/pocket-id/default.nix)
+      (aspect ../modules/aspects/server/pocket-id/provisioning.nix)
+      (aspect ../modules/aspects/server/pocket-id/login-code.nix)
+    ];
+    _module.args.oidc-config = clients;
+    virtualisation.memorySize = 2048;
+    sops = {
+      age.keyFile = "/run/pocket-id-test-key";
+      defaultSopsFile = "${fixture}/old.yaml";
+      validateSopsFiles = false;
+      useSystemdActivation = false;
+    };
+    system.activationScripts.testKey.text = ''
+      install -m 0600 ${fixture}/key /run/pocket-id-test-key
+    '';
+    system.activationScripts.setupSecrets.deps = [ "testKey" ];
+    specialisation.rotated.configuration.sops.defaultSopsFile = lib.mkForce "${fixture}/new.yaml";
+    specialisation.rekey.configuration.sops.defaultSopsFile = lib.mkForce "${fixture}/rekey.yaml";
+    services.mailpit.instances.test = { };
+    systemd.services.declarative-pocket-id.after = [ "mailpit-test.service" ];
+    services.pocket-id = {
+      enable = true;
+      settings = {
+        APP_URL = "http://localhost:1411";
+        VERSION_CHECK_DISABLED = true;
+        SMTP_HOST = lib.mkForce "127.0.0.1";
+        SMTP_PORT = lib.mkForce 1025;
+        SMTP_USER = lib.mkForce "";
+        SMTP_TLS = lib.mkForce "none";
+        SMTP_FROM = lib.mkForce "auth@example.test";
+      };
+    };
+    environment.systemPackages = [ pkgs.jq ];
+  };
+
+  testScript = ''
+    import json
+
+    unit = "declarative-pocket-id.service"
+    machine.wait_for_unit(unit)
+    api = "curl -fsS -H 'X-API-Key: hackme-hackme-hackme-api' http://127.0.0.1:1411/api/"
+    mail = "curl -fsS http://127.0.0.1:8025/api/v1/messages"
+    machine.wait_until_succeeds(mail + " | jq -e '.total == 1'", timeout=30)
+    messages = json.loads(machine.succeed(mail))["messages"]
+    assert messages[0]["To"][0]["Address"] == "alice@example.test"
+    client = json.loads(machine.succeed(api + "oidc/clients/books"))
+    assert client["isGroupRestricted"]
+    assert [g["name"] for g in client["allowedUserGroups"]] == ["book_shelf_users"]
+    machine.succeed("pocket-id-login-code owner 5m | grep -q '^http://localhost:1411/lc/.'")
+    machine.fail("pocket-id-login-code former")
+    machine.fail("pocket-id-login-code nobody")
+
+    def auth(version):
+        body = machine.succeed(
+            f"curl -sS -d client_id=books -d client_secret=hackme-hackme-hackme-{version} "
+            "-d grant_type=authorization_code -d code=invalid "
+            "-d redirect_uri=https://books.example.test/callback http://127.0.0.1:1411/api/oidc/token"
+        )
+        return json.loads(body)["error"]
+
+    assert auth("old") == "invalid_grant"
+    machine.succeed("/run/current-system/specialisation/rotated/bin/switch-to-configuration test")
+    machine.wait_for_unit(unit)
+    assert auth("new") == "invalid_grant"
+    assert auth("old") == "invalid_client"
+    machine.succeed("/run/booted-system/specialisation/rekey/bin/switch-to-configuration test")
+    machine.wait_for_unit(unit)
+    machine.fail(api + "users")
+    machine.succeed(api.replace("hackme-api", "hackme-rotated") + "users >/dev/null")
+    assert auth("new") == "invalid_grant"
+    machine.succeed(f"systemctl restart {unit}")
+    assert json.loads(machine.succeed(mail))["total"] == 1
+    machine.fail("journalctl -u declarative-pocket-id | grep -E 'hackme|/lc/'")
+  '';
+}

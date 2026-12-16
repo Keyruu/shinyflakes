@@ -47,6 +47,7 @@ nix-on-droid       = { url = "gh:nix-community/nix-on-droid", follows = { home-m
 # Router enrollment requires the fork's local --key-file import and its pinned Go toolchain.
 headscale   = { url = "gh:Keyruu/headscale/auth-key-file", exclude_follow = ["*"] }
 terranix    = { url = "gh:terranix/terranix" }
+declarative-runtime = { url = "gh:Keyruu/declarative-runtime/pocket-id", exclude_follow = ["nixpkgs"] }
 quadlet-nix = { url = "gh:SEIAROTg/quadlet-nix" }
 comin       = { url = "gh:Keyruu/comin/manifest-deploy" }
 niks3       = { url = "gh:Mic92/niks3", tag = "v{version}" }
