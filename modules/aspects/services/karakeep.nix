@@ -33,11 +33,11 @@
               INFERENCE_OUTPUT_SCHEMA=plain
               EMBEDDING_ENABLE_AUTO_INDEXING=false
               SEMANTIC_SEARCH_ENABLED=false
-              OAUTH_WELLKNOWN_URL=https://auth.peeraten.net/.well-known/openid-configuration
+              OAUTH_WELLKNOWN_URL=https://id.peeraten.net/.well-known/openid-configuration
               OAUTH_CLIENT_ID=karakeep
               OAUTH_CLIENT_SECRET=${config.sops.placeholder.karakeepClientSecret}
-              OAUTH_PROVIDER_NAME=Authelia
-              # link the existing password account by matching email (authelia emails are trusted)
+              OAUTH_PROVIDER_NAME=Pocket ID
+              # Pocket ID issues a new subject, so match the existing Karakeep account by email.
               OAUTH_ALLOW_DANGEROUS_EMAIL_ACCOUNT_LINKING=true
               DISABLE_PASSWORD_AUTH=true
             '';
@@ -57,8 +57,7 @@
             # pbkdf2 hash of sops.karakeepClientSecret
             clientSecret = "$pbkdf2-sha512$310000$OysQ.ABOca710He0J/6sLQ$y5QXX0NxBPtmr11BdlfQiWSd5d96PET7yIXoPCn8oFX8RC85RkQ8/w1AdjUphpRnomWCT2Ea1eSl.n.xOSvFug";
             redirectUris = [ "https://karakeep.lab.keyruu.de/api/auth/callback/custom" ];
-            # karakeep reads email from the ID token instead of userinfo (not OIDC-conformant);
-            # the named policy `karakeep` is declared inline in authelia.nix.
+            # Keep Authelia's ID-token email claim for rollback during the Pocket ID pilot.
             claimsPolicy = "karakeep";
           };
           monitor.conditions = [ "[STATUS] == 403" ];
