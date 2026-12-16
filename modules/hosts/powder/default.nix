@@ -51,7 +51,7 @@
         boot.kernelPackages = lib.mkForce pkgs.linuxPackages_7_3;
 
         # Keep Xe buffer restores from blocking Niri. Drop both patches once
-        # the kernel ships two-pass locking (see docs/xe-ttm-stalls.md).
+        # the kernel ships two-pass locking.
         boot.kernelPatches = [
           {
             name = "drm-gpuvm-two-pass-locking";
