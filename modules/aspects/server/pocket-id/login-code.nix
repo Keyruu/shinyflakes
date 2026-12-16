@@ -56,12 +56,13 @@
             ((page+=1))
           done
 
+          # With self-service email login off, the UI requires the 12-character codes issued above 15m.
           if "$invite"; then
             [[ ! -e "invited-$id" ]] || exit 0
-            request --json '{}' "$users/$id/one-time-access-email"
+            request --json '{"ttl":"24h"}' "$users/$id/one-time-access-email"
             touch "invited-$id"
           else
-            body=$(jq -nc --arg ttl "''${2:-15m}" '{ttl: $ttl}')
+            body=$(jq -nc --arg ttl "''${2:-20m}" '{ttl: $ttl}')
             token=$(request --json "$body" "$users/$id/one-time-access-token" | jq -er '.token')
             printf '%s/lc/%s\n' ${lib.escapeShellArg appUrl} "$token"
           fi

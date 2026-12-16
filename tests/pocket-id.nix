@@ -116,7 +116,7 @@ pkgs.testers.runNixOSTest {
     client = json.loads(machine.succeed(api + "oidc/clients/books"))
     assert client["isGroupRestricted"]
     assert [g["name"] for g in client["allowedUserGroups"]] == ["book_shelf_users"]
-    machine.succeed("pocket-id-login-code owner 5m | grep -q '^http://localhost:1411/lc/.'")
+    machine.succeed("pocket-id-login-code owner | grep -Eq '^http://localhost:1411/lc/[[:alnum:]]{12}$'")
     machine.fail("pocket-id-login-code former")
     machine.fail("pocket-id-login-code nobody")
 
