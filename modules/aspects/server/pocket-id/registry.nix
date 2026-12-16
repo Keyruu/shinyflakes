@@ -1,4 +1,3 @@
-# Keep the trial private until the first administrator has been provisioned.
 { ... }:
 {
   den.aspects.server.pocket-id.nixos =
@@ -14,6 +13,7 @@
         port = config.services.pocket-id.settings.PORT;
         dashboard.enable = false;
         proxy = {
+          enable = true;
           server = "caddy";
           cloudflareOnly = true;
           waf = true;
