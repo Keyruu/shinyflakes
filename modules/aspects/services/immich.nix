@@ -1,7 +1,8 @@
 { ... }:
 {
   den.aspects.services.immich = {
-    nixos = { config, ... }:
+    nixos =
+      { config, ... }:
       let
         my = config.services.my.immich;
       in
@@ -21,11 +22,12 @@
           content = builtins.toJSON {
             oauth = {
               enabled = true;
-              issuerUrl = "https://auth.peeraten.net";
+              issuerUrl = "https://id.peeraten.net";
               clientId = "immich";
               clientSecret = config.sops.placeholder.immichClientSecret;
-              buttonText = "Login with Authelia";
+              buttonText = "Login with Pocket ID";
               autoLaunch = true;
+              autoRegister = false;
             };
             passwordLogin.enabled = false;
           };
