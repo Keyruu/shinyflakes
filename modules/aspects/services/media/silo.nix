@@ -34,8 +34,8 @@
             };
             auth_binding = {
               capability_id = "oidc";
-              enabled = true;
-              auto_provision = true;
+              enabled = false;
+              auto_provision = false;
               # stable callback: no plugin installation id in the URL
               callback = "stable";
             };
