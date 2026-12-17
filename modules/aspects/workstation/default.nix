@@ -23,8 +23,9 @@
 
     homeManager.services.tailscale-systray.enable = true;
 
-    nixos = { pkgs, ... }: {
+    nixos = { pkgs, user, ... }: {
       boot.kernelPackages = pkgs.linuxPackages_zen;
+      services.tailscale.extraSetFlags = [ "--operator=${user.userName}" ];
     };
   };
 }

@@ -1,7 +1,12 @@
 { ... }:
 {
   den.aspects.workstation.tailnet-client.nixos =
-    { config, pkgs, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     let
       inherit (config.services) tailscale;
     in
@@ -18,7 +23,7 @@
       # OIDC needs a browser once; tailscaled persists the login across boots.
       environment.systemPackages = [
         (pkgs.writeShellScriptBin "tailnet-login" ''
-          exec ${tailscale.package}/bin/tailscale up --login-server=https://headscale.peeraten.net --accept-routes --accept-dns
+          exec ${tailscale.package}/bin/tailscale up --login-server=https://headscale.peeraten.net ${lib.escapeShellArgs tailscale.extraSetFlags}
         '')
       ];
       networking.firewall.interfaces.${tailscale.interfaceName}.allowedTCPPorts =
