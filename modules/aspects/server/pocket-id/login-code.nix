@@ -43,7 +43,7 @@
             curl -fsS --noproxy '*' --max-time 15 -H @- "$@" <<<"X-API-Key: $(<"$key")"
           }
 
-          users=${lib.escapeShellArg baseUrl}/api/users
+          users=${lib.escapeShellArg baseUrl}/api/admin/users
           page=1
           while true; do
             result=$(request -G --data-urlencode "search=$1" --data-urlencode "pagination[page]=$page" "$users")

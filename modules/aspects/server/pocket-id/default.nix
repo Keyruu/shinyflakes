@@ -1,20 +1,35 @@
 { inputs, self, ... }:
 let
-  runtime = inputs.declarative-runtime;
+  runtime = import ./_runtime.nix inputs.declarative-runtime;
 in
 {
-  flake.nixosModules.pocket-id = runtime.nixosModules.pocket-id;
-  perSystem =
-    { pkgs, system, ... }:
+  flake.nixosModules.pocket-id =
+    { pkgs, lib, ... }:
     {
-      checks.pocket-id = runtime.checks.${system}.pocket-id;
-      checks.pocket-id-fleet = import ../../../../tests/pocket-id.nix { inherit pkgs inputs self; };
+      imports = [ runtime ];
+      services.pocket-id.package =
+        lib.mkDefault
+          self.packages.${pkgs.stdenv.hostPlatform.system}.pocket-id;
+    };
+  perSystem =
+    { pkgs, self', ... }:
+    {
+      checks.pocket-id = import ../../../../tests/pocket-id-upgrade.nix { inherit pkgs inputs self; };
+      checks.pocket-id-fleet = import ../../../../tests/pocket-id.nix {
+        inherit
+          pkgs
+          inputs
+          self
+          self'
+          ;
+      };
     };
 
   den.aspects.server.pocket-id.nixos =
     {
       config,
       pkgs,
+      self',
       ...
     }:
     let
@@ -25,7 +40,7 @@ in
       ];
     in
     {
-      imports = [ runtime.nixosModules.pocket-id ];
+      imports = [ runtime ];
       sops.secrets = {
         pocketIdEncryptionKey.restartUnits = restart;
         pocketIdStaticApiKey.restartUnits = restart;
@@ -33,6 +48,7 @@ in
       };
       services.pocket-id = {
         enable = true;
+        package = self'.packages.pocket-id;
         credentials = {
           ENCRYPTION_KEY = secrets.pocketIdEncryptionKey.path;
           STATIC_API_KEY = secrets.pocketIdStaticApiKey.path;
@@ -47,13 +63,13 @@ in
           ANALYTICS_DISABLED = true;
           UI_CONFIG_DISABLED = true;
           HOME_PAGE_URL = "/settings/apps";
-          AUTO_CREATE_OIDC_CLIENT_SECRET = false;
+          AUTO_CREATE_CLIENT_SECRET = false;
           ALLOW_USER_SIGNUPS = "disabled";
           # Matrix and Jellyfin trust the provisioned username when linking existing accounts.
           ALLOW_OWN_ACCOUNT_EDIT = false;
           EMAILS_VERIFIED = true;
-          EMAIL_ONE_TIME_ACCESS_AS_ADMIN_ENABLED = true;
-          EMAIL_ONE_TIME_ACCESS_AS_UNAUTHENTICATED_ENABLED = false;
+          EMAIL_LOGIN_CODES = "disabled";
+          SMTP_ENABLED = true;
           SMTP_HOST = "smtp.resend.com";
           SMTP_PORT = 587;
           SMTP_TLS = "starttls";
