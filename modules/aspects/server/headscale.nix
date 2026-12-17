@@ -161,14 +161,13 @@
             };
 
             oidc = {
-              issuer = "https://auth.peeraten.net";
+              issuer = "https://id.peeraten.net";
               client_id = client.clientId;
               # `file:` keeps the plaintext out of the store and the config.
               client_secret = "file:${clientSecret.path}";
               scope = client.scopes;
               allowed_emails = map (p: p.email) people;
-              # Authelia reports email_verified on the email scope, so an
-              # unverified address can never match allowed_emails.
+              # Only verified addresses may match the tailnet allowlist.
               require_verified_email = true;
               require_provider_at_startup = true;
               # generated yaml carries pkce.enabled/pkce.method, the options the
@@ -192,15 +191,14 @@
           };
         };
 
-        # Authelia is co-located and the issuer is reached through shard's own
-        # Caddy, so order after both. A provider that is still slow only delays
-        # the start: Restart=always retries the discovery every 5s.
+        # OIDC discovery reaches the local Pocket ID service through Caddy.
+        # Restart=always retries every 5s if discovery isn't ready yet.
         systemd.services.headscale = {
           wants = [ "tailscaled-set.service" ];
           after = [
             "tailscaled-set.service"
           ]
-          ++ lib.optionals config.services.authelia.instances.main.enable [ "authelia-main.service" ]
+          ++ lib.optionals config.services.pocket-id.enable [ "pocket-id.service" ]
           ++ lib.optionals config.services.caddy.enable [ "caddy.service" ];
         };
 
@@ -438,7 +436,6 @@
               "profile"
               "email"
             ];
-            # headscale sends a PKCE challenge; authelia must require it.
             requirePkce = true;
             pkceChallengeMethod = "S256";
             # headscale's go-oidc client prefers HTTP basic auth for the token call
