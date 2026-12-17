@@ -149,7 +149,8 @@ pkgs.testers.runNixOSTest {
     messages = json.loads(machine.succeed(mail))["messages"]
     assert messages[0]["To"][0]["Address"] == "alice@example.test"
     settings = json.loads(machine.succeed(api + "application-configuration"))
-    assert any(s["key"] == "emailLoginCodes" and s["value"] == "disabled" for s in settings)
+    assert any(s["key"] == "emailLoginCodes" and s["value"] == "enabled" for s in settings)
+    assert any(s["key"] == "emailLoginCodesForAdmins" and s["value"] == "false" for s in settings)
     assert any(s["key"] == "smtpEnabled" and s["value"] == "true" for s in settings)
     assert any(s["key"] == "emailsVerified" and s["value"] == "true" for s in settings)
     assert any(s["key"] == "homePageUrl" and s["value"] == "/settings/apps" for s in settings)
@@ -168,6 +169,12 @@ pkgs.testers.runNixOSTest {
     machine.succeed("pocket-id-login-code owner | grep -Eq '^http://localhost:1411/lc/[[:alnum:]]{12}$'")
     machine.fail("pocket-id-login-code former")
     machine.fail("pocket-id-login-code nobody")
+
+    # The public endpoint returns 204 even when it withholds an admin's code.
+    for name in ("owner", "alice"):
+        body = json.dumps({"email": f"{name}@example.test"})
+        machine.succeed(f"curl -fsS --json '{body}' http://127.0.0.1:1411/api/one-time-access-email")
+    machine.wait_until_succeeds(mail + " | jq -e '.total == 2'", timeout=30)
 
     def auth(version):
         body = machine.succeed(
@@ -191,7 +198,8 @@ pkgs.testers.runNixOSTest {
     assert auth("new") == "invalid_grant"
     machine.succeed(f"systemctl restart {unit}")
     assert json.loads(machine.succeed(rotated_api + "clients/status")) == status
-    assert json.loads(machine.succeed(mail))["total"] == 1
+    messages = json.loads(machine.succeed(mail))["messages"]
+    assert [m["To"][0]["Address"] for m in messages] == ["alice@example.test"] * 2
     machine.fail("journalctl -u declarative-pocket-id | grep -E 'hackme|/lc/'")
   '';
 }

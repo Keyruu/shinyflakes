@@ -68,7 +68,8 @@ in
           # Matrix and Jellyfin trust the provisioned username when linking existing accounts.
           ALLOW_OWN_ACCOUNT_EDIT = false;
           EMAILS_VERIFIED = true;
-          EMAIL_LOGIN_CODES = "disabled";
+          EMAIL_LOGIN_CODES = "enabled";
+          EMAIL_LOGIN_CODES_FOR_ADMINS = false;
           SMTP_ENABLED = true;
           SMTP_HOST = "smtp.resend.com";
           SMTP_PORT = 587;

@@ -56,7 +56,6 @@
             ((page+=1))
           done
 
-          # With self-service email login off, the UI requires the 12-character codes issued above 15m.
           if "$invite"; then
             [[ ! -e "invited-$id" ]] || exit 0
             request --json '{"ttl":"24h"}' "$users/$id/one-time-access-email"
