@@ -1,9 +1,41 @@
 { ... }:
 {
   den.aspects.services.media.sabnzbd = {
-    nixos = { config, ... }:
+    nixos =
+      { config, pkgs, ... }:
       let
         my = config.services.my.sabnzbd;
+        # SABnzbd owns the rest of the INI, including credentials and nested server sections.
+        configureProxy =
+          pkgs.writers.writePython3 "sabnzbd-proxy"
+            {
+              libraries = [ pkgs.python3Packages.configobj ];
+            }
+            ''
+              from pathlib import Path
+              from sys import argv
+              from tempfile import NamedTemporaryFile
+              from configobj import ConfigObj
+
+              path = Path(argv[1])
+              ini = ConfigObj(
+                  str(path) if path.exists() else None, file_error=True,
+                  encoding="utf-8", interpolation=False,
+              )
+              misc = ini.setdefault("misc", {})
+              proxy = {
+                  "verify_xff_header": "1",
+                  "xff_trusted_hosts": ["::ffff:10.88.0.1"],
+              }
+              if any(misc.get(k) != v for k, v in proxy.items()):
+                  ini["misc"].update(proxy)
+                  with NamedTemporaryFile(
+                      dir=path.parent, delete_on_close=False
+                  ) as tmp:
+                      ini.write(tmp)
+                      tmp.close()
+                      Path(tmp.name).replace(path)
+            '';
       in
       {
         services.my.sabnzbd = {
@@ -35,6 +67,7 @@
                     "media-gluetun.container"
                   ];
                 };
+                serviceConfig.ExecStartPre = [ "${configureProxy} ${my.stack.path}/config/sabnzbd.ini" ];
                 unitConfig = {
                   After = [ "media-gluetun.service" ];
                   Requires = [ "media-gluetun.service" ];
@@ -45,7 +78,7 @@
         };
 
         virtualisation.quadlet.containers.media-gluetun.containerConfig.publishPorts = [
-          "${toString my.port}:8085"
+          "127.0.0.1:${toString my.port}:8085"
         ];
       };
   };

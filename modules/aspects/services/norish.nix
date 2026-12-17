@@ -54,7 +54,8 @@
           requirePkce = true;
           tokenEndpointAuthMethod = "client_secret_post";
         };
-        monitor.healthPath = "/api/v1/health/live";
+        # Gatus runs on glass, not as a signed-in tailnet user of the private vhost.
+        monitor.url = "http://127.0.0.1:${toString my.port}/api/v1/health/live";
         backup.enable = true;
         stack = {
           enable = true;
