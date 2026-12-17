@@ -50,7 +50,6 @@
         proxy.enable = true;
         oidc = {
           enable = true;
-          clientSecret = "$pbkdf2-sha512$310000$FXfLDMKC4dEmXbrAFDM5Gw$kSSMJgh/4Ysp40s45EBOWD0RWP9uyJPzlUsk9Lrmp4G9z5oSSFBFWn8XdDnc5keCuSBp724JWNrG9QLUPZwhLQ";
           redirectUris = [ "https://${my.domain}/api/auth/callback/oidc" ];
           requirePkce = true;
           tokenEndpointAuthMethod = "client_secret_post";

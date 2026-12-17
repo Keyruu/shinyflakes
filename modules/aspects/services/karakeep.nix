@@ -50,11 +50,7 @@
           domain = "karakeep.lab.keyruu.de";
           oidc = {
             enable = true;
-            # pbkdf2 hash of sops.karakeepClientSecret
-            clientSecret = "$pbkdf2-sha512$310000$OysQ.ABOca710He0J/6sLQ$y5QXX0NxBPtmr11BdlfQiWSd5d96PET7yIXoPCn8oFX8RC85RkQ8/w1AdjUphpRnomWCT2Ea1eSl.n.xOSvFug";
             redirectUris = [ "https://karakeep.lab.keyruu.de/api/auth/callback/custom" ];
-            # Keep Authelia's ID-token email claim for rollback during the Pocket ID pilot.
-            claimsPolicy = "karakeep";
           };
           monitor.conditions = [ "[STATUS] == 403" ];
           proxy = {

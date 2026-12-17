@@ -68,8 +68,6 @@
           monitor.healthPath = "/api/v1/ready";
           oidc = {
             enable = true;
-            # pbkdf2 hash of sops.siloClientSecret
-            clientSecret = "$pbkdf2-sha512$310000$9X2cX7LlT4VjRgQ5KT0SCg$IneanajdKvxYTKhwoKh..BmekgF9qNz0HBd0UDJSvsKdsZgDrGQjCmYVKDwVuXZmFhipwXt30vHNJwmhNX3GhQ";
             redirectUris = [ "https://${domain}/api/v2/auth/oauth/callback" ];
             scopes = [
               "openid"

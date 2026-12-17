@@ -32,6 +32,7 @@ let
             };
             optedout = (person "optedout") // {
               pocketId.invite = false;
+              service-access = [ ];
             };
           };
         }
@@ -45,9 +46,20 @@ let
       title = "Books";
       domain = "books.example.test";
       clientId = "books";
+      allUsers = false;
       redirectUris = [ "https://books.example.test/callback" ];
       requirePkce = false;
       tokenEndpointAuthMethod = "client_secret_post";
+    }
+    {
+      name = "status";
+      title = "Service Status";
+      domain = "status.example.test";
+      clientId = "status";
+      allUsers = true;
+      redirectUris = [ "https://status.example.test/authorization-code/callback" ];
+      requirePkce = false;
+      tokenEndpointAuthMethod = null;
     }
   ];
   # Disposable keys, never use a real SOPS identity in a test derivation.
@@ -71,6 +83,7 @@ let
         pocketIdStaticApiKey: $api
         pocketIdEncryptionKey: SUeAyRRFZ1uf03ClOE+o++BVENSE/Ptb9YFRF2Sk+zM=
         booksClientSecret: $client
+        statusClientSecret: hackme-hackme-hackme-status
         resendApiKey: hackme
         EOF
         done
@@ -78,7 +91,7 @@ let
 in
 pkgs.testers.runNixOSTest {
   name = "pocket-id-fleet";
-  nodes.machine = { lib, ... }: {
+  nodes.machine = { config, lib, ... }: {
     imports = [
       inputs.sops-nix.nixosModules.sops
       (aspect ../modules/aspects/server/pocket-id/default.nix)
@@ -86,6 +99,16 @@ pkgs.testers.runNixOSTest {
       (aspect ../modules/aspects/server/pocket-id/login-code.nix)
     ];
     _module.args.oidc-config = clients;
+    assertions = [
+      {
+        assertion =
+          let
+            users = config.services.pocket-id.runtime.user;
+          in
+          users.optedout.groups == [ "status_users" ] && users.former.groups == [ ];
+        message = "Shared OIDC access must include active users without grants and exclude disabled users.";
+      }
+    ];
     virtualisation.memorySize = 2048;
     sops = {
       age.keyFile = "/run/pocket-id-test-key";
@@ -130,6 +153,9 @@ pkgs.testers.runNixOSTest {
     assert alice["emailVerified"]
     client = json.loads(machine.succeed(api + "oidc/clients/books"))
     assert client["launchURL"] == "https://books.example.test"
+    status = json.loads(machine.succeed(api + "oidc/clients/status"))
+    assert status["isGroupRestricted"]
+    assert [g["name"] for g in status["allowedUserGroups"]] == ["status_users"]
     assert client["isGroupRestricted"]
     assert [g["name"] for g in client["allowedUserGroups"]] == ["book_shelf_users"]
     machine.succeed("pocket-id-login-code owner | grep -Eq '^http://localhost:1411/lc/[[:alnum:]]{12}$'")

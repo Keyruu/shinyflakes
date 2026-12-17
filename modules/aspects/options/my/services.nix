@@ -254,22 +254,13 @@
                             type = lib.types.str;
                             default = name;
                           };
-                          clientSecret = lib.mkOption {
-                            type = lib.types.nullOr lib.types.str;
-                            default = null;
-                            description = ''
-                              Authelia's `client_secret` field — pbkdf2 hash of the
-                              plaintext secret stored in sops under `<clientId>ClientSecret`.
-                              Hash is store-safe (authelia verifies plaintext against hash).
-                            '';
-                          };
+                          allUsers = lib.mkEnableOption "granting every active managed user access to this client";
                           redirectUris = lib.mkOption {
                             type = lib.types.listOf lib.types.str;
                             default = [ ];
                             description = ''
-                              Full redirect URIs (authelia's `redirect_uris`). Use
-                              complete URLs (e.g. "https://x.example/callback" or
-                              "app.scheme:///path") — no path-vs-URI magic.
+                              Use complete redirect URIs, not paths. Examples:
+                              "https://x.example/callback" or "app.scheme:///path".
                             '';
                           };
                           scopes = lib.mkOption {
@@ -283,7 +274,7 @@
                           requirePkce = lib.mkOption {
                             type = lib.types.bool;
                             default = false;
-                            description = "Whether to require PKCE on the authelia client.";
+                            description = "Whether to require PKCE on the Pocket ID client.";
                           };
                           pkceChallengeMethod = lib.mkOption {
                             type = lib.types.enum [
@@ -292,19 +283,6 @@
                             ];
                             default = "S256";
                           };
-                          # Name of an authelia `claims_policy` (declared in
-                          # authelia's `identity_providers.oidc.claims_policies`
-                          # block). The policy declaration itself stays inline
-                          # in authelia.nix since it's authelia-side config
-                          # (shard-only) and may diverge per-service.
-                          claimsPolicy = lib.mkOption {
-                            type = lib.types.nullOr lib.types.str;
-                            default = null;
-                            description = "Name of a pre-declared authelia `claims_policy` to reference.";
-                          };
-                          # null = omit `token_endpoint_auth_method` from the authelia
-                          # client entry (authelia's internal default `client_secret_basic`
-                          # applies). Setting to "client_secret_post" or "none" overrides.
                           tokenEndpointAuthMethod = lib.mkOption {
                             type = lib.types.nullOr (
                               lib.types.enum [
@@ -370,10 +348,6 @@
                 {
                   assertion = cfg.oidc.enable -> cfg.domain != null;
                   message = "services.my.${name}: oidc.enable requires domain.";
-                }
-                {
-                  assertion = cfg.oidc.enable -> cfg.oidc.clientSecret != null;
-                  message = "services.my.${name}: oidc.enable requires oidc.clientSecret (pbkdf2 hash of the sops secret).";
                 }
                 {
                   assertion = cfg.oidc.enable -> cfg.oidc.redirectUris != [ ];

@@ -427,8 +427,6 @@
           };
           oidc = {
             enable = true;
-            # pbkdf2 hash of sops.headscaleClientSecret (store-safe)
-            clientSecret = "$pbkdf2-sha512$310000$o3v7jf6UH8Ot0awtmcYTtA$qotl6DW6Z3GR8.gSHpMBKnj500wr/.WEJHAclw3kNF3.Rl4TEnd41StDnHT00Ko2lj7x5E7TcjWO2dGqNRdm3g";
             # headscale builds <server_url>/oidc/callback
             redirectUris = [ "https://headscale.peeraten.net/oidc/callback" ];
             scopes = [

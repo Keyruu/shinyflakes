@@ -82,8 +82,6 @@
           title = "Jellyfin";
           oidc = {
             enable = true;
-            # pbkdf2 hash of sops.jellyfinClientSecret
-            clientSecret = "$pbkdf2-sha512$310000$dmBzWqEysSSvtFh5FMm7Jg$CSLvNfuYfDedxPvzmineAamCw3hSLLOdKxQ1kV04e6wGXsscmVi65ENj/6gj9bkkrpUWz2feNjsqfMfJhtab7g";
             redirectUris = [ "https://${domain}/sso/OID/redirect/pocketid" ];
             # jellyfin plugin needs `groups` scope (no email)
             scopes = [

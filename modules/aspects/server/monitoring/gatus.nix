@@ -4,6 +4,7 @@
     nixos =
       { config, monitor, ... }:
       let
+        site = config.services.my.gatus;
         isInternal =
           d: lib.hasSuffix ".lab.keyruu.de" d || lib.hasSuffix ".port.peeraten.net" d;
 
@@ -27,14 +28,29 @@
       {
         networking.hosts."127.0.0.1" = localDomains;
 
-        networking.firewall.interfaces.${config.services.mesh.interface}.allowedTCPPorts = [ 8044 ];
+        networking.firewall.interfaces.${config.services.mesh.interface}.allowedTCPPorts = [ site.port ];
+
+        services.my.gatus = {
+          title = "Service Status";
+          domain = "status.peeraten.net";
+          port = 8044;
+          monitor.enable = false;
+          oidc = {
+            enable = true;
+            allUsers = true;
+            redirectUris = [ "https://${site.domain}/authorization-code/callback" ];
+            scopes = [ "openid" ];
+          };
+        };
 
         sops = {
           secrets.gatusGotifyToken = { };
+          secrets.gatusClientSecret = { };
           templates."gatus.env" = {
             restartUnits = [ "gatus.service" ];
             content = ''
               GATUS_GOTIFY_TOKEN=${config.sops.placeholder.gatusGotifyToken}
+              GATUS_CLIENT_SECRET=${config.sops.placeholder.gatusClientSecret}
             '';
           };
         };
@@ -44,17 +60,22 @@
           environmentFile = config.sops.templates."gatus.env".path;
           openFirewall = false;
           settings = {
-            web.port = 8044;
+            web.port = site.port;
+            security.oidc = {
+              issuer-url = "https://id.peeraten.net";
+              redirect-url = lib.head site.oidc.redirectUris;
+              client-id = site.oidc.clientId;
+              client-secret = "\${GATUS_CLIENT_SECRET}";
+              inherit (site.oidc) scopes;
+            };
             storage = {
               type = "sqlite";
               path = "/var/lib/gatus/data.db";
             };
             ui = {
-              title = "Service Status";
+              title = site.title;
               header = "Uptime monitoring across all hosts";
               logo = "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/gatus.png";
-              # authelia forward auth gated
-              authentication = { };
               primaryColor = "#6ea8fe";
             };
             alerting.gotify = {

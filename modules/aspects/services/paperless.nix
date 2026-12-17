@@ -60,8 +60,6 @@
           domain = "paperless.lab.keyruu.de";
           oidc = {
             enable = true;
-            # pbkdf2 hash of sops.paperlessClientSecret
-            clientSecret = "$pbkdf2-sha512$310000$8Ae87YeR85fdzSb383vraQ$tn7EEPTtuqLfFkYCz9Ob66PPyaDhq.ePyQlE/tU390Y4YTVtweYrWZ5AZRtMWLoiTaDPoMJF1Yny0fcWPpPxdw";
             redirectUris = [ "https://${my.domain}/accounts/oidc/pocketid/login/callback/" ];
             requirePkce = true;
             # pkceChallengeMethod defaults to "S256"

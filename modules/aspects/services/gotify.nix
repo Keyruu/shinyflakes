@@ -27,8 +27,6 @@
           title = "Gotify";
           oidc = {
             enable = true;
-            # pbkdf2 hash of sops.gotifyClientSecret
-            clientSecret = "$pbkdf2-sha512$310000$SIhdt7CYwNU4Yu.AgoLKJg$zeq9B6VOCUYHZdSJVFn387AkAn56Dg/lzJ6R3RJDXtlfGiQgb6gY6tJIDRFPMKf/eQddyF14wMhqyPADFbT5Zw";
             redirectUris = [
               "https://notify.keyruu.de/auth/oidc/callback"
               # android app OIDC login

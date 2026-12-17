@@ -14,6 +14,7 @@
         name:
         "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/${name}.png";
       logos = {
+        gatus.logo_url = icon "gatus";
         gotify.logo_url = icon "gotify";
         headscale.logo_url = icon "headscale";
         immich.logo_url = icon "immich";
@@ -33,7 +34,8 @@
       };
       secrets = config.sops.secrets;
       groupName = name: "${lib.replaceStrings [ "-" ] [ "_" ] name}_users";
-      grants = p: lib.unique (p.staticGroups ++ map groupName p.service-access);
+      sharedGroups = map (c: groupName c.name) (builtins.filter (c: c.allUsers) clients);
+      grants = p: lib.unique (p.staticGroups ++ sharedGroups ++ map groupName p.service-access);
       groups = lib.unique (
         map (s: groupName s.name) clients ++ lib.concatMap grants (lib.attrValues people)
       );

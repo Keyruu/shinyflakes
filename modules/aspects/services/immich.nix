@@ -7,9 +7,6 @@
         my = config.services.my.immich;
       in
       {
-        # immichEnv: postgres + redis auth from /main secrets. immichClientSecret
-        # is consumed by the OIDC config (pbkdf2 hash for authelia) and the
-        # immich-config.json sops template below.
         sops.secrets = {
           immichEnv = { };
           immichClientSecret = { };
@@ -47,10 +44,7 @@
           scrape.enable = true;
           oidc = {
             enable = true;
-            # pbkdf2 hash of sops.immichClientSecret
-            clientSecret = "$pbkdf2-sha512$310000$QhbRJZS0kKRqmu6vG4ca4w$kX.mERhv3AmgzQcuiwVPmBwKbiWjCqBb/2QrsMRX2jIYBL0dCvalKgG1ybxo1mWB9VFJKyRg31Zs4JSuwDIszw";
-            # Three URIs from the prior inline authelia client (mobile app uses
-            # app.immich:/// scheme; web flow uses two distinct paths).
+            # Web login, account linking and the mobile app use different callbacks.
             redirectUris = [
               "https://immich.lab.keyruu.de/auth/login"
               "https://immich.lab.keyruu.de/user-settings"

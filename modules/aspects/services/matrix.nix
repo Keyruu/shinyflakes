@@ -182,7 +182,6 @@ in
           oidc = {
             enable = true;
             clientId = "matrix";
-            clientSecret = "$pbkdf2-sha512$310000$t5LcQ34xfdjxgMnp37B.nA$yAtJNPb5Ah9p4cC17HgwOQha6U/xTiyjTckMjasv2mzfTxoy3pKvNFl.1uK6YLftsys4Un37ILAIg/BQDlHu0w";
             redirectUris = [ "https://${domain}/_synapse/client/oidc/callback" ];
             scopes = [
               "openid"
