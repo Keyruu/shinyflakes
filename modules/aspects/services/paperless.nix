@@ -1,9 +1,19 @@
 { ... }:
 {
   den.aspects.services.paperless = {
-    nixos = { config, ... }:
+    nixos =
+      { config, ... }:
       let
         my = config.services.my.paperless;
+        provider = provider_id: name: server_url: {
+          inherit provider_id name;
+          client_id = "paperless";
+          secret = config.sops.placeholder.paperlessClientSecret;
+          settings = {
+            inherit server_url;
+            token_auth_method = "client_secret_basic";
+          };
+        };
       in
       {
         sops.secrets = {
@@ -30,16 +40,8 @@
                     ];
                     OAUTH_PKCE_ENABLED = true;
                     APPS = [
-                      {
-                        provider_id = "authelia";
-                        name = "Authelia";
-                        client_id = "paperless";
-                        secret = config.sops.placeholder.paperlessClientSecret;
-                        settings = {
-                          server_url = "https://auth.peeraten.net";
-                          token_auth_method = "client_secret_basic";
-                        };
-                      }
+                      (provider "authelia" "Authelia" "https://auth.peeraten.net")
+                      (provider "pocketid" "Pocket ID" "https://id.peeraten.net")
                     ];
                   };
                 }
@@ -65,7 +67,10 @@
             enable = true;
             # pbkdf2 hash of sops.paperlessClientSecret
             clientSecret = "$pbkdf2-sha512$310000$8Ae87YeR85fdzSb383vraQ$tn7EEPTtuqLfFkYCz9Ob66PPyaDhq.ePyQlE/tU390Y4YTVtweYrWZ5AZRtMWLoiTaDPoMJF1Yny0fcWPpPxdw";
-            redirectUris = [ "https://paperless.lab.keyruu.de/accounts/oidc/authelia/login/callback/" ];
+            redirectUris = [
+              "https://${my.domain}/accounts/oidc/authelia/login/callback/"
+              "https://${my.domain}/accounts/oidc/pocketid/login/callback/"
+            ];
             requirePkce = true;
             # pkceChallengeMethod defaults to "S256"
           };
@@ -136,7 +141,9 @@
                     PAPERLESS_FILENAME_FORMAT = "{{ created_year }}/{{ correspondent }}/{{ title }}";
                     PAPERLESS_APPS = "allauth.socialaccount.providers.openid_connect";
                     PAPERLESS_DISABLE_REGULAR_LOGIN = "true";
-                    PAPERLESS_REDIRECT_LOGIN_TO_SSO = "true";
+                    # Link Pocket ID from an existing session instead of creating a second account.
+                    PAPERLESS_REDIRECT_LOGIN_TO_SSO = "false";
+                    PAPERLESS_SOCIALACCOUNT_ALLOW_SIGNUPS = "false";
                     USERMAP_UID = toString my.stack.user.uid;
                     USERMAP_GID = toString my.stack.user.gid;
                   };

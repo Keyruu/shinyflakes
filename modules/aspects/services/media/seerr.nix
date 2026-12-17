@@ -60,6 +60,15 @@
                 clientSecret = config.sops.placeholder.seerrClientSecret;
                 newUserLogin = true;
               }
+              {
+                slug = "pocketid";
+                name = "Pocket ID";
+                issuerUrl = "https://id.peeraten.net";
+                clientId = "seerr";
+                clientSecret = config.sops.placeholder.seerrClientSecret;
+                # Link from Profile → Settings → Linked Accounts before using Pocket ID to sign in.
+                newUserLogin = false;
+              }
             ];
             jellyfin = {
               ip = config.services.mesh.ip;
@@ -147,9 +156,10 @@
               enable = true;
               # pbkdf2 hash of sops.seerrClientSecret
               clientSecret = "$pbkdf2-sha512$310000$WUZzEHrJICZuPexBj.d8yQ$kDatMzQnK.Ha0WlaqxCfGrVx6szvYnEejUxbxtEpImfaymhLIKjQuK454h8A9I0NMqx43TA7.v0JbGpYdx.azw";
-              # preview-new-oidc redirect is plain /login,
-              # see https://github.com/seerr-team/seerr/discussions/2721
-              redirectUris = [ "https://requests.peeraten.net/login" ];
+              redirectUris = [
+                "https://${domain}/login"
+                "https://${domain}/profile/settings/linked-accounts"
+              ];
               scopes = [
                 "openid"
                 "email"

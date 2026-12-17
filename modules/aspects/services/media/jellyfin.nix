@@ -11,6 +11,50 @@
       let
         my = config.services.my.jellyfin;
         domain = "tv.peeraten.net";
+        oidProvider = key: issuer: ''
+          <item>
+            <key>
+              <string>${key}</string>
+            </key>
+            <value>
+              <PluginConfiguration>
+                <OidEndpoint>${issuer}</OidEndpoint>
+                <OidClientId>jellyfin</OidClientId>
+                <OidSecret>${config.sops.placeholder.jellyfinClientSecret}</OidSecret>
+                <Enabled>true</Enabled>
+                <EnableAuthorization>true</EnableAuthorization>
+                <EnableAllFolders>true</EnableAllFolders>
+                <EnabledFolders />
+                <AdminRoles>
+                  <string>jellyfin_admins</string>
+                </AdminRoles>
+                <Roles>
+                  <string>jellyfin_users</string>
+                  <string>jellyfin_admins</string>
+                </Roles>
+                <EnableFolderRoles>false</EnableFolderRoles>
+                <EnableLiveTvRoles>false</EnableLiveTvRoles>
+                <EnableLiveTv>true</EnableLiveTv>
+                <EnableLiveTvManagement>false</EnableLiveTvManagement>
+                <LiveTvRoles />
+                <LiveTvManagementRoles />
+                <FolderRoleMappings />
+                <DefaultUsernameClaim>preferred_username</DefaultUsernameClaim>
+                <RoleClaim>groups</RoleClaim>
+                <OidScopes>
+                  <string>groups</string>
+                </OidScopes>
+                <DisableHttps>false</DisableHttps>
+                <DoNotValidateEndpoints>false</DoNotValidateEndpoints>
+                <DoNotValidateIssuerName>false</DoNotValidateIssuerName>
+                <SchemeOverride>https</SchemeOverride>
+                <!-- plugin sends PAR with basic auth but redeems tokens with post body;
+                     authelia allows one method per client, so skip PAR -->
+                <DisablePushedAuthorization>true</DisablePushedAuthorization>
+              </PluginConfiguration>
+            </value>
+          </item>
+        '';
       in
       {
         sops.secrets.jellyfinClientSecret = { };
@@ -23,47 +67,8 @@
             <PluginConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
               <SamlConfigs />
               <OidConfigs>
-                <item>
-                  <key>
-                    <string>authelia</string>
-                  </key>
-                  <value>
-                    <PluginConfiguration>
-                      <OidEndpoint>https://auth.peeraten.net</OidEndpoint>
-                      <OidClientId>jellyfin</OidClientId>
-                      <OidSecret>${config.sops.placeholder.jellyfinClientSecret}</OidSecret>
-                      <Enabled>true</Enabled>
-                      <EnableAuthorization>true</EnableAuthorization>
-                      <EnableAllFolders>true</EnableAllFolders>
-                      <EnabledFolders />
-                      <AdminRoles>
-                        <string>jellyfin_admins</string>
-                      </AdminRoles>
-                      <Roles>
-                        <string>jellyfin_users</string>
-                        <string>jellyfin_admins</string>
-                      </Roles>
-                      <EnableFolderRoles>false</EnableFolderRoles>
-                      <EnableLiveTvRoles>false</EnableLiveTvRoles>
-                      <EnableLiveTv>true</EnableLiveTv>
-                      <EnableLiveTvManagement>false</EnableLiveTvManagement>
-                      <LiveTvRoles />
-                      <LiveTvManagementRoles />
-                      <FolderRoleMappings />
-                      <RoleClaim>groups</RoleClaim>
-                      <OidScopes>
-                        <string>groups</string>
-                      </OidScopes>
-                      <DisableHttps>false</DisableHttps>
-                      <DoNotValidateEndpoints>false</DoNotValidateEndpoints>
-                      <DoNotValidateIssuerName>false</DoNotValidateIssuerName>
-                      <SchemeOverride>https</SchemeOverride>
-                      <!-- plugin sends PAR with basic auth but redeems tokens with post body;
-                           authelia allows one method per client, so skip PAR -->
-                      <DisablePushedAuthorization>true</DisablePushedAuthorization>
-                    </PluginConfiguration>
-                  </value>
-                </item>
+                ${oidProvider "authelia" "https://auth.peeraten.net"}
+                ${oidProvider "pocketid" "https://id.peeraten.net"}
               </OidConfigs>
             </PluginConfiguration>
           '';
@@ -87,7 +92,10 @@
             enable = true;
             # pbkdf2 hash of sops.jellyfinClientSecret
             clientSecret = "$pbkdf2-sha512$310000$dmBzWqEysSSvtFh5FMm7Jg$CSLvNfuYfDedxPvzmineAamCw3hSLLOdKxQ1kV04e6wGXsscmVi65ENj/6gj9bkkrpUWz2feNjsqfMfJhtab7g";
-            redirectUris = [ "https://tv.peeraten.net/sso/OID/redirect/authelia" ];
+            redirectUris = [
+              "https://${domain}/sso/OID/redirect/authelia"
+              "https://${domain}/sso/OID/redirect/pocketid"
+            ];
             # jellyfin plugin needs `groups` scope (no email)
             scopes = [
               "openid"

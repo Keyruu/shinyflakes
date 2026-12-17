@@ -116,7 +116,7 @@ in
                   issuer: https://auth.peeraten.net
                   client_id: matrix
                   client_secret: ${config.sops.placeholder.matrixClientSecret}
-                  scopes:
+                  scopes: &oidc_scopes
                     - openid
                     - profile
                     - email
@@ -126,14 +126,23 @@ in
                   # claims live in the userinfo endpoint. Force userinfo so
                   # `user.preferred_username`, `user.name`, etc. are available.
                   user_profile_method: "userinfo_endpoint"
-                  user_mapping_provider:
+                  user_mapping_provider: &oidc_mapping
                     config:
-                      # sub is authelia's UUID (stable cross-client user id);
-                      # localpart is the login username (lucas, nadine, simon).
+                      # Each issuer has its own sub; both use the same den.people username.
                       subject_template: "{{ user.sub }}"
                       localpart_template: "{{ user.preferred_username }}"
                       display_name_template: "{{ user.name }}"
                       email_template: "{{ user.email }}"
+                - idp_id: pocketid
+                  idp_name: Pocket ID
+                  issuer: https://id.peeraten.net
+                  client_id: matrix
+                  client_secret: ${config.sops.placeholder.matrixClientSecret}
+                  scopes: *oidc_scopes
+                  # Match existing Matrix IDs only; never register a new account on a mismatch.
+                  allow_existing_users: true
+                  enable_registration: false
+                  user_mapping_provider: *oidc_mapping
 
               turn_shared_secret: ${config.sops.placeholder.turnSecret}
               turn_uri:

@@ -48,6 +48,8 @@ in
           UI_CONFIG_DISABLED = true;
           AUTO_CREATE_OIDC_CLIENT_SECRET = false;
           ALLOW_USER_SIGNUPS = "disabled";
+          # Matrix and Jellyfin trust the provisioned username when linking existing accounts.
+          ALLOW_OWN_ACCOUNT_EDIT = false;
           EMAIL_ONE_TIME_ACCESS_AS_ADMIN_ENABLED = true;
           EMAIL_ONE_TIME_ACCESS_AS_UNAUTHENTICATED_ENABLED = false;
           SMTP_HOST = "smtp.resend.com";
