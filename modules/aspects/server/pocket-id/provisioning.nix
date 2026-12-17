@@ -21,6 +21,8 @@
       confidential = builtins.filter (c: !public c) clients;
       users = lib.mapAttrs (_: p: {
         inherit (p) email;
+        # The provider sends its own verification flag, bypassing Pocket ID's signup default.
+        email_verified = true;
         display_name = p.displayname;
         disabled = p.pocketId.disabled;
         is_admin = !p.pocketId.disabled && builtins.elem "admin" p.staticGroups;

@@ -123,6 +123,10 @@ pkgs.testers.runNixOSTest {
     machine.wait_until_succeeds(mail + " | jq -e '.total == 1'", timeout=30)
     messages = json.loads(machine.succeed(mail))["messages"]
     assert messages[0]["To"][0]["Address"] == "alice@example.test"
+    settings = json.loads(machine.succeed(api + "application-configuration/all"))
+    assert any(s["key"] == "emailsVerified" and s["value"] == "true" for s in settings)
+    [alice] = json.loads(machine.succeed(api + "users?search=alice"))["data"]
+    assert alice["emailVerified"]
     client = json.loads(machine.succeed(api + "oidc/clients/books"))
     assert client["isGroupRestricted"]
     assert [g["name"] for g in client["allowedUserGroups"]] == ["book_shelf_users"]
@@ -146,7 +150,9 @@ pkgs.testers.runNixOSTest {
     machine.succeed("/run/booted-system/specialisation/rekey/bin/switch-to-configuration test")
     machine.wait_for_unit(unit)
     machine.fail(api + "users")
-    machine.succeed(api.replace("hackme-api", "hackme-rotated") + "users >/dev/null")
+    rotated_api = api.replace("hackme-api", "hackme-rotated")
+    [updated] = json.loads(machine.succeed(rotated_api + "users?search=alice"))["data"]
+    assert updated["id"] == alice["id"] and updated["emailVerified"]
     assert auth("new") == "invalid_grant"
     machine.succeed(f"systemctl restart {unit}")
     assert json.loads(machine.succeed(mail))["total"] == 1
