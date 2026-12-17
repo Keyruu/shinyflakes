@@ -78,8 +78,10 @@ sudo nixos-rebuild switch --flake '.?submodules=1#hostname'
 
 ### Join the private tailnet
 
-1. On `blow`, `crystal` and `thopter`, run `sudo tailnet-login` after activation.
-   Sign in through the browser. Tailscale accepts the home route and Blocky DNS.
+1. On `blow`, `crystal` and `thopter`, Tailscale starts with
+   `https://headscale.peeraten.net` as its login server. Run `tailnet-login`
+   after activation and sign in through the browser. Tailscale accepts the
+   home route and Blocky DNS.
 2. On `powder`, keep the official Tailscale client signed in to Dash0.
    Open the private login URL from `sudo journalctl -u tailmux -b` in your
    browser. Tailmux stores the login under `/var/lib/tailmux`. It runs in
