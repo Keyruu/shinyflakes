@@ -36,7 +36,6 @@
               "a"
               "@"
               "*"
-              "auth"
             ];
           };
         };
@@ -119,7 +118,6 @@
           content = "shard.keyruu.de";
           proxied = false;
           cnames = [
-            "auth"
             "calendar"
             "hass"
             "headscale"

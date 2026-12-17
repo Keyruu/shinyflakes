@@ -21,7 +21,6 @@
       den.aspects.server.mesh-server
       den.aspects.server.headscale
 
-      den.aspects.server.authelia
       den.aspects.server.pocket-id
       den.aspects.server.proxy
       den.aspects.server.public-proxy
