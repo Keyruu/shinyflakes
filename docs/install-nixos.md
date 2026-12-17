@@ -76,6 +76,28 @@ sudo nixos-rebuild test --flake '.?submodules=1#hostname'
 sudo nixos-rebuild switch --flake '.?submodules=1#hostname'
 ```
 
+### Seed the Powder CI build
+
+Before the first push and whenever the [Aikido installer](../modules/hosts/powder/_aikido.nix)
+hash changes, copy the pinned file from Powder to Glass. If it isn't already
+in Powder's store, download `EndpointProtection-amd64.deb` from the dashboard
+and run `nix-store --add-fixed sha256 EndpointProtection-amd64.deb` first.
+
+Run from the checkout on Powder (Bash):
+
+```bash
+glass=root@192.168.100.7
+deb=$(nix eval --raw '.?submodules=1#nixosConfigurations.powder.config.environment.systemPackages' \
+  --apply 'ps: (builtins.head (builtins.filter (p: p.pname or null == "aikido-endpoint-protection") ps)).src.outPath') &&
+  nix copy --to "ssh://$glass" "$deb" &&
+  ssh "$glass" "nix-store --realise --add-root /var/lib/powder-aikido-installer '$deb'"
+```
+
+The root protects the installer from daily garbage collection. Glass's host
+runner and private cache can read it. Keep the enrollment token on Powder.
+Only the patched kernel image and modules are [allowlisted](../modules/aspects/server/package-cache-export.nix)
+from Powder for the public cache.
+
 ### Join the private tailnet
 
 1. On `blow`, `crystal` and `thopter`, Tailscale starts with

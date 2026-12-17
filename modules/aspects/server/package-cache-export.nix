@@ -9,11 +9,17 @@
       ...
     }:
     lib.mkIf (system == "x86_64-linux") {
-      packages.public-cache = pkgs.linkFarm "public-cache" {
-        inherit (self'.packages) zellij;
-        headscale = inputs.self.nixosConfigurations.shard.config.services.headscale.package;
-        iets = inputs.self.nixosConfigurations.glass.config.nix.package;
-        inherit (inputs'.niks3.packages) niks3;
-      };
+      packages.public-cache =
+        let
+          kernel = inputs.self.nixosConfigurations.powder.config.boot.kernelPackages.kernel;
+        in
+        pkgs.linkFarm "public-cache" {
+          inherit (self'.packages) zellij;
+          headscale = inputs.self.nixosConfigurations.shard.config.services.headscale.package;
+          iets = inputs.self.nixosConfigurations.glass.config.nix.package;
+          inherit (inputs'.niks3.packages) niks3;
+          powder-kernel = kernel.out;
+          powder-kernel-modules = kernel.modules;
+        };
     };
 }

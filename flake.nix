@@ -40,13 +40,6 @@
     flake
     // {
       # pipeline host discovery (build.yml: setup job)
-      # ciSkip hosts are built locally only, kept out of the CI matrix
-      lib.hostMatrix.host =
-        let
-          ciSkip = [
-            "powder"
-          ];
-        in
-        builtins.filter (host: !builtins.elem host ciSkip) (builtins.attrNames flake.nixosConfigurations);
+      lib.hostMatrix.host = builtins.attrNames flake.nixosConfigurations;
     };
 }

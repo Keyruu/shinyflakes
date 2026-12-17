@@ -84,6 +84,8 @@
           TLP_AUTO_SWITCH = 1;
         };
 
+        # The release publisher checks the flake host name, not the work hostname.
+        system.name = "powder";
         networking.hostName = lib.mkForce "lucas-rott-linux";
 
         networking.nftables.enable = true;

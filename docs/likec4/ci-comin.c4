@@ -6,11 +6,11 @@ model {
       icon ./icons/forgejo.svg
       link ./repo/.forgejo/workflows/build.yml "View source"
     }
-    matrix = guide 'Host matrix' 'Five host jobs. Only two servers run Comin.' {
+    matrix = guide 'Host matrix' 'One job per host. Only two servers run Comin.' {
       icon bootstrap:grid
       link ./repo/flake.nix "View source"
       description '''
-        The workflow reads the host list from the flake. The matrix excludes powder, which builds locally. Only glass and shard run Comin.
+        The workflow builds every NixOS host in the flake. Only glass and shard run Comin.
 
         ```sh
         flake='.?submodules=1'
@@ -36,7 +36,7 @@ model {
       icon bootstrap:box-seam
       link ./repo/.forgejo/scripts/publish-packages.sh "View source"
       style { color slate }
-      description 'On main, CI pushes allowlisted packages and their dependencies through NikS3. The public-packages pin protects the latest upload from garbage collection. Nix clients download directly from R2 at cache.keyruu.de. Comin uses the private cache for system releases.'
+      description 'On main, CI pushes allowlisted packages and their dependencies through NikS3. This includes the patched kernel and modules for powder, not the full system. The public-packages pin protects the latest upload from garbage collection. Nix clients download directly from R2 at cache.keyruu.de. Comin uses the private cache for system releases.'
     }
     cache = guide 'Harmonia' 'Serves signed Nix store paths from glass.' {
       icon bootstrap:device-hdd
