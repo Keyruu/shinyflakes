@@ -33,7 +33,7 @@
         services.my.immich = {
           enable = true;
           title = "Immich";
-          description = "Photo library";
+          description = "Back up photos and videos, then share them in albums.";
           zfs = true;
           port = 2283;
           domain = "immich.lab.keyruu.de";

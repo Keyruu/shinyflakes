@@ -415,7 +415,7 @@
 
         services.my.headscale = {
           title = "Headscale";
-          description = "Tailnet control server with embedded DERP relay";
+          description = "Connect your devices to the private network with Tailscale.";
           inherit port;
           domain = "headscale.peeraten.net";
           proxy = {

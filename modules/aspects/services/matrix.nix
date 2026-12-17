@@ -175,7 +175,7 @@ in
           inherit port;
           inherit domain;
           title = "Matrix";
-          description = "Matrix homeserver (Synapse)";
+          description = "Chat in private messages and group rooms with a Matrix app.";
           monitor.healthPath = "/_matrix/client/versions";
           proxy.enable = false;
           backup.enable = true;

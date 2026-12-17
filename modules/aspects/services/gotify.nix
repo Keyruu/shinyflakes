@@ -23,7 +23,7 @@
         services.my.gotify = {
           port = 8080;
           domain = "notify.keyruu.de";
-          description = "Push notifications";
+          description = "Read alerts and push notifications from your services.";
           title = "Gotify";
           oidc = {
             enable = true;

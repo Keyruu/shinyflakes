@@ -5,17 +5,19 @@
       { config, monitor, ... }:
       let
         site = config.services.my.gatus;
-        isInternal =
-          d: lib.hasSuffix ".lab.keyruu.de" d || lib.hasSuffix ".port.peeraten.net" d;
+        isInternal = d: lib.hasSuffix ".lab.keyruu.de" d || lib.hasSuffix ".port.peeraten.net" d;
 
         mkEndpoint = entry: {
           name = entry.name;
           url = if entry.url != null then entry.url else entry.fullUrl;
           inherit (entry) interval conditions;
           group =
-            if entry.domain == null then "External"
-            else if isInternal entry.domain then "Internal"
-            else "External";
+            if entry.domain == null then
+              "External"
+            else if isInternal entry.domain then
+              "Internal"
+            else
+              "External";
           alerts = [ { type = "gotify"; } ];
         };
 
@@ -32,6 +34,7 @@
 
         services.my.gatus = {
           title = "Service Status";
+          description = "Check which services are online and see recent outages.";
           domain = "status.peeraten.net";
           port = 8044;
           monitor.enable = false;

@@ -43,7 +43,7 @@
 
       services.my.norish = {
         title = "Norish";
-        description = "Recipes and shared groceries";
+        description = "Save recipes, plan meals and share a grocery list.";
         domain = "norish.peeraten.net";
         port = 3038;
         proxy = {

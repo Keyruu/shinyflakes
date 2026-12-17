@@ -139,6 +139,7 @@
             port = 5055;
             inherit domain;
             title = "Seerr";
+            description = "Request movies and TV shows for Jellyfin.";
             oidc = {
               enable = true;
               redirectUris = [

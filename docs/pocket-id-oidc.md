@@ -23,6 +23,7 @@ The issuer is `https://id.peeraten.net`.
    {
      services.my.books = {
        title = "Books";
+       description = "Browse the shared library and find your next book.";
        domain = "books.example.test";
        oidc = {
          enable = true;
@@ -38,8 +39,9 @@ The issuer is `https://id.peeraten.net`.
    issuer, callback, scopes and PKCE settings too. The registry does not
    configure the app's login flow. See [Gatus](../modules/aspects/server/monitoring/gatus.nix)
    for a working example. The service title and domain supply the
-   [My Apps](https://id.peeraten.net/settings/apps) launcher. Add a pinned PNG
-   to `logos` in the provisioning module for its icon.
+   [My Apps](https://id.peeraten.net/settings/apps) launcher. Pocket ID 3 no
+   longer shows service descriptions there. Leave admin-only notes separate.
+   Add a pinned PNG to `logos` in the provisioning module for its icon.
 3. **Share the client secret through [SOPS](secrets.md).** For confidential
    clients, create `<clientId>ClientSecret` once. For the example above, from
    the repo root in fish:

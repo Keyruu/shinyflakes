@@ -45,7 +45,7 @@
 
         services.my.karakeep = {
           title = "Karakeep";
-          description = "Bookmarks";
+          description = "Save links, articles and notes to find them later.";
           port = 3000;
           domain = "karakeep.lab.keyruu.de";
           oidc = {

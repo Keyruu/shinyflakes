@@ -80,6 +80,7 @@
           port = 8096;
           domain = domain;
           title = "Jellyfin";
+          description = "Watch movies and TV shows from the shared media library.";
           oidc = {
             enable = true;
             redirectUris = [ "https://${domain}/sso/OID/redirect/pocketid" ];

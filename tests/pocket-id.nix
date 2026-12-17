@@ -3,6 +3,7 @@
   pkgs,
   inputs,
   self,
+  self',
 }:
 let
   inherit (pkgs) lib;
@@ -58,7 +59,7 @@ let
       clientId = "status";
       allUsers = true;
       redirectUris = [ "https://status.example.test/authorization-code/callback" ];
-      requirePkce = false;
+      requirePkce = true;
       tokenEndpointAuthMethod = null;
     }
   ];
@@ -98,6 +99,7 @@ pkgs.testers.runNixOSTest {
       (aspect ../modules/aspects/server/pocket-id/provisioning.nix)
       (aspect ../modules/aspects/server/pocket-id/login-code.nix)
     ];
+    _module.args.self' = self';
     _module.args.oidc-config = clients;
     assertions = [
       {
@@ -141,19 +143,24 @@ pkgs.testers.runNixOSTest {
 
     unit = "declarative-pocket-id.service"
     machine.wait_for_unit(unit)
-    api = "curl -fsS -H 'X-API-Key: hackme-hackme-hackme-api' http://127.0.0.1:1411/api/"
+    api = "curl -fsS -H 'X-API-Key: hackme-hackme-hackme-api' http://127.0.0.1:1411/api/admin/"
     mail = "curl -fsS http://127.0.0.1:8025/api/v1/messages"
     machine.wait_until_succeeds(mail + " | jq -e '.total == 1'", timeout=30)
     messages = json.loads(machine.succeed(mail))["messages"]
     assert messages[0]["To"][0]["Address"] == "alice@example.test"
-    settings = json.loads(machine.succeed(api + "application-configuration/all"))
+    settings = json.loads(machine.succeed(api + "application-configuration"))
+    assert any(s["key"] == "emailLoginCodes" and s["value"] == "disabled" for s in settings)
+    assert any(s["key"] == "smtpEnabled" and s["value"] == "true" for s in settings)
     assert any(s["key"] == "emailsVerified" and s["value"] == "true" for s in settings)
     assert any(s["key"] == "homePageUrl" and s["value"] == "/settings/apps" for s in settings)
     [alice] = json.loads(machine.succeed(api + "users?search=alice"))["data"]
     assert alice["emailVerified"]
-    client = json.loads(machine.succeed(api + "oidc/clients/books"))
+    client = json.loads(machine.succeed(api + "clients/books"))
     assert client["launchURL"] == "https://books.example.test"
-    status = json.loads(machine.succeed(api + "oidc/clients/status"))
+    assert client["callbackURLs"] == ["https://books.example.test/callback"]
+    assert not client["pkceEnabled"]
+    status = json.loads(machine.succeed(api + "clients/status"))
+    assert status["pkceEnabled"]
     assert status["isGroupRestricted"]
     assert [g["name"] for g in status["allowedUserGroups"]] == ["status_users"]
     assert client["isGroupRestricted"]
@@ -183,6 +190,7 @@ pkgs.testers.runNixOSTest {
     assert updated["id"] == alice["id"] and updated["emailVerified"]
     assert auth("new") == "invalid_grant"
     machine.succeed(f"systemctl restart {unit}")
+    assert json.loads(machine.succeed(rotated_api + "clients/status")) == status
     assert json.loads(machine.succeed(mail))["total"] == 1
     machine.fail("journalctl -u declarative-pocket-id | grep -E 'hackme|/lc/'")
   '';

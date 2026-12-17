@@ -55,6 +55,10 @@
     {
       assertions = [
         {
+          assertion = lib.allUnique (map (u: lib.toLower u.email) (lib.attrValues users));
+          message = "Pocket ID v3 requires unique email addresses, ignoring case.";
+        }
+        {
           assertion = lib.any (u: u.is_admin) (lib.attrValues users);
           message = "Pocket ID needs at least one active administrator in den.people.";
         }

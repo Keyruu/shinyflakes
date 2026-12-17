@@ -65,6 +65,7 @@
           port = 8090;
           inherit domain;
           title = "Silo";
+          description = "Browse the media library and download movies for offline viewing.";
           monitor.healthPath = "/api/v1/ready";
           oidc = {
             enable = true;

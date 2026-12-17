@@ -54,7 +54,7 @@
 
         services.my.paperless = {
           title = "Paperless";
-          description = "Document archive";
+          description = "Organize and search scanned documents, invoices and receipts.";
           zfs = true;
           port = 8000;
           domain = "paperless.lab.keyruu.de";
