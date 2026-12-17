@@ -16,6 +16,13 @@
         ACTION=="add", SUBSYSTEM=="net", KERNEL=="tailscale0", TAG+="systemd", ENV{SYSTEMD_WANTS}+="frp-tailnet.socket"
       '';
       systemd.sockets.frp-tailnet = {
+        # A switch won't emit a device-add event for an existing tailscale0.
+        wantedBy = [ "multi-user.target" ];
+        # BindToDevice waits for tailscaled's interface, too late for sockets.target.
+        unitConfig.DefaultDependencies = false;
+        after = [ "tailscaled.service" ];
+        before = [ "shutdown.target" ];
+        conflicts = [ "shutdown.target" ];
         socketConfig = {
           BindToDevice = "tailscale0";
           ListenStream = "7001";
