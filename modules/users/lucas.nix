@@ -242,9 +242,8 @@
           tree-sitter
           zerotierone
           feishin
-          # Upstream 1.17.0 passes the GTK wrapper arguments as a literal shell variable.
+          # Upstream passes the GTK wrapper arguments as a literal shell variable.
           (inputs'.high-tide.packages.high-tide.overrideAttrs {
-            patches = [ ../../packages/high-tide-mpris.patch ];
             makeWrapperArgs = [ ];
             inherit (pkgs.high-tide) preFixup;
           })
