@@ -63,10 +63,7 @@
           monitor.conditions = [ "[STATUS] == 403" ];
           proxy = {
             enable = true;
-            whitelist = {
-              enable = true;
-              people = [ "lucas" ];
-            };
+            whitelist.enable = true;
           };
           backup.enable = true;
           stack = {

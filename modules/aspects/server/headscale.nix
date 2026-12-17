@@ -63,6 +63,16 @@
               src = [ "group:lucas" ];
               dst = [ "autogroup:internet:*" ];
             }
+            {
+              action = "accept";
+              proto = "tcp";
+              src = [ "group:lucas" ];
+              dst = [
+                "group:lucas:2222"
+                "tag:server:7001"
+                "tag:server:9090"
+              ];
+            }
           ]
           ++ lib.concatMap (
             p:
@@ -71,6 +81,22 @@
               src = [ "group:${p.name}" ];
               dst = [ "${networks.${net}}:*" ];
             }) p.canAccess
+          ) people;
+
+          tests = map (
+            person:
+            let
+              privatePorts = [
+                "group:lucas:2222"
+                "tag:server:7001"
+                "tag:server:9090"
+              ];
+            in
+            {
+              src = person.email;
+              accept = [ "${glassLanIp}:53" ] ++ lib.optionals (person.name == "lucas") privatePorts;
+              deny = [ "tag:server:2019" ] ++ lib.optionals (person.name != "lucas") privatePorts;
+            }
           ) people;
 
           nodeAttrs = [
@@ -171,9 +197,11 @@
         # the start: Restart=always retries the discovery every 5s.
         systemd.services.headscale = {
           wants = [ "tailscaled-set.service" ];
-          after = [ "tailscaled-set.service" ]
-            ++ lib.optionals config.services.authelia.instances.main.enable [ "authelia-main.service" ]
-            ++ lib.optionals config.services.caddy.enable [ "caddy.service" ];
+          after = [
+            "tailscaled-set.service"
+          ]
+          ++ lib.optionals config.services.authelia.instances.main.enable [ "authelia-main.service" ]
+          ++ lib.optionals config.services.caddy.enable [ "caddy.service" ];
         };
 
         # Import glass's key here, on the machine that owns the database, so a

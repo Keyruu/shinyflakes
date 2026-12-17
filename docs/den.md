@@ -68,7 +68,7 @@ An **entity** describes something that exists. Its **schema** defines the
 fields that records of that kind share. Den has hosts, users on hosts, and
 standalone homes. Shinyflakes adds a custom kind for people.
 
-[![The public schema and private declarations form a typed people registry. Authelia reads service-access and the mesh server reads devices.](https://shinyflakes.keyruu.de/den-entities.png)](https://shinyflakes.keyruu.de/#/view/denEntities/)
+[![The public schema and private declarations form a typed people registry. Authelia reads service-access and Headscale reads canAccess.](https://shinyflakes.keyruu.de/den-entities.png)](https://shinyflakes.keyruu.de/#/view/denEntities/)
 
 [Entities & schemas on the interactive map](https://shinyflakes.keyruu.de/#/view/denEntities/) · [Den: entities](https://den.denful.dev/explanation/entities/)
 
@@ -79,6 +79,7 @@ submodule; the diagram uses field names only.
 
 Two modules read the same registry directly, without a collection pipe.
 [Authelia](../modules/aspects/server/authelia.nix) uses `service-access` to
-derive authorization policies. The [mesh server](../modules/aspects/server/mesh-server.nix)
-uses `devices` to derive WireGuard peers. Declaring a person does **not**
+derive authorization policies. [Headscale](../modules/aspects/server/headscale.nix)
+uses `canAccess` to grant access to named networks. Only the server link still
+uses a static WireGuard peer. Declaring a person does **not**
 create a login on a machine or a Home Manager configuration.

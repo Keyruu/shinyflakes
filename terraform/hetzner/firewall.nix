@@ -47,15 +47,6 @@ let
         "::/0"
       ];
     }
-    {
-      direction = "in";
-      protocol = "tcp";
-      port = "51234";
-      source_ips = [
-        "0.0.0.0/0"
-        "::/0"
-      ];
-    }
     # hytale
     {
       direction = "in";

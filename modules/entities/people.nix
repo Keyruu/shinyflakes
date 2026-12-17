@@ -1,4 +1,4 @@
-# People entity schema — unified identity layer for mesh + authelia.
+# People entity schema — shared identity for Headscale and SSO.
 #
 # Per-person data lives in modules/aspects/private/people.nix (devices, email, staticGroups,
 # service-access). Auto-imported by `inputs.import-tree ./modules` in flake.nix.
@@ -18,11 +18,6 @@ let
       publicKey = lib.mkOption {
         type = lib.types.str;
         example = "nDCk5Y9nEaoV51hLDGCjzlRyglAx/UcH9v1W9F9/imw=";
-      };
-      allowedIPs = lib.mkOption {
-        type = lib.types.listOf lib.types.str;
-        default = [ ];
-        description = "Extra CIDRs to route via this peer (e.g. \"192.168.100.0/24\").";
       };
     };
   };
@@ -64,10 +59,6 @@ let
           example = [ "admin" ];
           description = "Authelia groups always granted (admin, user). Service-specific groups are auto-derived from service-access grants.";
         };
-        # TODO(phase 7): replace per-person canAccess with per-device canAccess on
-        # the `den.devices.<sys>.<host>.<name>` entity kind (see notes/den-migration.org
-        # "Mesh devices + dynamic ACLs"). Until then, mesh.nix reads this for nftables
-        # forward rules; default [] = drop-all from the LAN for every device.
         canAccess = lib.mkOption {
           type = lib.types.listOf lib.types.str;
           default = [ ];
@@ -80,7 +71,7 @@ let
         devices = lib.mkOption {
           type = lib.types.attrsOf deviceType;
           default = { };
-          description = "Mesh peer devices owned by this person. Each device becomes a wg peer with this pubkey/ip.";
+          description = "Static server addresses and WireGuard keys, not tailnet clients.";
         };
         service-access = lib.mkOption {
           type = lib.types.listOf lib.types.str;
@@ -89,7 +80,7 @@ let
             "immich"
             "karakeep"
           ];
-          description = "Service names this person is granted access to (matches services.my.<name>). Consumed by authelia (auto-derive <svc>_users groups + policies + OIDC clients), nginx-whitelist (IP allowlist), and mesh-firewall (nftables forward rules).";
+          description = "Service names this person is granted access to (matches services.my.<name>). Used by SSO and private nginx access checks.";
         };
       };
     }
@@ -99,7 +90,7 @@ in
   options.den.people = lib.mkOption {
     type = lib.types.attrsOf peopleType;
     default = { };
-    description = "People registry — identity + devices for mesh + authelia.";
+    description = "People registry — identity and grants for Headscale and SSO.";
   };
 
   config.den.schema.people.isEntity = true;

@@ -69,25 +69,25 @@ model {
         ```
       '''
     }
-    mesh = guide 'WireGuard' 'Derive peer configuration.' {
-      icon bootstrap:diagram-3
-      link ./repo/modules/aspects/server/mesh-server.nix "View source"
+    headscale = guide 'Headscale' 'Derive network access policies.' {
+      icon ./icons/headscale.svg
+      link ./repo/modules/aspects/server/headscale.nix "View source"
       style { color green }
       description '''
-        The mesh server flattens each person’s device set into one list before building peers. No second inventory is needed.
+        Headscale matches an OIDC login to a person and grants access to the networks named in canAccess.
 
         ```nix
-        with builtins;
-        concatMap
-          (person: attrValues person.devices)
-          (attrValues den.people)
+        lib.mapAttrsToList (name: person: {
+          inherit name;
+          inherit (person) email canAccess;
+        }) den.people
         ```
       '''
     }
     schema -> registry 'Types and defaults'
     entries -> registry 'Values'
     registry -> auth 'service-access'
-    registry -> mesh 'devices'
+    registry -> headscale 'canAccess'
   }
 }
 
@@ -103,10 +103,10 @@ views {
     include registry
     group '2 · Read the fields each module needs' {
       color green
-      include auth, mesh
+      include auth, headscale
     }
     rank same { schema, entries }
-    rank same { auth, mesh }
+    rank same { auth, headscale }
     autoLayout TopBottom 64 44
   }
 }

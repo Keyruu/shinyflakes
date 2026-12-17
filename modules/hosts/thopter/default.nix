@@ -24,6 +24,7 @@
 
   den.aspects.thopter = {
     includes = [
+      den.aspects.workstation.tailnet-client
       den.aspects.workstation.laptop
       den.aspects.workstation.secure-boot
       den.aspects.workstation.fprintd
@@ -48,21 +49,6 @@
         "ydotool"
         "disk"
       ];
-
-      services.mesh = {
-        client = {
-          enable = true;
-          keyName = "thopterMeshKey";
-          autostart = false;
-          allowedIPs = [
-            "192.168.100.0/24"
-          ];
-          ws = {
-            enable = true;
-            defaultInterface = "wlp0s20f3";
-          };
-        };
-      };
 
       # X1 Yoga Gen 7 has a Goodix fingerprint reader — needs the TOD driver.
       # fprintd-tod package is selected automatically when tod.enable is set.

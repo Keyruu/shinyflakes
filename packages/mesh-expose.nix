@@ -24,15 +24,15 @@ pkgs.writeShellApplication {
       -f, --token-file FILE          path to file containing frp auth token
 
     Options:
-          --server ADDR              frp server host     default: 10.67.0.1
-      -P, --server-port PORT         frp server port     default: 7000
+          --server ADDR              frp server host     default: shard.cove.peeraten.net
+      -P, --server-port PORT         frp server port     default: 7001
       -h, --help
     EOF
     }
     [ "''${1:-}" = "-h" ] || [ "''${1:-}" = "--help" ] && { usage; exit 0; }
 
-    server="10.67.0.1"
-    server_port="7000"
+    server="shard.cove.peeraten.net"
+    server_port="7001"
     token=""
     token_file=""
 

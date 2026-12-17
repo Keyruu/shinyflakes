@@ -13,6 +13,7 @@
 
       den.aspects.options.backup
       den.aspects.options.cloudflare
+      den.aspects.options.mesh
       den.aspects.options.monitoring
       den.aspects.options.my.services
       den.aspects.options.my.stack

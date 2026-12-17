@@ -24,8 +24,11 @@ configuration: `nixOnDroidConfigurations.default`.
    that **DRAWER**, **sesh**, **prev**, **next**, **zoom**, and **detach** appear.
    The Android UI behavior still needs an on-device test.
 
-4. On a network that can reach the workstation, authorize the phone's SSH
-   public key on `powder` and keep the private key outside the Nix store.
+4. In Android's Tailscale app, select the alternate server
+   `https://headscale.peeraten.net` and sign in as the workstation owner.
+   Authorize the phone's SSH public key on `powder` and keep the private key
+   outside the Nix store. The alias uses `powder.cove.peeraten.net:2222`;
+   Tailmux forwards it to loopback, not the LAN or work network.
    Run `ssh powder` and independently verify the server's host-key fingerprint
    on first connect. On `powder`, run `zellij list-sessions`, then
    `zellij attach <existing-session-name>`.
@@ -52,5 +55,5 @@ configured checkout at `/storage/emulated/0/Syncthing/shinyflakes`.
 - The first key row opens the drawer, switches sessions or tabs, and lets you
   zoom or detach. The shortcuts assume the workstation's Zellij bindings and
   its default locked mode. Detach leaves the remote session running.
-- Mosh is installed as a client only. Using it requires `mosh-server` and the
-  negotiated UDP ports to be reachable on the workstation.
+- Mosh is installed as a client only. The Tailmux SSH forward is TCP-only;
+  it does not carry Mosh's UDP sessions.

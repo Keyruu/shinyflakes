@@ -302,18 +302,6 @@
             scripts = ".local/share/vicinae/scripts";
           in
           {
-            # silent mode: the script re-opens vicinae itself via `vicinae dmenu`,
-            # so no terminal window is wanted
-            "${scripts}/mesh-tunnel.sh".source =
-              pkgs.writeScript "mesh-tunnel-dmenu" # bash
-                ''
-                  #!${pkgs.runtimeShell}
-                  # @vicinae.schemaVersion 1
-                  # @vicinae.title Mesh Tunnel
-                  # @vicinae.mode silent
-                  # @vicinae.icon 🔒
-                  exec ${lib.getExe self'.packages.mesh-tunnel} --dmenu
-                '';
             "${scripts}/zs.sh".source =
               pkgs.writeScript "zs-dmenu" # bash
                 ''

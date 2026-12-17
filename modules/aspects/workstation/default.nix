@@ -7,7 +7,6 @@
       disk
       gotify-desktop
       kanata
-      mesh-client
       networking
       nix-ld
       onepassword
@@ -19,7 +18,6 @@
       sunshine
       systemd-boot
       udev
-      wireguard
       wm
     ];
 

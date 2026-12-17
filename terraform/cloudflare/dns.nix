@@ -125,7 +125,6 @@
             "hass"
             "headscale"
             "id"
-            "service"
             "chat"
             "requests"
             "status"
@@ -133,10 +132,6 @@
           ];
         };
         matrix = {
-          content = "shard.peeraten.net";
-          proxied = false;
-        };
-        mesh = {
           content = "shard.peeraten.net";
           proxied = false;
         };

@@ -187,7 +187,6 @@
           # harlequin
           lsof
           wtype
-          wireguard-tools
           espflash
           systemctl-tui
           bluetui
@@ -240,7 +239,6 @@
           stylua
           bubblewrap
           socat
-          wireguard-tools
           tree-sitter
           zerotierone
           feishin
@@ -259,7 +257,6 @@
           plezy
 
           # self'.packages.numr
-          self'.packages.wg-peer
           self'.packages.mesh-expose
           self'.packages.mdbook-to-epub
           self'.packages.llms-to-epub

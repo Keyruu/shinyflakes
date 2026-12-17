@@ -22,6 +22,7 @@
 
   den.aspects.blow = {
     includes = [
+      den.aspects.workstation.tailnet-client
       den.aspects.workstation.gaming
     ];
 
@@ -48,18 +49,7 @@
         "disk"
       ];
 
-      services.mesh = {
-        client = {
-          autostart = true;
-          ws = {
-            enable = true;
-            defaultInterface = "enp42s0";
-          };
-        };
-      };
-
       # Custom firewall ports for game servers (hytale UDP range, etc).
-      # mesh0 rules removed — mesh disabled.
       networking.firewall.interfaces = {
         enp42s0 = {
           allowedTCPPorts = [

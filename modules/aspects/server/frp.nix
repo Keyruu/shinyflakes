@@ -4,13 +4,27 @@
 { ... }:
 {
   den.aspects.server.frp = {
-    nixos = { config, ... }: {
+    nixos = { config, pkgs, ... }: {
       sops.secrets.frpToken = {
         restartUnits = [ "frp-server.service" ];
         mode = "0444";
       };
 
       networking.firewall.interfaces.mesh0.allowedTCPPorts = [ 7000 ];
+      networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ 7001 ];
+      services.udev.extraRules = ''
+        ACTION=="add", SUBSYSTEM=="net", KERNEL=="tailscale0", TAG+="systemd", ENV{SYSTEMD_WANTS}+="frp-tailnet.socket"
+      '';
+      systemd.sockets.frp-tailnet = {
+        socketConfig = {
+          BindToDevice = "tailscale0";
+          ListenStream = "7001";
+        };
+      };
+      systemd.services.frp-tailnet.serviceConfig = {
+        ExecStart = "${pkgs.systemd}/lib/systemd/systemd-socket-proxyd 10.67.0.1:7000";
+        DynamicUser = true;
+      };
 
       services.frp.instances.server = {
         enable = true;

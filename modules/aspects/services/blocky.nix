@@ -72,6 +72,7 @@
             customDNS.mapping = {
               # covers monitoring.lab.keyruu.de and every other *.lab.keyruu.de
               "lab.keyruu.de" = glass;
+              "nas.home" = glass;
               "port.peeraten.net" = glass;
               "files.keyruu.de" = glass;
               "hass.peeraten.net" = glass;

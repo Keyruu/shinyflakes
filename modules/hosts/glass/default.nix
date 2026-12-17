@@ -3,7 +3,7 @@
   ...
 }:
 {
-  # Glass: home server. Mesh server, ZFS NAS, runs every self-hosted service.
+  # Glass: home server. Tailnet subnet router, ZFS NAS, runs every self-hosted service.
   den.hosts.x86_64-linux.glass.users.root.classes = [ ];
 
   den.aspects.glass = {

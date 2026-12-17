@@ -19,7 +19,7 @@ terminal. Because if it's not in Git, did it even happen?
 | Flake output                        | What it does                                                                                                                   |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | [`glass`](modules/hosts/glass/)     | Home server and ZFS NAS. Runs Immich, Forgejo, Copyparty, Home Assistant, Jellyfin, Navidrome, the *arr stack, and monitoring. |
-| [`shard`](modules/hosts/shard/)     | Hetzner VPS and public edge. Runs Caddy with Coraza, Authelia for SSO, and a WireGuard mesh endpoint.                          |
+| [`shard`](modules/hosts/shard/)     | Hetzner VPS and public edge. Runs Caddy with Coraza, Authelia for SSO, and Headscale.                                         |
 | [`thopter`](modules/hosts/thopter/) | ThinkPad X1 Yoga Gen 7, that I should sell.                                                                                    |
 | [`powder`](modules/hosts/powder/)   | Work laptop and the phone terminal's SSH target.                                                                               |
 | [`crystal`](modules/hosts/crystal/) | Framework laptop.                                                                                                              |
@@ -59,8 +59,10 @@ bouncing the whole stack. I wrote more about it in my
   services into proxies, monitoring, dashboards, and OIDC. The
   [stack module](modules/aspects/options/my/stack.nix) handles common Quadlet
   plumbing such as data directories, networks, and backup wiring.
-- Nginx serves internal routes over the WireGuard mesh. Caddy on `shard`
-  fronts the services I choose to expose publicly.
+- [Tailscale clients](docs/install-nixos.md#join-the-private-tailnet) reach
+  internal services through `glass`. On `powder`, Tailmux handles private
+  access alongside the official work client. Only `glass` and `shard` use
+  the separate WireGuard link for server traffic, including Caddy upstreams.
 - [`secrets.yaml`](secrets.yaml) is encrypted with age via
   [sops-nix](https://github.com/Mic92/sops-nix). For container secrets I use
   SOPS templates with `restartUnits`; see the

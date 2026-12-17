@@ -26,6 +26,7 @@
 
   den.aspects.crystal = {
     includes = [
+      den.aspects.workstation.tailnet-client
       den.aspects.workstation.laptop
       # den.aspects.workstation.secure-boot
       den.aspects.workstation.fprintd

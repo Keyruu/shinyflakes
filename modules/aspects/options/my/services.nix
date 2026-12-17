@@ -11,6 +11,7 @@
       hostIp = config: config.services.mesh.ip or null;
     in
     {
+      includes = [ den.aspects.server.nginx-whitelist ];
       nixos =
         {
           config,
@@ -33,17 +34,6 @@
               port: services: "  Port ${port}: ${lib.concatMapStringsSep ", " (s: s.name) services}"
             ) duplicatePorts
           );
-
-          # Allowlist for a service = IPs of people who have service-access for this service.
-          allowlistIps =
-            name:
-            let
-              granted = lib.attrValues (
-                lib.filterAttrs (_: p: builtins.elem name (p.service-access or [ ])) den.people
-              );
-              ips = lib.concatMap (p: lib.mapAttrsToList (_: device: device.ip) p.devices) granted;
-            in
-            lib.concatMapStringsSep "\n" (ip: "allow ${ip};") ips;
         in
         {
           options.services.my = lib.mkOption {
@@ -101,7 +91,7 @@
                       default = "external";
                       description = ''
                         Network topology this service is reachable from.
-                          internal = LAN-only, IP allowlist from people.service-access
+                          internal = LAN or tailnet identities with service-access
                           external = public via Cloudflare proxy, OIDC via authelia
                           both     = both layers apply
                       '';
@@ -435,7 +425,7 @@
 
             services.nginx.virtualHosts = lib.mkMerge (
               lib.mapAttrsToList (
-                name: serviceCfg:
+                _name: serviceCfg:
                 lib.mkIf (serviceCfg.proxy.enable && serviceCfg.proxy.server == "nginx" && serviceCfg.port != null)
                   {
                     ${serviceCfg.domain} = {
@@ -444,11 +434,6 @@
                       locations."/" = {
                         proxyPass = "http://127.0.0.1:${toString serviceCfg.port}";
                         proxyWebsockets = true;
-                        extraConfig = lib.mkIf (serviceCfg.topology == "internal" || serviceCfg.topology == "both") ''
-                          ${allowlistIps name}
-                          allow 192.168.100.0/24;
-                          deny all;
-                        '';
                       };
                     };
                   }

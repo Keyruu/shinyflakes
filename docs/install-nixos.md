@@ -76,6 +76,25 @@ sudo nixos-rebuild test --flake '.?submodules=1#hostname'
 sudo nixos-rebuild switch --flake '.?submodules=1#hostname'
 ```
 
+### Join the private tailnet
+
+1. On `blow`, `crystal` and `thopter`, run `sudo tailnet-login` after activation.
+   Sign in through the browser. Tailscale accepts the home route and Blocky DNS.
+2. On `powder`, keep the official Tailscale client signed in to Dash0.
+   Open the private login URL from `sudo journalctl -u tailmux -b` in your
+   browser. Tailmux stores the login under `/var/lib/tailmux`. It runs in
+   TUN-only mode, so use the journal rather than `tailmux status`.
+3. Off the home LAN, check `getent hosts nas.home` and open an authorized
+   private service. On `powder`, also check a Dash0 host. Use full private
+   names like `shard.cove.peeraten.net`, not raw tailnet IPs: the official
+   client owns the work address range. See [phone SSH](install-nix-on-droid.md).
+4. **For the cutover**, verify client logins and home access before deploying
+   the server changes that retire the old peers. Keep independent console
+   access. Publish the private submodule change before its parent pointer.
+   Afterward, `sudo wg show mesh0 allowed-ips` must show only `10.67.0.2/32`
+   on `shard` and `10.67.0.1/32` on `glass`. Check the public proxy and
+   phone SSH before removing unused encrypted client keys.
+
 ### Renaming a Comin-managed host
 
 1. Publish any required submodule commits before updating their pointers in

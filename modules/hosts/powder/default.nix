@@ -27,6 +27,7 @@
   den.aspects.powder = {
     includes = [
       den.aspects.workstation.laptop
+      den.aspects.workstation.tailmux
       den.aspects.workstation.secure-boot
       den.aspects.workstation.fprintd
       # Disabled: the iGPU inference froze the desktop. tool-guardian now uses a
@@ -85,22 +86,6 @@
 
         networking.hostName = lib.mkForce "lucas-rott-linux";
 
-        services.mesh = {
-          ip = den.people.lucas.devices.powder.ip;
-          client = {
-            enable = true;
-            keyName = "powderMeshKey";
-            autostart = true;
-            allowedIPs = [
-              "192.168.100.0/24"
-            ];
-            ws = {
-              enable = true;
-              defaultInterface = "wlp0s20f3";
-            };
-          };
-        };
-
         networking.nftables.enable = true;
 
         # Node ships its own CA bundle and ignores the system store, so Aikido's
@@ -112,9 +97,7 @@
 
         services.libinput.enable = true;
 
-        # the mesh (10.67.0.0/24) deliberately lives outside tailscale's
-        # CGNAT range (100.64.0.0/10): tailscale's netfilter rules drop
-        # everything in that range that does not arrive on tailscale0
+        # Dash0 stays on the official client, with its existing state and policy.
         services.tailscale.enable = true;
 
         # Workstation packages migrated from blueprint's workstation.nix + wayland.nix

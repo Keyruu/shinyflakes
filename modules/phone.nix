@@ -92,7 +92,7 @@ in
                 enableDefaultConfig = false;
                 settings = {
                   powder = {
-                    HostName = "192.168.100.134";
+                    HostName = "powder.cove.peeraten.net";
                     User = "lucas";
                     Port = 2222;
                     StrictHostKeyChecking = "ask";
