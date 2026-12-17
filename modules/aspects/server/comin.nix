@@ -6,6 +6,8 @@
     nixos =
       { config, pkgs, ... }:
       let
+        cacheIp = den.people.lucas.devices.glass.ip;
+        cacheHost = "deploy-cache.lab.keyruu.de";
         comin-notify = pkgs.writeShellApplication {
           name = "comin-notify";
           runtimeInputs = [ pkgs.gotify-cli ];
@@ -52,7 +54,14 @@
       {
         sops.secrets.cominGotifyToken = { };
 
+        networking.hosts = {
+          ${cacheIp} = [ cacheHost ];
+          # Nix queries IPv6 separately; otherwise the public wildcard sends it to Cloudflare.
+          "::ffff:${cacheIp}" = [ cacheHost ];
+        };
+
         services.comin = {
+          manifest.cacheUrl = "https://${cacheHost}";
           postBuildCommand = "${comin-notify}/bin/comin-notify";
           postDeploymentCommand = "${comin-notify}/bin/comin-notify";
         };

@@ -71,6 +71,7 @@
                 "group:lucas:2222"
                 "tag:server:7001"
                 "tag:server:9090"
+                "tag:router:7443"
               ];
             }
           ]
@@ -90,6 +91,7 @@
                 "group:lucas:2222"
                 "tag:server:7001"
                 "tag:server:9090"
+                "tag:router:7443"
               ];
             in
             {

@@ -12,6 +12,8 @@
       port = lib.head config.services.openssh.ports;
       settings = pkgs.writeText "tailmux.json" (
         builtins.toJSON {
+          # Unclaimed DNS answers bypass synthetic addresses and can collide with Dash0.
+          pins."deploy-cache.lab.keyruu.de" = "private";
           tailnets = [
             {
               name = "private";

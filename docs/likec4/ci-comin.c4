@@ -1,16 +1,16 @@
 model {
   release = guide 'CI & Comin' 'From a push to a running system' {
     icon ./icons/forgejo.svg
-    description 'Forgejo builds each host on glass. The two servers use Comin to pull releases independently. CI never switches a running host.'
+    description 'Forgejo builds each host on glass. Each host uses Comin to pull its own release. CI never switches a running host.'
     push = guide 'Git push' 'Forgejo checks out the revision and its submodules.' {
       icon ./icons/forgejo.svg
       link ./repo/.forgejo/workflows/build.yml "View source"
     }
-    matrix = guide 'Host matrix' 'One job per host. Only two servers run Comin.' {
+    matrix = guide 'Host matrix' 'One build job per NixOS host.' {
       icon bootstrap:grid
       link ./repo/flake.nix "View source"
       description '''
-        The workflow builds every NixOS host in the flake. Only glass and shard run Comin.
+        The workflow builds every NixOS host in the flake. Each host follows its own release through Comin.
 
         ```sh
         flake='.?submodules=1'
@@ -60,16 +60,16 @@ model {
         ```
       '''
     }
-    manifest = guide 'Release manifest' 'Nginx serves one JSON file per host over the mesh.' {
+    manifest = guide 'Release manifest' 'Nginx serves one JSON file per host.' {
       icon bootstrap:filetype-json
       style { color sky }
       link ./repo/modules/aspects/core/comin.nix "View source"
       description '''
-        The publisher atomically replaces one JSON file per host. Comin uses its own hostname to select that file, which names an exact build rather than a branch.
+        The publisher atomically replaces one JSON file per host. Comin selects the file by flake name, which can differ from the network hostname. Servers use the mesh and workstations use the private tailnet.
 
         ```nix
         let
-          host = config.services.comin.hostname;
+          host = config.system.name;
         in {
           services.comin.manifest = {
             inherit cacheUrl;
@@ -92,6 +92,11 @@ model {
       style { color indigo }
       description 'Comin polls shard.json and fetches the signed system from the private cache. Neither server checks out the repository or evaluates the flake for deployment.'
     }
+    workstations = guide 'Comin · workstations' 'Switch to CI releases over the private tailnet.' {
+      icon bootstrap:laptop
+      style { color sky }
+      description 'Headscale ACLs restrict workstation access to the owner’s account. Desktop notifications report deployment status and reboot needs.'
+    }
     push -> packages 'main only'
     push -> matrix
     matrix -> build
@@ -101,6 +106,8 @@ model {
     onShard -> manifest 'Polls shard.json'
     onGlass -> manifest 'Polls glass.json'
     onShard -> cache 'Fetches missing paths'
+    workstations -> manifest 'Poll via tailnet'
+    workstations -> cache 'Fetch missing paths'
   }
 }
 
@@ -117,8 +124,9 @@ views {
       color sky
       include publish, manifest, cache
     }
-    group '3 · Each server polls its own manifest' {
+    group '3 · Each host polls its own manifest' {
       color green
+      include workstations
       include onShard with { navigateTo shardServices }
       include onGlass with { navigateTo glassServices }
     }

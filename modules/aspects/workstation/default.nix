@@ -4,6 +4,7 @@
       appimage
       bluetooth
       build-machines
+      den.aspects.core.comin
       disk
       gotify-desktop
       kanata
@@ -25,6 +26,18 @@
 
     nixos = { pkgs, user, ... }: {
       boot.kernelPackages = pkgs.linuxPackages_zen;
+      services.comin = {
+        manifest.cacheUrl = "https://deploy-cache.lab.keyruu.de:7443";
+        desktop.enable = true;
+      };
+      # The desktop client exits when a deployment restarts the Comin daemon.
+      systemd.user.services.comin-desktop = {
+        partOf = [ "graphical-session.target" ];
+        serviceConfig = {
+          Restart = "on-failure";
+          RestartSec = 5;
+        };
+      };
       services.tailscale.extraSetFlags = [ "--operator=${user.userName}" ];
     };
   };

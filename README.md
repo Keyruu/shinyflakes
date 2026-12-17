@@ -85,8 +85,9 @@ nixos-rebuild build --flake '.?submodules=1#powder'
 
 A full build needs access to the private submodule in
 [`.gitmodules`](.gitmodules). Keep `?submodules=1` in local flake references
-so Nix includes the submodules in its source snapshot. `glass` and `shard`
-also deploy via [Comin](https://github.com/nlewo/comin).
+so Nix includes the submodules in its source snapshot. [Comin](https://github.com/nlewo/comin)
+switches each host to its signed CI release. Servers use the WireGuard mesh;
+[workstations](docs/install-nixos.md#workstation-updates) use the private tailnet.
 
 Step-by-step guides:
 

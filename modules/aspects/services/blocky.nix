@@ -69,8 +69,12 @@
             upstreams.groups.default = [ "https://cloudflare-dns.com/dns-query" ];
             bootstrapDns = [ "tcp+udp:1.1.1.1" ];
 
+            # Tailmux needs the target address in the CNAME response.
+            conditional.mapping."glass.cove.peeraten.net" = "100.100.100.100";
+            customDNS.zone = ''
+              deploy-cache.lab.keyruu.de. 60 IN CNAME glass.cove.peeraten.net.
+            '';
             customDNS.mapping = {
-              # covers monitoring.lab.keyruu.de and every other *.lab.keyruu.de
               "lab.keyruu.de" = glass;
               "nas.home" = glass;
               "port.peeraten.net" = glass;

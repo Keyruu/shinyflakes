@@ -119,6 +119,30 @@ from Powder for the public cache.
    on `shard` and `10.67.0.1/32` on `glass`. Check the public proxy and
    phone SSH before removing unused encrypted client keys.
 
+### Workstation updates
+
+Comin polls once a minute and **switches the running system** to the latest
+published `main` release. It uses the flake name (`powder`, not the work
+hostname). Desktop notifications report deployment progress and reboot needs.
+
+1. For the first rollout, wait for Shard's Headscale policy and Glass's HTTPS
+   cache to be live. Join the private tailnet with the owner's account.
+2. [Switch once](#update-an-existing-system) to install Comin and, on Powder,
+   the Tailmux domain pin. Check the release using the workstation's flake name:
+
+   ```sh
+   getent ahostsv4 deploy-cache.lab.keyruu.de
+   curl -fsS https://deploy-cache.lab.keyruu.de:7443/releases/powder.json
+   comin status
+   systemctl --user status comin-desktop
+   ```
+
+   Expect Glass's tailnet address (a synthetic `198.18.0.0/15` address on
+   Powder), not its LAN address. Blocky follows `glass.cove.peeraten.net`
+   through MagicDNS. CI and the servers still use the mesh on port 443.
+3. Use `comin suspend` before testing local changes and `comin resume` when
+   ready to follow CI again. Suspending does not interrupt an active switch.
+
 ### Renaming a Comin-managed host
 
 1. Publish any required submodule commits before updating their pointers in
@@ -126,7 +150,7 @@ from Powder for the public cache.
    the new flake output without activating it. Keep the existing SSH, age,
    and WireGuard keys unless you intend to rotate them separately.
 2. Use an existing SSH address or console to manually switch the host to the
-   new output. Comin is still looking up the old hostname until the first
+   new output. Comin is still looking up the old flake name until the first
    successful switch; don't wait for it to deploy the rename itself.
 3. Check access by the new hostname and confirm Comin looks up that output
    before retiring any temporary DNS aliases or fallback access.
