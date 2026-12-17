@@ -20,7 +20,7 @@
             version = "0.1.2";
             config = {
               connection = {
-                issuer_url = "https://auth.peeraten.net";
+                issuer_url = "https://id.peeraten.net";
                 client_id = "silo";
                 client_secret.fromFile = "/run/secrets/silo-client-secret";
                 request_groups_scope = true;
@@ -34,7 +34,7 @@
             };
             auth_binding = {
               capability_id = "oidc";
-              enabled = false;
+              enabled = true;
               auto_provision = false;
               # stable callback: no plugin installation id in the URL
               callback = "stable";
