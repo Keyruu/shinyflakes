@@ -136,7 +136,6 @@
           inputs'.llm-agents.packages.orca
           self'.packages.orca-diff
         ];
-        services.tailscale-systray.enable = true;
       };
   };
 }

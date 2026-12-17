@@ -21,6 +21,8 @@
       wm
     ];
 
+    homeManager.services.tailscale-systray.enable = true;
+
     nixos = { pkgs, ... }: {
       boot.kernelPackages = pkgs.linuxPackages_zen;
     };
