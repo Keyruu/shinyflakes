@@ -4,6 +4,6 @@
   "private": true,
   "dependencies": {
     "likec4": "1.61.1",
-    "playwright": "1.64.1"
+    "playwright": "1.66.0"
   }
 }
