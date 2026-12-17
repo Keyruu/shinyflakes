@@ -56,7 +56,9 @@
                 environments = {
                   GOTIFY_SERVER_PORT = "8080";
                   GOTIFY_OIDC_ENABLED = "true";
-                  GOTIFY_OIDC_ISSUER = "https://auth.peeraten.net";
+                  GOTIFY_OIDC_ISSUER = "https://id.peeraten.net";
+                  GOTIFY_OIDC_IDP_NAME = "Pocket ID";
+                  GOTIFY_OIDC_AUTOREGISTER = "false";
                   GOTIFY_OIDC_CLIENTID = "gotify";
                   GOTIFY_OIDC_REDIRECTURL = "https://${my.domain}/auth/oidc/callback";
                 };
