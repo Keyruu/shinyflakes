@@ -53,20 +53,11 @@
             network.trustProxy = true;
             oidc.providers = [
               {
-                slug = "authelia";
-                name = "Authelia";
-                issuerUrl = "https://auth.peeraten.net";
-                clientId = "seerr";
-                clientSecret = config.sops.placeholder.seerrClientSecret;
-                newUserLogin = true;
-              }
-              {
                 slug = "pocketid";
                 name = "Pocket ID";
                 issuerUrl = "https://id.peeraten.net";
                 clientId = "seerr";
                 clientSecret = config.sops.placeholder.seerrClientSecret;
-                # Link from Profile → Settings → Linked Accounts before using Pocket ID to sign in.
                 newUserLogin = false;
               }
             ];

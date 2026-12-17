@@ -111,38 +111,25 @@ in
               macaroon_secret_key: ${config.sops.placeholder.macaroonSecretKey}
 
               oidc_providers:
-                - idp_id: authelia
-                  idp_name: Authelia
-                  issuer: https://auth.peeraten.net
-                  client_id: matrix
-                  client_secret: ${config.sops.placeholder.matrixClientSecret}
-                  scopes: &oidc_scopes
-                    - openid
-                    - profile
-                    - email
-                    - groups
-                  # `auto` reads from id_token when `openid` is in scopes — but
-                  # authelia's id_token only has sub/aud/iat/...; profile/email/groups
-                  # claims live in the userinfo endpoint. Force userinfo so
-                  # `user.preferred_username`, `user.name`, etc. are available.
-                  user_profile_method: "userinfo_endpoint"
-                  user_mapping_provider: &oidc_mapping
-                    config:
-                      # Each issuer has its own sub; both use the same den.people username.
-                      subject_template: "{{ user.sub }}"
-                      localpart_template: "{{ user.preferred_username }}"
-                      display_name_template: "{{ user.name }}"
-                      email_template: "{{ user.email }}"
                 - idp_id: pocketid
                   idp_name: Pocket ID
                   issuer: https://id.peeraten.net
                   client_id: matrix
                   client_secret: ${config.sops.placeholder.matrixClientSecret}
-                  scopes: *oidc_scopes
+                  scopes:
+                    - openid
+                    - profile
+                    - email
+                    - groups
                   # Match existing Matrix IDs only; never register a new account on a mismatch.
                   allow_existing_users: true
                   enable_registration: false
-                  user_mapping_provider: *oidc_mapping
+                  user_mapping_provider:
+                    config:
+                      subject_template: "{{ user.sub }}"
+                      localpart_template: "{{ user.preferred_username }}"
+                      display_name_template: "{{ user.name }}"
+                      email_template: "{{ user.email }}"
 
               turn_shared_secret: ${config.sops.placeholder.turnSecret}
               turn_uri:

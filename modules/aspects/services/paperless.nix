@@ -5,15 +5,6 @@
       { config, ... }:
       let
         my = config.services.my.paperless;
-        provider = provider_id: name: server_url: {
-          inherit provider_id name;
-          client_id = "paperless";
-          secret = config.sops.placeholder.paperlessClientSecret;
-          settings = {
-            inherit server_url;
-            token_auth_method = "client_secret_basic";
-          };
-        };
       in
       {
         sops.secrets = {
@@ -40,8 +31,16 @@
                     ];
                     OAUTH_PKCE_ENABLED = true;
                     APPS = [
-                      (provider "authelia" "Authelia" "https://auth.peeraten.net")
-                      (provider "pocketid" "Pocket ID" "https://id.peeraten.net")
+                      {
+                        provider_id = "pocketid";
+                        name = "Pocket ID";
+                        client_id = "paperless";
+                        secret = config.sops.placeholder.paperlessClientSecret;
+                        settings = {
+                          server_url = "https://id.peeraten.net";
+                          token_auth_method = "client_secret_basic";
+                        };
+                      }
                     ];
                   };
                 }
@@ -63,10 +62,7 @@
             enable = true;
             # pbkdf2 hash of sops.paperlessClientSecret
             clientSecret = "$pbkdf2-sha512$310000$8Ae87YeR85fdzSb383vraQ$tn7EEPTtuqLfFkYCz9Ob66PPyaDhq.ePyQlE/tU390Y4YTVtweYrWZ5AZRtMWLoiTaDPoMJF1Yny0fcWPpPxdw";
-            redirectUris = [
-              "https://${my.domain}/accounts/oidc/authelia/login/callback/"
-              "https://${my.domain}/accounts/oidc/pocketid/login/callback/"
-            ];
+            redirectUris = [ "https://${my.domain}/accounts/oidc/pocketid/login/callback/" ];
             requirePkce = true;
             # pkceChallengeMethod defaults to "S256"
           };

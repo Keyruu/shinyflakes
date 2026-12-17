@@ -11,14 +11,14 @@
       let
         my = config.services.my.jellyfin;
         domain = "tv.peeraten.net";
-        oidProvider = key: issuer: ''
+        oidProvider = ''
           <item>
             <key>
-              <string>${key}</string>
+              <string>pocketid</string>
             </key>
             <value>
               <PluginConfiguration>
-                <OidEndpoint>${issuer}</OidEndpoint>
+                <OidEndpoint>https://id.peeraten.net</OidEndpoint>
                 <OidClientId>jellyfin</OidClientId>
                 <OidSecret>${config.sops.placeholder.jellyfinClientSecret}</OidSecret>
                 <Enabled>true</Enabled>
@@ -48,8 +48,6 @@
                 <DoNotValidateEndpoints>false</DoNotValidateEndpoints>
                 <DoNotValidateIssuerName>false</DoNotValidateIssuerName>
                 <SchemeOverride>https</SchemeOverride>
-                <!-- plugin sends PAR with basic auth but redeems tokens with post body;
-                     authelia allows one method per client, so skip PAR -->
                 <DisablePushedAuthorization>true</DisablePushedAuthorization>
               </PluginConfiguration>
             </value>
@@ -59,7 +57,6 @@
       {
         sops.secrets.jellyfinClientSecret = { };
 
-        # SSO-Auth plugin config, see https://www.authelia.com/integration/openid-connect/clients/jellyfin/
         sops.templates."jellyfin-sso.xml" = {
           restartUnits = [ "jellyfin.service" ];
           content = ''
@@ -67,8 +64,7 @@
             <PluginConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
               <SamlConfigs />
               <OidConfigs>
-                ${oidProvider "authelia" "https://auth.peeraten.net"}
-                ${oidProvider "pocketid" "https://id.peeraten.net"}
+                ${oidProvider}
               </OidConfigs>
             </PluginConfiguration>
           '';
@@ -88,10 +84,7 @@
             enable = true;
             # pbkdf2 hash of sops.jellyfinClientSecret
             clientSecret = "$pbkdf2-sha512$310000$dmBzWqEysSSvtFh5FMm7Jg$CSLvNfuYfDedxPvzmineAamCw3hSLLOdKxQ1kV04e6wGXsscmVi65ENj/6gj9bkkrpUWz2feNjsqfMfJhtab7g";
-            redirectUris = [
-              "https://${domain}/sso/OID/redirect/authelia"
-              "https://${domain}/sso/OID/redirect/pocketid"
-            ];
+            redirectUris = [ "https://${domain}/sso/OID/redirect/pocketid" ];
             # jellyfin plugin needs `groups` scope (no email)
             scopes = [
               "openid"
