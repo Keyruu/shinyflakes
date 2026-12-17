@@ -20,9 +20,6 @@
           port = 9898;
           domain = "backrest.lab.keyruu.de";
           title = "Backrest";
-          dashboard = {
-            enable = true;
-          };
           monitor.enable = false;
           proxy.enable = true;
           stack = {

@@ -23,7 +23,6 @@
 
       den.aspects.server.authelia
       den.aspects.server.pocket-id
-      den.aspects.server.dashboard
       den.aspects.server.proxy
       den.aspects.server.public-proxy
       den.aspects.server.webpages

@@ -84,10 +84,6 @@
           port = 8096;
           domain = domain;
           title = "Jellyfin";
-          dashboard = {
-            enable = true;
-            groups = [ "jellyfin_users" ];
-          };
           oidc = {
             enable = true;
             # pbkdf2 hash of sops.jellyfinClientSecret

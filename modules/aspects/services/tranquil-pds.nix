@@ -46,10 +46,6 @@
           domain = "pds.keyruu.de";
           title = "PDS";
           description = "AT Protocol Personal Data Server";
-          dashboard = {
-            groups = [ "admin" ];
-            icon = "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/bluesky.svg";
-          };
           monitor.healthPath = "/xrpc/_health";
           backup = {
             enable = true;

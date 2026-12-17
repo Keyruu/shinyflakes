@@ -30,7 +30,6 @@
         };
 
         services.my.mqtt = {
-        dashboard = { enable = false; };
         monitor = { enable = false; };
           enable = true;
           port = 1883;

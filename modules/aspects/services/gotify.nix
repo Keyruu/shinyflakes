@@ -25,10 +25,6 @@
           domain = "notify.keyruu.de";
           description = "Push notifications";
           title = "Gotify";
-          dashboard = {
-            enable = true;
-            groups = [ "gotify_users" ];
-          };
           oidc = {
             enable = true;
             # pbkdf2 hash of sops.gotifyClientSecret

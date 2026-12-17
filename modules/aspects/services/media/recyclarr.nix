@@ -200,9 +200,6 @@
         };
 
         services.my.recyclarr = {
-          dashboard = {
-            enable = false;
-          };
           monitor = {
             enable = false;
           };

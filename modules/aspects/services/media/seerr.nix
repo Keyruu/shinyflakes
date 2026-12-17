@@ -148,10 +148,6 @@
             port = 5055;
             inherit domain;
             title = "Seerr";
-            dashboard = {
-              enable = true;
-              groups = [ "seerr_users" ];
-            };
             oidc = {
               enable = true;
               # pbkdf2 hash of sops.seerrClientSecret

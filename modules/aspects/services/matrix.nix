@@ -189,10 +189,6 @@ in
           inherit domain;
           title = "Matrix";
           description = "Matrix homeserver (Synapse)";
-          dashboard = {
-            enable = true;
-            groups = [ "matrix_users" ];
-          };
           monitor.healthPath = "/_matrix/client/versions";
           proxy.enable = false;
           backup.enable = true;

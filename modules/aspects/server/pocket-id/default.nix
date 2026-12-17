@@ -46,6 +46,7 @@ in
           TRUSTED_PLATFORM = "CF-Connecting-IP";
           ANALYTICS_DISABLED = true;
           UI_CONFIG_DISABLED = true;
+          HOME_PAGE_URL = "/settings/apps";
           AUTO_CREATE_OIDC_CLIENT_SECRET = false;
           ALLOW_USER_SIGNUPS = "disabled";
           # Matrix and Jellyfin trust the provisioned username when linking existing accounts.

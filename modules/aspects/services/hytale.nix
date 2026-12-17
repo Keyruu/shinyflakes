@@ -10,7 +10,6 @@
       };
 
       services.my.hytale = {
-        dashboard = { enable = false; };
         monitor = { enable = false; };
         stack = {
           enable = false;

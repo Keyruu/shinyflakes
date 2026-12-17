@@ -11,7 +11,6 @@
         title = "Pocket ID";
         domain = "id.peeraten.net";
         port = config.services.pocket-id.settings.PORT;
-        dashboard.enable = false;
         proxy = {
           enable = true;
           server = "caddy";

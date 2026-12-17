@@ -1,6 +1,6 @@
 # Cockpit admin UI — host-agnostic aspect. Each host including this
 # aspect supplies its own `services.my.cockpit` config (domain, origins,
-# proxy/dashboard/monitor toggles). The aspect handles the shared module
+# proxy/monitor toggles). The aspect handles the shared module
 # wiring: firewall, port, plugins, WebService header config.
 #
 # `services.my.cockpit.origins` defaults to https/wss of `domain` when

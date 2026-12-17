@@ -48,10 +48,6 @@
           description = "Bookmarks";
           port = 3000;
           domain = "karakeep.lab.keyruu.de";
-          dashboard = {
-            enable = true;
-            groups = [ "karakeep_users" ];
-          };
           oidc = {
             enable = true;
             # pbkdf2 hash of sops.karakeepClientSecret

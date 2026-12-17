@@ -3,7 +3,6 @@
   den.aspects.services.isponsorblocktv = {
     nixos = { config, ... }: {
       services.my.isponsorblocktv = {
-        dashboard = { enable = false; };
         monitor = { enable = false; };
         stack = {
           enable = true;

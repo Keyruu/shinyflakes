@@ -18,7 +18,6 @@
       };
 
       services.my.hermes = {
-        dashboard = { enable = false; };
         monitor = { enable = false; };
         backup.enable = true;
         stack = {

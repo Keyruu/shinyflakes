@@ -53,9 +53,6 @@
           domain = "glance.lab.keyruu.de";
           proxy.enable = true;
           title = "Glance";
-          dashboard = {
-            enable = true;
-          };
         };
         services.glance = {
           inherit (my) enable;

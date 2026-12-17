@@ -61,10 +61,6 @@
           description = "Git repositories served over atproto";
           port = 5556;
           inherit domain;
-          dashboard = {
-            groups = [ "admin" ];
-            icon = "https://cdn.simpleicons.org/tangled";
-          };
           monitor.healthPath = "/xrpc/_health";
           backup = {
             enable = true;

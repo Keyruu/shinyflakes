@@ -22,7 +22,6 @@
         };
 
         services.my.karaoke = {
-        dashboard = { enable = false; };
         monitor = { enable = false; };
           stack = {
             enable = true;

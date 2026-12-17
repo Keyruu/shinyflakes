@@ -65,11 +65,6 @@
           port = 8090;
           inherit domain;
           title = "Silo";
-          dashboard = {
-            groups = [ "silo_users" ];
-            # dashboard-icons has no silo entry
-            icon = "https://siloserver.org/web-app-icon-512.png";
-          };
           monitor.healthPath = "/api/v1/ready";
           oidc = {
             enable = true;

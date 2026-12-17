@@ -3,7 +3,6 @@
   den.aspects.services.terraria = {
     nixos = { config, ... }: {
       services.my.terraria = {
-        dashboard = { enable = false; };
         monitor = { enable = false; };
         stack = {
           enable = false;

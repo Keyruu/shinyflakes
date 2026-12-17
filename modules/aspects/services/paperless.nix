@@ -59,10 +59,6 @@
           zfs = true;
           port = 8000;
           domain = "paperless.lab.keyruu.de";
-          dashboard = {
-            enable = true;
-            groups = [ "paperless_users" ];
-          };
           oidc = {
             enable = true;
             # pbkdf2 hash of sops.paperlessClientSecret

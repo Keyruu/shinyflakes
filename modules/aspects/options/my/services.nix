@@ -46,12 +46,12 @@
                     title = lib.mkOption {
                       type = lib.types.str;
                       default = name;
-                      description = "Display title (used by dashboard cards + authelia OIDC client_name).";
+                      description = "Display title used by Pocket ID's My Apps page.";
                     };
                     description = lib.mkOption {
                       type = lib.types.str;
                       default = name;
-                      description = "Human-readable description (shown on dashboard card, docs).";
+                      description = "Human-readable service description.";
                     };
                     zfs = lib.mkOption {
                       type = lib.types.bool;
@@ -92,7 +92,7 @@
                       description = ''
                         Network topology this service is reachable from.
                           internal = LAN or tailnet identities with service-access
-                          external = public via Cloudflare proxy, OIDC via authelia
+                          external = public via Cloudflare proxy, OIDC via Pocket ID
                           both     = both layers apply
                       '';
                     };
@@ -191,32 +191,6 @@
                     };
 
                     # Per-service slices consumed via the `service` quirk.
-                    dashboard = lib.mkOption {
-                      type = lib.types.submodule {
-                        options = {
-                          enable = lib.mkOption {
-                            type = lib.types.bool;
-                            default = true;
-                          };
-                          icon = lib.mkOption {
-                            type = lib.types.str;
-                            default = "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/${name}.svg";
-                          };
-                          newTab = lib.mkOption {
-                            type = lib.types.bool;
-                            default = true;
-                          };
-                          groups = lib.mkOption {
-                            type = lib.types.listOf lib.types.str;
-                            default = [
-                              "admin"
-                              "${name}_users"
-                            ];
-                          };
-                        };
-                      };
-                      default = { };
-                    };
                     monitor = lib.mkOption {
                       type = lib.types.submodule {
                         options = {
@@ -374,10 +348,6 @@
                   message = "services.my.${name}: proxy.cloudflareOnly only applies to caddy.";
                 }
                 {
-                  assertion = cfg.dashboard.enable -> cfg.domain != null;
-                  message = "services.my.${name}: dashboard.enable requires domain to be set.";
-                }
-                {
                   assertion = cfg.monitor.enable -> (cfg.domain != null || cfg.monitor.url != null);
                   message = "services.my.${name}: monitor.enable requires domain or monitor.url.";
                 }
@@ -484,24 +454,6 @@
       # this host, baked into every entry so cross-host consumers
       # (prometheus, public-proxy) can target the service without
       # re-deriving source context. null for LAN-only hosts.
-
-      dashboard =
-        {
-          host,
-          lib,
-          config,
-          ...
-        }:
-        lib.mapAttrsToList (
-          name: svc:
-          svc.dashboard
-          // {
-            inherit name;
-            inherit (svc) title description domain;
-            hostIp = hostIp config;
-            url = "https://${svc.domain}";
-          }
-        ) (lib.filterAttrs (_: svc: svc.dashboard.enable) config.services.my);
 
       monitor =
         {

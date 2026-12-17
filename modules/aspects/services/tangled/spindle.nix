@@ -78,10 +78,6 @@
           description = "CI runners for tangled repos";
           port = 6555;
           inherit domain;
-          dashboard = {
-            groups = [ "admin" ];
-            icon = "https://cdn.simpleicons.org/tangled";
-          };
           monitor.healthPath = "/_health";
           backup = {
             enable = true;

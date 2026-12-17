@@ -8,7 +8,6 @@
       in
       {
         services.my.openthread = {
-        dashboard = { enable = false; };
         monitor = { enable = false; };
           port = 8981;
           backup.enable = true;

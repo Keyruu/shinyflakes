@@ -147,9 +147,6 @@
           description = "Git hosting";
           port = 3004;
           inherit domain;
-          dashboard = {
-            enable = true;
-          };
           proxy = {
             enable = true;
             cert = {

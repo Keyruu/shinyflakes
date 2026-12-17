@@ -125,9 +125,11 @@ pkgs.testers.runNixOSTest {
     assert messages[0]["To"][0]["Address"] == "alice@example.test"
     settings = json.loads(machine.succeed(api + "application-configuration/all"))
     assert any(s["key"] == "emailsVerified" and s["value"] == "true" for s in settings)
+    assert any(s["key"] == "homePageUrl" and s["value"] == "/settings/apps" for s in settings)
     [alice] = json.loads(machine.succeed(api + "users?search=alice"))["data"]
     assert alice["emailVerified"]
     client = json.loads(machine.succeed(api + "oidc/clients/books"))
+    assert client["launchURL"] == "https://books.example.test"
     assert client["isGroupRestricted"]
     assert [g["name"] for g in client["allowedUserGroups"]] == ["book_shelf_users"]
     machine.succeed("pocket-id-login-code owner | grep -Eq '^http://localhost:1411/lc/[[:alnum:]]{12}$'")

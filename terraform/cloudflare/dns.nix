@@ -121,7 +121,6 @@
           cnames = [
             "auth"
             "calendar"
-            "dash"
             "hass"
             "headscale"
             "id"

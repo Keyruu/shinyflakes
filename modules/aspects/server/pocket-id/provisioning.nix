@@ -10,6 +10,27 @@
     let
       inherit (den) people;
       clients = oidc-config;
+      icon =
+        name:
+        "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/${name}.png";
+      logos = {
+        gotify.logo_url = icon "gotify";
+        headscale.logo_url = icon "headscale";
+        immich.logo_url = icon "immich";
+        jellyfin.logo_url = icon "jellyfin";
+        karakeep = {
+          logo_url = icon "karakeep";
+          dark_logo_url = icon "karakeep-dark";
+        };
+        matrix = {
+          logo_url = icon "matrix";
+          dark_logo_url = icon "matrix-light";
+        };
+        norish.logo_url = "https://raw.githubusercontent.com/norish-recipes/norish/218b597c0dc89d1cd039944344f172860f07ed2a/apps/web/public/brand/icon-512.png";
+        paperless.logo_url = icon "paperless-ngx";
+        seerr.logo_url = icon "seerr";
+        silo.logo_url = icon "silo-server";
+      };
       secrets = config.sops.secrets;
       groupName = name: "${lib.replaceStrings [ "-" ] [ "_" ] name}_users";
       grants = p: lib.unique (p.staticGroups ++ map groupName p.service-access);
@@ -64,6 +85,7 @@
                 launch_url = "https://${c.domain}";
                 allowed_user_groups = [ (groupName c.name) ];
               }
+              // (logos.${c.name} or { })
               // lib.optionalAttrs (!public c) {
                 client_secretFile = secrets.${clientSecret c}.path;
               }

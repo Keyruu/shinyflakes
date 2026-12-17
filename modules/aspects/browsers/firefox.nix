@@ -263,8 +263,8 @@
                         url = "https://reddit.com";
                       }
                       {
-                        name = "Dash";
-                        url = "https://dash.peeraten.net";
+                        name = "My Apps";
+                        url = "https://id.peeraten.net/settings/apps";
                       }
                       {
                         name = "YouTube";

@@ -19,7 +19,7 @@ terminal. Because if it's not in Git, did it even happen?
 | Flake output                        | What it does                                                                                                                   |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | [`glass`](modules/hosts/glass/)     | Home server and ZFS NAS. Runs Immich, Forgejo, Copyparty, Home Assistant, Jellyfin, Navidrome, the *arr stack, and monitoring. |
-| [`shard`](modules/hosts/shard/)     | Hetzner VPS and public edge. Runs Caddy with Coraza, Authelia for SSO, and Headscale.                                         |
+| [`shard`](modules/hosts/shard/)     | Hetzner VPS and public edge. Runs Caddy with Coraza, Pocket ID for SSO, and Headscale.                                         |
 | [`thopter`](modules/hosts/thopter/) | ThinkPad X1 Yoga Gen 7, that I should sell.                                                                                    |
 | [`powder`](modules/hosts/powder/)   | Work laptop and the phone terminal's SSH target.                                                                               |
 | [`crystal`](modules/hosts/crystal/) | Framework laptop.                                                                                                              |
@@ -56,7 +56,7 @@ bouncing the whole stack. I wrote more about it in my
 [Quadlet post](https://keyruu.de/posts/quadlet/).
 
 - The [`services.my` registry](modules/aspects/options/my/services.nix) ties
-  services into proxies, monitoring, dashboards, and OIDC. The
+  services into proxies, monitoring, and OIDC. The
   [stack module](modules/aspects/options/my/stack.nix) handles common Quadlet
   plumbing such as data directories, networks, and backup wiring.
 - [Tailscale clients](docs/install-nixos.md#join-the-private-tailnet) reach
