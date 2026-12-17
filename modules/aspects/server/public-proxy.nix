@@ -27,13 +27,23 @@
           _: entries:
           let
             cfg = lib.head entries;
-            targetIp = cfg.hostIp;
+            upstream = "http://${cfg.hostIp}:${toString cfg.port}";
           in
           {
             extraConfig = ''
-              import coraza-waf
-              ${lib.optionalString cfg.cloudflareOnly "import cloudflare-only"}
-              reverse_proxy http://${targetIp}:${toString cfg.port}
+              route {
+                ${lib.optionalString cfg.cloudflareOnly "import cloudflare-only"}
+                ${lib.optionalString (cfg.websocketPath != null) ''
+                  @ws {
+                    path ${cfg.websocketPath}
+                    header_regexp Connection (?i)upgrade
+                    header Upgrade websocket
+                  }
+                  reverse_proxy @ws ${upstream}
+                ''}
+                import coraza-waf
+                reverse_proxy ${upstream}
+              }
             '';
           }
         ) byDomain;

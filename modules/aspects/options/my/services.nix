@@ -131,6 +131,11 @@
                             default = false;
                             description = "Reject traffic not originating from Cloudflare (caddy only).";
                           };
+                          websocketPath = lib.mkOption {
+                            type = lib.types.nullOr lib.types.str;
+                            default = null;
+                            description = "WebSocket path on the public proxy that must upgrade before Coraza.";
+                          };
                           waf = lib.mkOption {
                             type = lib.types.bool;
                             default = true;
@@ -322,8 +327,8 @@
                   message = "services.my.${name}: proxy.enable requires port to be set.";
                 }
                 {
-                  assertion = cfg.proxy.cloudflareOnly -> cfg.proxy.server == "caddy";
-                  message = "services.my.${name}: proxy.cloudflareOnly only applies to caddy.";
+                  assertion = cfg.proxy.cloudflareOnly -> cfg.proxy.server == "caddy" || cfg.proxy.public;
+                  message = "services.my.${name}: proxy.cloudflareOnly requires a local or public Caddy route.";
                 }
                 {
                   assertion = cfg.monitor.enable -> (cfg.domain != null || cfg.monitor.url != null);

@@ -44,17 +44,25 @@
       services.my.norish = {
         title = "Norish";
         description = "Recipes and shared groceries";
-        domain = "norish.lab.keyruu.de";
+        domain = "norish.peeraten.net";
         port = 3038;
-        topology = "internal";
-        proxy.enable = true;
+        proxy = {
+          enable = true;
+          server = "nginx";
+          public = true;
+          cloudflareOnly = true;
+          websocketPath = "/trpc";
+          cert = {
+            provided = false;
+            host = my.domain;
+          };
+        };
         oidc = {
           enable = true;
           redirectUris = [ "https://${my.domain}/api/auth/callback/oidc" ];
           requirePkce = true;
           tokenEndpointAuthMethod = "client_secret_post";
         };
-        # Gatus runs on glass, not as a signed-in tailnet user of the private vhost.
         monitor.url = "http://127.0.0.1:${toString my.port}/api/v1/health/live";
         backup.enable = true;
         stack = {
@@ -92,7 +100,10 @@
               containerConfig = {
                 image = "docker.io/norishapp/norish:v0.28.0-beta";
                 user = "1000:1000";
-                publishPorts = [ "127.0.0.1:${toString my.port}:3000" ];
+                publishPorts = [
+                  "127.0.0.1:${toString my.port}:3000"
+                  "${config.services.mesh.ip}:${toString my.port}:3000"
+                ];
                 volumes = [ "${my.stack.path}/uploads:/app/uploads" ];
                 environmentFiles = [
                   templates."norish-app.env".path

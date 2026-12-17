@@ -123,6 +123,7 @@
             "headscale"
             "id"
             "chat"
+            "norish"
             "requests"
             "status"
             "music"
