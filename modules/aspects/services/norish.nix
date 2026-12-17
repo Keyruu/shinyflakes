@@ -101,8 +101,8 @@
                 environments = {
                   AUTH_URL = "https://${my.domain}";
                   PASSWORD_AUTH_ENABLED = "false";
-                  OIDC_NAME = "Authelia";
-                  OIDC_ISSUER = "https://auth.peeraten.net";
+                  OIDC_NAME = "Pocket ID";
+                  OIDC_ISSUER = "https://id.peeraten.net";
                   OIDC_CLIENT_ID = my.oidc.clientId;
                   DATABASE_HOST = "norish-db";
                   DATABASE_USER = "norish";
