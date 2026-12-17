@@ -54,7 +54,7 @@ for Den's evaluation model and local examples.
 - Declare a service once under `services.my.<name>` and include its aspect on
   the machine running it. The registry emits service facts from evaluated
   NixOS config; `modules/policies/services-collect.nix` collects them for
-  consumers like Gatus, Prometheus, Caddy, and Authelia. Use the existing
+  consumers like Gatus, Prometheus, Caddy, and Pocket ID. Use the existing
   options for the integrations you want rather than adding duplicate entries
   on consumer hosts. Verify both sides when you change a collected fact.
 - Publish proxied containers on loopback by default. To expose an Nginx-backed
@@ -71,7 +71,7 @@ for Den's evaluation model and local examples.
   camelCase secret names, and put `restartUnits` on the SOPS template that
   consumes the secrets. Use `X-RestartTrigger` for non-secret store files.
   Keep personal data and service access grants in the private submodule's
-  `den.people` definitions. For SSO, follow the [OIDC guide](docs/authelia-oidc.md).
+  `den.people` definitions. For SSO, follow the [OIDC guide](docs/pocket-id-oidc.md).
 - On `glass`, set `services.my.<name>.zfs = true` for stacks using encrypted
   datasets. Non-stack services must wire `zfs-encrypted.target` explicitly.
   [`zfs-unlock`](packages/zfs-unlock.nix) starts the target after unlocking

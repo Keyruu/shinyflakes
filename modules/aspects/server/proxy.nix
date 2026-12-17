@@ -1,6 +1,6 @@
 # Bespoke reverse-proxy routes for shard — coraza waf rules with custom
 # directives on git.keyruu.de, geoblock + websocket splits on tv/hass,
-# authelia forward-auth on status.peeraten.net, and plain cloudflare-only
+# Gatus session checks on status.peeraten.net, and plain cloudflare-only
 # reverse proxies for the rest.
 #
 # These routes are too custom for the public-proxy quirk consumer to
@@ -50,18 +50,28 @@ in
           '';
         };
 
-        # gatus runs on glass; authelia forward_auth + waf enforced here on shard
         "status.peeraten.net" = {
           extraConfig = ''
-            import coraza-waf
-            import cloudflare-only
+            route {
+              import coraza-waf
+              import cloudflare-only
 
-            forward_auth 127.0.0.1:8010 {
-              uri /api/authz/forward-auth
-              copy_headers Remote-User Remote-Groups Remote-Name Remote-Email
+              log_skip /authorization-code/callback
+
+              # Gatus leaves badges, uptime and chart history public even with OIDC.
+              # Validate sessions against the small, protected suites response.
+              @statusData {
+                path /api/* /metrics
+                not path /api/v1/config
+              }
+              forward_auth @statusData http://${glass}:8044 {
+                uri /api/v1/suites/statuses?
+              }
+
+              reverse_proxy http://${glass}:8044 {
+                header_down Set-Cookie "^(.+)$" "$1; Secure; HttpOnly"
+              }
             }
-
-            reverse_proxy http://${glass}:8044
           '';
         };
 

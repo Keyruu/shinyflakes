@@ -37,7 +37,7 @@ How does an app on `glass` get an OIDC client on `shard` without a second
 client declaration? A **quirk** is data emitted under a registered name.
 A **pipe** tells Den how to route that data.
 
-[![During Nix evaluation, the service registry emits OIDC records on glass. A policy collects them for Authelia on shard.](https://shinyflakes.keyruu.de/den-pipes.png)](https://shinyflakes.keyruu.de/#/view/denPipes/)
+[![During Nix evaluation, the service registry emits OIDC records on glass. A policy collects them for Pocket ID on shard.](https://shinyflakes.keyruu.de/den-pipes.png)](https://shinyflakes.keyruu.de/#/view/denPipes/)
 
 [Quirks & pipes on the interactive map](https://shinyflakes.keyruu.de/#/view/denPipes/) · [Den: quirks and pipes](https://den.denful.dev/explanation/quirks-and-pipes/)
 
@@ -54,13 +54,13 @@ A **pipe** tells Den how to route that data.
 
    `pipe.from` selects the named data. The predicate accepts every sibling
    host. A host with no OIDC services contributes no client records.
-3. **Consume.** The [Authelia module](../modules/aspects/server/authelia.nix)
-   asks for `oidc-config` as a function argument. On `shard`,
-   `map buildClient oidc-config` converts the collected list into clients.
+3. **Consume.** The [Pocket ID module](../modules/aspects/server/pocket-id/provisioning.nix)
+   takes `oidc-config` as an argument. On `shard`, it turns the records into
+   `services.pocket-id.runtime.client` entries keyed by service name.
 
 A missing client and a denied login are different problems. Check the
-producer and pipe for the first, then the separate authorization policy for
-the second. See [Add an Authelia OIDC client](authelia-oidc.md).
+producer and pipe for the first, then the client's allowed group and user
+membership for the second. See [Add a Pocket ID OIDC client](pocket-id-oidc.md).
 
 ## Entities and schemas
 
@@ -68,7 +68,7 @@ An **entity** describes something that exists. Its **schema** defines the
 fields that records of that kind share. Den has hosts, users on hosts, and
 standalone homes. Shinyflakes adds a custom kind for people.
 
-[![The public schema and private declarations form a typed people registry. Authelia reads service-access and Headscale reads canAccess.](https://shinyflakes.keyruu.de/den-entities.png)](https://shinyflakes.keyruu.de/#/view/denEntities/)
+[![The public schema and private declarations form a typed people registry. Pocket ID reads service-access and Headscale reads canAccess.](https://shinyflakes.keyruu.de/den-entities.png)](https://shinyflakes.keyruu.de/#/view/denEntities/)
 
 [Entities & schemas on the interactive map](https://shinyflakes.keyruu.de/#/view/denEntities/) · [Den: entities](https://den.denful.dev/explanation/entities/)
 
@@ -78,8 +78,8 @@ records. Each record imports the schema. The values live in the private
 submodule; the diagram uses field names only.
 
 Two modules read the same registry directly, without a collection pipe.
-[Authelia](../modules/aspects/server/authelia.nix) uses `service-access` to
-derive authorization policies. [Headscale](../modules/aspects/server/headscale.nix)
+[Pocket ID](../modules/aspects/server/pocket-id/provisioning.nix) uses
+`service-access` to derive group membership. [Headscale](../modules/aspects/server/headscale.nix)
 uses `canAccess` to grant access to named networks. Only the server link still
 uses a static WireGuard peer. Declaring a person does **not**
 create a login on a machine or a Home Manager configuration.

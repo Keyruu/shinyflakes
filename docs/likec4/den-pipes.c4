@@ -18,7 +18,7 @@ model {
       icon bootstrap:images
       link ./repo/modules/aspects/services/immich.nix "View source"
       description '''
-        Immich uses the same registry option. Neither app needs to know which host runs Authelia.
+        Immich uses the same registry option. Neither app needs to know which host runs Pocket ID.
 
         ```nix
         {
@@ -59,37 +59,40 @@ model {
         ```
       '''
     }
-    consumer = guide 'Authelia' 'The NixOS module requests the oidc-config argument.' {
+    consumer = guide 'Pocket ID' 'The NixOS module requests the oidc-config argument.' {
       icon bootstrap:gear
-      link ./repo/modules/aspects/server/authelia.nix "View source"
+      link ./repo/modules/aspects/server/pocket-id/provisioning.nix "View source"
       style { color green }
       description '''
-        The Authelia module requests the collected list by name. This excerpt shows where each record becomes a client.
+        Pocket ID consumes the list by name. This simplified excerpt uses a function to build each client from a record.
 
         ```nix
         {
           nixos = { oidc-config, ... }: {
-            services.authelia.instances.main.settings
-              .identity_providers.oidc.clients =
-                map buildClient oidc-config;
+            services.pocket-id.runtime.client =
+              builtins.listToAttrs (map (c: {
+                name = c.name;
+                value = buildClient c;
+              }) oidc-config);
           };
         }
         ```
       '''
     }
-    clients = guide 'OIDC clients' 'One client per record. Access is a separate policy.' {
+    clients = guide 'OIDC clients' 'One client per record. Access requires group membership.' {
       icon bootstrap:shield-check
-      link ./repo/modules/aspects/server/authelia.nix "View source"
+      link ./repo/modules/aspects/server/pocket-id/provisioning.nix "View source"
       style { color green }
       description '''
-        Each client references a policy by service name. These fields are part of buildClient. Registering a client does not grant access.
+        Each client allows its service group. This excerpt omits the secret file and launcher settings. By default, access comes from service-access.
 
         ```nix
         entry: {
           client_id = entry.clientId;
-          redirect_uris = entry.redirectUris;
-          authorization_policy =
-            "${entry.name}_access";
+          callback_urls = entry.redirectUris;
+          allowed_user_groups = [
+            (groupName entry.name)
+          ];
         }
         ```
       '''
@@ -98,7 +101,7 @@ model {
     photos -> fact
     fact -> collect 'pipe.from "oidc-config"'
     collect -> consumer 'Collected list'
-    consumer -> clients 'map buildClient'
+    consumer -> clients 'runtime.client'
   }
 }
 

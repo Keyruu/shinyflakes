@@ -40,7 +40,7 @@ let
         };
         email = lib.mkOption {
           type = lib.types.str;
-          description = "Authelia login + email claim for OIDC.";
+          description = "Administrator-managed email, provisioned as verified in Pocket ID.";
         };
         displayname = lib.mkOption {
           type = lib.types.str;
@@ -57,7 +57,7 @@ let
           type = lib.types.listOf lib.types.str;
           default = [ ];
           example = [ "admin" ];
-          description = "Authelia groups always granted (admin, user). Service-specific groups are auto-derived from service-access grants.";
+          description = "Pocket ID groups for active accounts, in addition to groups derived from service access.";
         };
         canAccess = lib.mkOption {
           type = lib.types.listOf lib.types.str;

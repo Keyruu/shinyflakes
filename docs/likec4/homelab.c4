@@ -7,7 +7,7 @@ model {
   }
   shard = host 'shard' 'Hetzner CX22 · public edge' {
     icon bootstrap:hdd-rack
-    description 'Hetzner Cloud VPS with a separate 40 GB volume for the Nix store. Runs Caddy and Authelia.'
+    description 'Hetzner Cloud VPS with a separate 40 GB volume for the Nix store. Runs Caddy and Pocket ID.'
     caddy = proxy 'Caddy' 'Public edge' {
       icon ./icons/caddy.svg
     }
