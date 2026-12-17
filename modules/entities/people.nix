@@ -52,7 +52,11 @@ let
         };
         pocketId = {
           disabled = lib.mkEnableOption "keeping this Pocket ID account disabled without deleting it";
-          invite = lib.mkEnableOption "sending one Pocket ID invitation to this non-admin during migration";
+          invite = lib.mkOption {
+            type = lib.types.bool;
+            default = true;
+            description = "Send one 24-hour Pocket ID invitation per active non-admin account. Set false to opt out.";
+          };
         };
         staticGroups = lib.mkOption {
           type = lib.types.listOf lib.types.str;

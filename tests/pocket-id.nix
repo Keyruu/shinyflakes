@@ -5,28 +5,38 @@
   self,
 }:
 let
+  inherit (pkgs) lib;
   person = name: {
     displayname = name;
     email = "${name}@example.test";
-    staticGroups = [ ];
     service-access = [ "book-shelf" ];
-    pocketId = {
-      invite = true;
-      disabled = false;
-    };
   };
-  den.people = {
-    alice = person "alice";
-    owner = (person "owner") // {
-      staticGroups = [ "admin" ];
-    };
-    former = (person "former") // {
-      pocketId = {
-        invite = true;
-        disabled = true;
-      };
-    };
+  # Apply the real invitation defaults without importing private identities.
+  schema = import ../modules/entities/people.nix {
+    inherit lib;
+    den.schema.people = { };
+    den.aspects = { };
   };
+  den =
+    (lib.evalModules {
+      modules = [
+        { inherit (schema) options; }
+        {
+          den.people = {
+            alice = person "alice";
+            owner = (person "owner") // {
+              staticGroups = [ "admin" ];
+            };
+            former = (person "former") // {
+              pocketId.disabled = true;
+            };
+            optedout = (person "optedout") // {
+              pocketId.invite = false;
+            };
+          };
+        }
+      ];
+    }).config.den;
   # Give the production class modules synthetic Den inputs instead of real fleet identities.
   aspect = path: (import path { inherit den inputs self; }).den.aspects.server.pocket-id.nixos;
   clients = [
