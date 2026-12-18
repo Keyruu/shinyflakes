@@ -17,7 +17,7 @@
             security.enable = false;
             containers.openthread = {
               containerConfig = {
-                image = "docker.io/openthread/border-router:latest@sha256:46a12c45e88bf326e984e6e59d8fe1895e354ef534771689ae2670078544463f";
+                image = "docker.io/openthread/border-router:latest@sha256:19f3dfb41160f932c9c29c5e1ebd7bd89691043263dd59e3f3ccf51caa9bf659";
                 environments = {
                   TZ = "Europe/Berlin";
                   OT_RCP_DEVICE = "spinel+hdlc+uart:///dev/ttyACM69?uart-baudrate=460800";
