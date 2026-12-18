@@ -46,32 +46,12 @@
           ./_disk.nix
           ./_aikido.nix
           ./_firefox-policies.nix
+          ./_xe-modules.nix
         ];
 
         nixpkgs.hostPlatform = "x86_64-linux";
         boot.kernelPackages = lib.mkForce pkgs.linuxPackages_7_3;
-
-        # Keep Xe buffer restores from blocking Niri. Drop both patches once
-        # the kernel ships two-pass locking.
-        boot.kernelPatches = [
-          {
-            name = "drm-gpuvm-two-pass-locking";
-            patch = pkgs.fetchurl {
-              name = "bdb1dfac34bd.patch";
-              url = "https://gitlab.freedesktop.org/drm/kernel/-/commit/bdb1dfac34bd8171cb613cbf787b1685d8c3fe77.diff";
-              hash = "sha256-Uad62mMwtWVUf10sRK3U8r4WRhUy8h5EOp+mMmzeLZk=";
-            };
-          }
-          {
-            name = "drm-xe-lock-resident-buffers-last";
-            patch = pkgs.fetchurl {
-              name = "d420ec95e4b8.patch";
-              url = "https://gitlab.freedesktop.org/drm/kernel/-/commit/d420ec95e4b8da12991b5dc467c21bc583f217e8.diff";
-              hash = "sha256-yP6KDNs097bmd38gcQy+nHhxhD1zlUFqNFw7miM9mc8=";
-            };
-          }
-        ];
-        specialisation.stock-kernel.configuration.boot.kernelPatches = lib.mkForce [ ];
+        specialisation.stock-kernel.configuration.disabledModules = [ ./_xe-modules.nix ];
 
         hardware.facter.reportPath = ./facter.json;
         hardware.graphics.extraPackages = [ pkgs.intel-media-driver ];
