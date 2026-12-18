@@ -193,6 +193,7 @@
             barElevationEnabled = false;
             blurEnabled = true;
             blurBorderSeeded = false;
+            niriLayoutTransparentBackdrop = true;
             controlCenterWidgets = [
               {
                 id = "volumeSlider";

@@ -180,8 +180,6 @@ in
             ''
               ${lib.optionalString (host.displays != null) (mkOutputBlocks host.displays config.monitors)}
 
-              xwayland-satellite {}
-
               spawn-at-startup "${pkgs.dbus}/bin/dbus-update-activation-environment" "--systemd" "--all"
               spawn-at-startup "clipse" "-listen"
               spawn-at-startup "1password" "--ozone-platform-hint=wayland" "--silent"
@@ -192,10 +190,6 @@ in
               }
 
               prefer-no-csd
-              hotkey-overlay { skip-at-startup false; }
-              screenshot-path "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"
-
-              animations {}
 
               debug {
                   honor-xdg-activation-with-invalid-serial
@@ -209,12 +203,12 @@ in
               include "${./layout.kdl}"
               include "${./window-rules.kdl}"
               include "${./binds.kdl}"
-              include "${./alt-tab.kdl}"
 
               include optional=true "dms/layout.kdl"
               include optional=true "dms/colors.kdl"
               include optional=true "dms/cursor.kdl"
               include optional=true "dms/wpblur.kdl"
+              include optional=true "dms/animations.kdl"
             '';
         };
       };

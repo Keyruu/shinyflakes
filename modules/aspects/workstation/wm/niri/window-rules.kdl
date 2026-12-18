@@ -60,11 +60,6 @@ window-rule {
 }
 
 window-rule {
-    match app-id=r#"^kitty$"#
-    draw-border-with-background false
-}
-
-window-rule {
     match app-id=r#"^obsidian$"#
     opacity 0.96
     default-column-width { proportion 0.88; }
