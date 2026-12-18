@@ -121,9 +121,18 @@ from Powder for the public cache.
 
 ### Workstation updates
 
-Comin polls once a minute and **switches the running system** to the latest
-published `main` release. It uses the flake name (`powder`, not the work
-hostname). Desktop notifications report deployment progress and reboot needs.
+Comin checks for a signed `main` release once a minute using the flake name
+(`powder`, not the work hostname). Workstations download automatically but
+**wait for approval** before switching. Servers still switch automatically.
+
+Choose **Install now** to switch to the revision shown. Clicking the notification
+body can also install it. Choose **Dismiss** to leave that release pending;
+newer releases wait behind it. A reboot reminder on the prompt refers to the
+current system, not the pending update.
+
+To show the prompt again, run `systemctl --user restart comin-desktop`.
+To approve from a terminal, check `comin status` and `comin confirmation show`,
+then run `comin confirmation accept`.
 
 1. For the first rollout, wait for Shard's Headscale policy and Glass's HTTPS
    cache to be live. Join the private tailnet with the owner's account.

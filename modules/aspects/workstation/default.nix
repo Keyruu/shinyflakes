@@ -28,6 +28,7 @@
       boot.kernelPackages = pkgs.linuxPackages_zen;
       services.comin = {
         manifest.cacheUrl = "https://deploy-cache.lab.keyruu.de:7443";
+        deployConfirmer.mode = "manual";
         desktop.enable = true;
       };
       # The desktop client exits when a deployment restarts the Comin daemon.

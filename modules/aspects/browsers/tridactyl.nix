@@ -4,9 +4,7 @@
     homeManager =
       { pkgs, lib, ... }:
       let
-        # gh-pr-review <pr-url>: Claude review in a new tab of the "scratchpad"
-        # zellij session. zellij only adds tabs to an attached session, so the
-        # scratchpad window is shown (or spawned) first, then we wait for a client.
+        # Zellij needs an attached client before it can open the review tab.
         ghPrReview = pkgs.writeShellApplication {
           name = "gh-pr-review";
           runtimeInputs = [
@@ -23,10 +21,7 @@
               # Every zellij action exits 0, even on a missing session; only an
               # attached session prints the CLIENT_ID header.
               attached() { zellij --session scratchpad action list-clients 2>/dev/null | grep -q '^CLIENT_ID'; }
-              # shortcut: scratch-niri is niri-only; other WMs get an unmanaged kitty window.
-              if command -v scratch-niri >/dev/null; then
-                scratch-niri scratchpad kitty --class scratchpad zellij attach --create scratchpad
-              elif ! attached; then
+              if ! attached; then
                 kitty --class scratchpad --detach zellij attach --create scratchpad
               fi
               for _ in $(seq 1 50); do

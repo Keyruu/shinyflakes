@@ -99,22 +99,22 @@
                     submenu:
                       - key: "t"
                         desc: Terminal
-                        cmd: nirius focus-or-spawn -a kitty kitty
+                        cmd: vicinae vicinae://launch/applications/kitty
                       - key: "b"
                         desc: Browser
-                        cmd: nirius focus-or-spawn -a zen zen
+                        cmd: vicinae vicinae://launch/applications/firefox
                       - key: "z"
                         desc: Zed
-                        cmd: nirius focus-or-spawn -a dev.zed.Zed zeditor
+                        cmd: vicinae vicinae://launch/applications/dev.zed.Zed
                       - key: "m"
                         desc: Music
-                        cmd: nirius focus-or-spawn spotify
+                        cmd: vicinae vicinae://launch/applications/io.github.nokse22.high-tide
                       - key: "s"
                         desc: Slack
-                        cmd: nirius focus-or-spawn -a Slack slack
+                        cmd: vicinae vicinae://launch/applications/slack
                       - key: "o"
                         desc: Obsidian
-                        cmd: scratch-niri obsidian obsidian
+                        cmd: vicinae vicinae://launch/applications/md.obsidian.Obsidian
                       - key: "n"
                         desc: Notepad
                         cmd: dms ipc call notepad toggle
@@ -230,9 +230,6 @@
                       - key: "s"
                         desc: Switch Focus
                         cmd: niri msg action switch-focus-between-floating-and-tiling
-                      - key: "m"
-                        desc: Toggle Follow Mode
-                        cmd: nirius toggle-follow-mode
                   - key: "o"
                     desc: Overview
                     cmd: niri msg action toggle-overview

@@ -100,47 +100,49 @@ in
             exec wl-mirror --fullscreen-output "$focused" "$other"
           '';
         };
-        # scratch-niri <app_id> <cmd...>: toggle a nirius scratchpad, spawning it
-        # if missing. Restored from before the mango migration (6d950db8f).
-        scratch-niri = pkgs.writeShellApplication {
-          name = "scratch-niri";
+        toggle-scratchpad = pkgs.writeShellApplication {
+          name = "toggle-scratchpad";
           runtimeInputs = [
-            pkgs.jq
-            pkgs.nirius
-            pkgs.coreutils
+            inputs'.dux-shell.packages.default
             inputs'.niri.packages.niri-unstable
+            config.programs.kitty.package
+            config.programs.zellij.package
+            pkgs.coreutils
+            pkgs.jq
           ];
           text = # bash
             ''
-              app_id=$1
-              shift
-              spawn_cmd=("$@")
+              here=$(niri msg -j workspaces | jq -er '.[] | select(.is_focused) | .id')
+              # Ignore terminals already here when Dux recalls a different window.
+              id=$(niri msg -j windows | jq -r --argjson here "$here" '
+                first(.[] | select(.app_id == "scratchpad" and .is_floating and .workspace_id != $here) | .id) // empty')
 
-              find_window() { niri msg -j windows | jq -r --arg a "$app_id" 'first(.[] | select(.app_id == $a) | .id) // empty'; }
-              window_id=$(find_window)
-
-              if [ -z "$window_id" ]; then
-                # spawn via niri so the app gets niri's environment (fish), not ours
-                niri msg action spawn -- "''${spawn_cmd[@]}"
-                # poll: cold-start can exceed any fixed sleep,
-                # and nirius is a no-op when no window matches yet
-                for _ in $(seq 1 50); do
-                  window_id=$(find_window)
-                  [ -n "$window_id" ] && break
-                  sleep 0.1
+              result=$(dms ipc call scratchpad toggle "")
+              if [[ $result == SCRATCHPAD_SHOWN && -n $id ]]; then
+                # Dux queues the move. Niri resolves percentages on the window's current output.
+                for _ in {1..12}; do
+                  if niri msg -j windows | jq -e --argjson id "$id" --argjson here "$here" \
+                    'any(.[]; .id == $id and .workspace_id == $here and .is_floating)' >/dev/null; then
+                    niri msg action set-window-width --id "$id" 88%
+                    niri msg action set-window-height --id "$id" 88%
+                    # Centering uses the size Kitty has committed, not the requested size.
+                    sleep 0.1
+                    exec niri msg action center-window --id "$id"
+                  fi
+                  sleep 0.025
                 done
-                # move window onto scratchpad workspace + mark it as scratchpad,
-                # so scratchpad-show below (and on next invocations) can toggle cleanly
-                nirius scratchpad-toggle -a "^$app_id$"
               fi
+              [[ $result == SCRATCHPAD_EMPTY && ''${1:-} != --toggle-only ]] || exit 0
 
-              # niriusd forgets scratchpads when it restarts: re-register, then show
-              nirius scratchpad-show -a "^$app_id$" || {
-                nirius scratchpad-toggle -a "^$app_id$"
-                nirius scratchpad-show -a "^$app_id$"
-              }
-              niri msg action set-window-height --id "$window_id" 88%
-              niri msg action set-window-width --id "$window_id" 88%
+              # A freshly launched terminal only joins the pad when first parked.
+              window=$(niri msg -j windows | jq -er '
+                first(.[] | select(.app_id == "scratchpad") |
+                  if .is_focused then "park" else .id end) // "launch"')
+              case $window in
+                launch) exec kitty --class scratchpad zellij attach --create scratchpad ;;
+                park)   exec dms ipc call scratchpad move "" ;;
+                *)      exec niri msg action focus-window --id "$window" ;;
+              esac
             '';
         };
       in
@@ -160,24 +162,8 @@ in
         home.packages = with pkgs; [
           xwayland-satellite
           wl-mirror
-          nirius
-          scratch-niri
+          toggle-scratchpad
         ];
-
-        # Bound to niri.service (not graphical-session.target) so it never
-        # starts under another compositor, and restarts if it crashes.
-        systemd.user.services.niriusd = {
-          Unit = {
-            Description = "nirius daemon";
-            After = [ "niri.service" ];
-            PartOf = [ "niri.service" ];
-          };
-          Service = {
-            ExecStart = "${pkgs.nirius}/bin/niriusd";
-            Restart = "on-failure";
-          };
-          Install.WantedBy = [ "niri.service" ];
-        };
 
         xdg.desktopEntries.mirror = {
           name = "Mirror Screen";

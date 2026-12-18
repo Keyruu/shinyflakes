@@ -35,8 +35,12 @@ binds {
     Mod+Bracketleft hotkey-overlay-title="Prev Tab" { focus-window-up; }
     Mod+Slash hotkey-overlay-title="Toggle Tabbed" { toggle-column-tabbed-display; }
 
+    Mod+S hotkey-overlay-title="Dux Scratchpad: Toggle" { spawn "toggle-scratchpad" "--toggle-only"; }
+    Mod+Shift+S hotkey-overlay-title="Dux Scratchpad: Move Window" { spawn "dms" "ipc" "call" "scratchpad" "move" ""; }
+    Mod+Ctrl+S hotkey-overlay-title="Dux Scratchpad: Restore Window" { spawn "dms" "ipc" "call" "scratchpad" "restore"; }
+
     Super+Space hotkey-overlay-title="App Launcher" { spawn "vicinae" "toggle"; }
-    Alt+Space hotkey-overlay-title="Scratchpad" { spawn "scratch-niri" "scratchpad" "kitty" "--class" "scratchpad" "zellij" "attach" "--create" "scratchpad"; }
+    Alt+Space hotkey-overlay-title="Toggle or Open Scratchpad" { spawn "toggle-scratchpad"; }
     Mod+Shift+Space hotkey-overlay-title="1Password" { spawn "1password" "--quick-access"; }
     Mod+Shift+Q hotkey-overlay-title="Lock Screen" { spawn "loginctl" "lock-session"; }
     Mod+Shift+V hotkey-overlay-title="Clipboard History" { spawn "vicinae" "vicinae://launch/clipboard/history"; }

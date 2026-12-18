@@ -75,9 +75,9 @@
     "type": "github",
     "owner": "Keyruu",
     "repo": "comin",
-    "rev": "4e50327356a79888aaf4d5c74ac50676e6ddabba",
-    "narHash": "sha256-LhHa6v3mOxTvTDoot9EsRjVDCeLk3DfKgrR3unkU4CI=",
-    "lastModified": 1797203836,
+    "rev": "6e5a77df301a615d1c9f05704c50b91a354f6008",
+    "narHash": "sha256-RIP7m8xHj45KsqdmVxCKAND/vnjxATFuiRI8MG5B4gw=",
+    "lastModified": 1797589992,
     "public": true
   },
   "copyparty": {
