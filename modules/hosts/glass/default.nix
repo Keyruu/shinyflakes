@@ -41,6 +41,7 @@
       den.aspects.services.norish
       den.aspects.services.paperless
       den.aspects.services.radicale
+      den.aspects.services.romm
       den.aspects.services.speedtest-tracker
       den.aspects.services.tangled
       den.aspects.services.terraria
