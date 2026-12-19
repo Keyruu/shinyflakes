@@ -1,7 +1,7 @@
 { ... }:
 {
   den.aspects.services.romm.nixos =
-    { config, pkgs, ... }:
+    { config, ... }:
     let
       my = config.services.my.romm;
       library = "/main/media/ROMs";
@@ -76,7 +76,6 @@
             app = {
               dependsOn = [ "db" ];
               unitConfig.RequiresMountsFor = [ "/main/media" ];
-              serviceConfig.ExecStartPre = "${pkgs.coreutils}/bin/mkdir -p ${library}/roms";
               # The image renders its nginx configuration at startup.
               security.readOnlyRootFilesystem = false;
               containerConfig = {
@@ -85,7 +84,7 @@
                 publishPorts = [ "127.0.0.1:${toString my.port}:8080" ];
                 volumes = [
                   "${my.stack.path}/app:/romm"
-                  "${library}:/romm/library:ro"
+                  "${library}:/romm/library"
                   "${my.stack.path}/redis:/redis-data"
                 ];
                 environments = {
