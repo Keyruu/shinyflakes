@@ -1,11 +1,11 @@
 { pkgs, ... }:
 let
   # renovate: datasource=git-refs depName=https://github.com/raycast/extensions branch=main
-  rev = "7705eb923c4fc5e012ea5d3de55b3ea87bacd91c";
+  rev = "17515b2545ffe8e264a3ed12787b20819de9352e";
 in
 pkgs.callPackage ./_raycast-extension.nix { } {
   name = "calendar";
   inherit rev;
-  hash = "sha256-SvPO1JSELqzdvI152KbPuNE+k29GIa3fp5MuF6sRKZI=";
-  npmDepsHash = "sha256-sOAhwF++BxiVt6bCzXo2bWbg0NcDeOX2p0gz+FIbeIA=";
+  hash = "sha256-/WWHDM6KtEbA9B/DumX6hvqfIvyLENmoy5e3o0hanZA=";
+  npmDepsHash = "sha256-FeVPsE9dl0YCNA0rQfHGsuzxZYz++AGZCCnWVxwq2pY=";
 }

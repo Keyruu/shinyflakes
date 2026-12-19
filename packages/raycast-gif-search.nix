@@ -1,11 +1,11 @@
 { pkgs, ... }:
 let
   # renovate: datasource=git-refs depName=https://github.com/raycast/extensions branch=main
-  rev = "7705eb923c4fc5e012ea5d3de55b3ea87bacd91c";
+  rev = "17515b2545ffe8e264a3ed12787b20819de9352e";
 in
 pkgs.callPackage ./_raycast-extension.nix { } {
   name = "gif-search";
   inherit rev;
-  hash = "sha256-RqlRNjbhzQ526x5+FJYhar9Edj6xtGeKiOq3Q3ncvOk=";
-  npmDepsHash = "sha256-XbHI+2kn1I9e7Bz8AvRNrx51txaOHy2t5mdAYNdOb+0=";
+  hash = "sha256-E7uzn4U/6tALc9Y5xM+xffFhgIKYaJ0sMFWSFT3uBBI=";
+  npmDepsHash = "sha256-/zl+BRCilBByYkk7AyFqlfFgwKl7MXkaKP3BCDwbk8M=";
 }
