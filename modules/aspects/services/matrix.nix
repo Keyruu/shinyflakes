@@ -37,12 +37,11 @@ in
                   users:
                     - exclusive: false
                       regex: ".*"
-                # Reachable from synapse on the matrix stack's bridge network.
-                url: "http://livekit-jwt:8080"
-                # MSC4512: synapse forwards /_matrix/client/(v*|unstable/*)/rtc/livekit/*
-                # to this service.
+                # Route MatrixRTC requests without delivering room events to the JWT service.
+                url: null
+                io.element.msc4502.scopes: ["urn:matrix:client:io.element.msc4502:rooms:is_joined"]
                 io.element.msc4512.proxy_prefix: "rtc/livekit"
-                io.element.msc4512.proxy_url: "http://livekit-jwt:8080"
+                io.element.msc4512.proxy_url: "http://matrix-livekit-jwt:8080"
               '';
           };
           "lk-jwt.env" = {
@@ -52,13 +51,7 @@ in
             mode = "0440";
             content = # sh
               ''
-                LK_JWT_BIND=0.0.0.0:8080
-                LIVEKIT_URL=wss://livekit.peeraten.net
-                LIVEKIT_KEY=livekit
                 LIVEKIT_SECRET=${config.sops.placeholder.livekitApiKey}
-                HS_SERVER_NAME=matrix.peeraten.net
-                LIVEKIT_FULL_ACCESS_HOMESERVERS=matrix.peeraten.net
-                RUST_LOG=info
               '';
           };
           "homeserver.yaml" = {
@@ -140,15 +133,18 @@ in
               turn_allow_guests: false
 
               experimental_features:
-                # MSC4143 (MatrixRTC) — needs synapse v1.140+ for the /rtc/transports
-                # endpoint and v1.157+ for this flag (older releases silently ignore it).
                 msc4143_enabled: true
+                msc4502_enabled: true
+                msc4512_enabled: true
 
-              # MatrixRTC v1.161+: synapse no longer mints LiveKit JWTs itself.
-              # lk-jwt-service (see livekit-jwt block in this file) does it via
-              # the appservice protocol + MSC4512 C-S proxy.
+              # Let MatrixRTC clients delegate a leave when they disconnect abruptly.
+              max_event_delay_duration: 1h
+
               matrix_rtc:
+                advertise_msc4195_stable: true
                 transports:
+                  - type: m.livekit
+                    url: wss://livekit.peeraten.net
                   - type: livekit
                     url: wss://livekit.peeraten.net
                     livekit_service_url: https://${matrixRtcDomain}
@@ -237,6 +233,15 @@ in
                   volumes = [
                     "${config.sops.templates."lk-jwt-registration.yaml".path}:/registration.yaml:ro"
                   ];
+                  environments = {
+                    LIVEKIT_AS_REGISTRATION_FILE = "/registration.yaml";
+                    LIVEKIT_CS_API_URL_OVERRIDES = "${domain}=http://matrix-synapse:8008";
+                    LIVEKIT_HS_SERVER_NAME = domain;
+                    LIVEKIT_JWT_BIND = "0.0.0.0:8080";
+                    LIVEKIT_KEY = "livekit";
+                    LIVEKIT_URL = "wss://livekit.peeraten.net";
+                    RUST_LOG = "info";
+                  };
                   environmentFiles = [ config.sops.templates."lk-jwt.env".path ];
                 };
               };
