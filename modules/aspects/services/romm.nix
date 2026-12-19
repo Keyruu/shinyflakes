@@ -11,6 +11,10 @@
         rommAuthSecretKey = { };
         rommDbPassword = { };
         rommDbRootPassword = { };
+        rommRetroAchievementsApiKey = { };
+        rommScreenScraperPassword = { };
+        rommScreenScraperUser = { };
+        rommSteamGridDbApiKey = { };
       };
 
       sops.templates = {
@@ -19,6 +23,10 @@
           content = ''
             ROMM_AUTH_SECRET_KEY=${config.sops.placeholder.rommAuthSecretKey}
             DB_PASSWD=${config.sops.placeholder.rommDbPassword}
+            RETROACHIEVEMENTS_API_KEY=${config.sops.placeholder.rommRetroAchievementsApiKey}
+            SCREENSCRAPER_PASSWORD=${config.sops.placeholder.rommScreenScraperPassword}
+            SCREENSCRAPER_USER=${config.sops.placeholder.rommScreenScraperUser}
+            STEAMGRIDDB_API_KEY=${config.sops.placeholder.rommSteamGridDbApiKey}
           '';
         };
         "romm-db.env" = {
@@ -84,7 +92,11 @@
                   DB_HOST = "db";
                   DB_NAME = "romm";
                   DB_USER = "romm";
+                  ENABLE_SCHEDULED_UPDATE_LAUNCHBOX_METADATA = "true";
+                  HLTB_API_ENABLED = "true";
+                  LAUNCHBOX_API_ENABLED = "true";
                   ROMM_BASE_URL = "https://${my.domain}";
+                  STEAM_API_ENABLED = "true";
                 };
                 environmentFiles = [ config.sops.templates."romm-app.env".path ];
                 healthCmd = "wget -q -O /dev/null http://127.0.0.1:8080/api/heartbeat";
