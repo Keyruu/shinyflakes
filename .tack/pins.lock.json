@@ -113,9 +113,9 @@
     "type": "github",
     "owner": "Keyruu",
     "repo": "declarative-runtime",
-    "rev": "9658d6f0d2cca880253ebd5c6be155c7a4d71b79",
-    "narHash": "sha256-OEsckXg0a0q84f17/gPs5ekYiHTDlFuTERDKwVO7suo=",
-    "lastModified": 1797460087,
+    "rev": "fc7128a26f0f721021e6639d45b2155536d3f460",
+    "narHash": "sha256-l5zdAR3CeMYDoe/aQZu7RcbkoT4ZwbmBpHHdbslxzg4=",
+    "lastModified": 1797722669,
     "public": true
   },
   "den": {
