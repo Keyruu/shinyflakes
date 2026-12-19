@@ -48,7 +48,7 @@
           security.enable = false;
           containers = {
             music-assistant.containerConfig = {
-              image = "ghcr.io/music-assistant/server:2.10.16";
+              image = "ghcr.io/music-assistant/server:2.11.1";
               environments.TZ = "Europe/Berlin";
               exposePorts = [ "8095" ];
               volumes = [
