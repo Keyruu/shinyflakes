@@ -18,8 +18,9 @@
         "slack"
         "chapterskip"
         "bambu-studio"
-        "sunbird"
       ])
+
+      den.aspects.tools.discord
 
       den.aspects.core.default
 
@@ -59,26 +60,12 @@
           categories = [ "Graphics" ];
         };
 
-        xdg.desktopEntries.discord = {
-          name = "Discord";
-          exec = "sunbird %U";
-          icon = "discord";
-          genericName = "Discord";
-          settings.StartupWMClass = "com.discord.libdiscord";
-          categories = [
-            "Network"
-            "InstantMessaging"
-          ];
-          mimeType = [ "x-scheme-handler/discord" ];
-        };
-
         xdg.mimeApps = {
           enable = true;
           defaultApplications = {
             "text/html" = "browser-picker.desktop";
             "x-scheme-handler/http" = "browser-picker.desktop";
             "x-scheme-handler/https" = "browser-picker.desktop";
-            "x-scheme-handler/discord" = "discord.desktop";
             "x-scheme-handler/sgnl" = "signal.desktop";
             "x-scheme-handler/signalcaptcha" = "signal.desktop";
             "video/mp4" = "mpv.desktop";
@@ -154,7 +141,6 @@
           localsend
           element-desktop
           diebahn
-          (pkgs.callPackage ../../packages/sunbird.nix { })
           slack
           signal-desktop
           thunderbird

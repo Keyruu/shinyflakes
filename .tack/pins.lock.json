@@ -29,6 +29,7 @@
     "nix-index-database": "github:nix-community/nix-index-database",
     "nix-on-droid": "github:nix-community/nix-on-droid",
     "nix-wrapper-modules": "github:nix-community/nix-wrapper-modules",
+    "nixcord": "github:4evy/nixcord",
     "nixos-hardware": "github:nixos/nixos-hardware",
     "nixpkgs": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst",
     "nixpkgs-cockpit-zfs": "github:NixOS/nixpkgs/15de5069c4519a4fda6642462cae6a3f36795476",
@@ -335,6 +336,15 @@
     "rev": "fc3e6579bb446e6bbdc8f0f11aea149e350fe8f6",
     "narHash": "sha256-jWY3qgeVmPD37M263jTyQ5uQy+YU4+sWy8lB3MHtqfI=",
     "lastModified": 1797338853,
+    "public": true
+  },
+  "nixcord": {
+    "type": "github",
+    "owner": "4evy",
+    "repo": "nixcord",
+    "rev": "0f9955832533e93e2a883fa3154bfeb120ac5afd",
+    "narHash": "sha256-mN+ohIgnsEM655Uo4afP/AskICpUpSTx05+k+i6hnxA=",
+    "lastModified": 1797768797,
     "public": true
   },
   "nixos-hardware": {
