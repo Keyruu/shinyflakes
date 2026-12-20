@@ -197,7 +197,7 @@
               };
               anubis = {
                 containerConfig = {
-                  image = "ghcr.io/techarohq/anubis:v1.29.0";
+                  image = "ghcr.io/techarohq/anubis:v1.29.1";
                   publishPorts = [
                     "${meshIp}:${toString my.port}:3000"
                   ];
