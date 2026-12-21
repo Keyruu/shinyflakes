@@ -114,7 +114,7 @@
 
               webserver = {
                 containerConfig = {
-                  image = "ghcr.io/paperless-ngx/paperless-ngx:3.6.1";
+                  image = "ghcr.io/paperless-ngx/paperless-ngx:3.6.3";
                   publishPorts = [ "127.0.0.1:${toString my.port}:8000" ];
                   volumes = [
                     "${my.stack.path}/data:/usr/src/paperless/data"
