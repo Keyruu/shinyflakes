@@ -3,6 +3,7 @@
   den.aspects.glass.nixos =
     {
       pkgs,
+      lib,
       modulesPath,
       ...
     }:
@@ -31,6 +32,12 @@
         pkgs.zellij
         pkgs.zellij.cargoArtifacts
       ];
+
+      # Keep parallel compiles from starving services on the shared build host.
+      nix.settings = {
+        max-jobs = lib.mkForce 1;
+        cores = 4;
+      };
 
       networking.nftables.enable = true;
 
