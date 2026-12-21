@@ -17,7 +17,6 @@
         "obsidian"
         "slack"
         "chapterskip"
-        "bambu-studio"
       ])
 
       den.aspects.tools.discord
@@ -143,7 +142,7 @@
           libreoffice-qt
           blender
           inkscape
-          bambu-studio
+          orca-slicer
 
           # cli apps
           glow # render markdown on the cli

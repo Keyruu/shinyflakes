@@ -15,7 +15,6 @@
         in
         pkgs.linkFarm "public-cache" {
           inherit (self'.packages) zellij;
-          inherit (pkgs) bambu-studio;
           headscale = inputs.self.nixosConfigurations.shard.config.services.headscale.package;
           iets = inputs.self.nixosConfigurations.glass.config.nix.package;
           inherit (inputs'.niks3.packages) niks3;

@@ -12,8 +12,6 @@ in
     _module.args.pkgs = import inputs.nixpkgs {
       inherit system;
       overlays = [ overlay ];
-      # The public cache export uses this package set, not the host's unfree settings.
-      config.allowUnfreePredicate = pkg: (pkg.pname or "") == "bambu-studio";
     };
   };
 }
