@@ -23,9 +23,21 @@
                   encoding="utf-8", interpolation=False,
               )
               misc = ini.setdefault("misc", {})
+              # A nonempty local_ranges replaces SABnzbd's defaults.
+              local_ranges = misc.get("local_ranges") or [
+                  "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16",
+                  "169.254.0.0/16", "fc00::/7", "fe80::/10",
+              ]
+              if isinstance(local_ranges, str):
+                  local_ranges = [local_ranges]
+              headscale = "100.69.0.0/24"
+              if headscale not in local_ranges:
+                  local_ranges = [*local_ranges, headscale]
+
               proxy = {
                   "verify_xff_header": "1",
                   "xff_trusted_hosts": ["::ffff:10.88.0.1"],
+                  "local_ranges": local_ranges,
               }
               if any(misc.get(k) != v for k, v in proxy.items()):
                   ini["misc"].update(proxy)
