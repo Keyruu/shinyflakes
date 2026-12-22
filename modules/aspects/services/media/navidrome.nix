@@ -20,7 +20,7 @@
             containers = {
               navidrome = {
                 containerConfig = {
-                  image = "docker.io/deluan/navidrome:0.65.0";
+                  image = "docker.io/deluan/navidrome:0.66.0";
                   publishPorts = [ "127.0.0.1:${toString my.port}:4533" ];
                   environments = {
                     ND_LOGLEVEL = "info";
