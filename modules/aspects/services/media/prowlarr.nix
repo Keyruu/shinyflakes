@@ -20,7 +20,7 @@
             containers = {
               prowlarr = {
                 containerConfig = {
-                  image = "ghcr.io/hotio/prowlarr:release-3.1.0.5799";
+                  image = "ghcr.io/hotio/prowlarr:release-3.2.1.5871";
                   environments = {
                     PUID = "0";
                     PGID = "0";
