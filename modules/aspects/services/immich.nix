@@ -98,7 +98,7 @@
 
               machine-learning = {
                 containerConfig = {
-                  image = "ghcr.io/immich-app/immich-machine-learning:v3.4.2";
+                  image = "ghcr.io/immich-app/immich-machine-learning:v4.0.1";
                   volumes = [
                     "${my.stack.path}/model-cache:/cache"
                   ];
