@@ -20,7 +20,7 @@
             containers = {
               radarr = {
                 containerConfig = {
-                  image = "ghcr.io/hotio/radarr:release-7.0.3.10918";
+                  image = "ghcr.io/hotio/radarr:release-7.1.2.11103";
                   environments = {
                     PUID = "0";
                     PGID = "0";
