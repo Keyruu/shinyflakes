@@ -26,7 +26,7 @@
             containers = {
               qbittorrent = {
                 containerConfig = {
-                  image = "ghcr.io/hotio/qbittorrent:release-5.3.1";
+                  image = "ghcr.io/hotio/qbittorrent:release-5.3.2";
                   environments = {
                     PUID = "0";
                     PGID = "0";
