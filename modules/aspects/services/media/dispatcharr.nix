@@ -23,7 +23,7 @@
             containers = {
               dispatcharr = {
                 containerConfig = {
-                  image = "ghcr.io/dispatcharr/dispatcharr:0.34.1";
+                  image = "ghcr.io/dispatcharr/dispatcharr:0.35.1";
                   # AMD Renoir iGPU for VAAPI stream transcoding
                   devices = [ "/dev/dri:/dev/dri" ];
                   environments = {
