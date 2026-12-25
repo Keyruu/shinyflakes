@@ -477,9 +477,9 @@
     "type": "git",
     "url": "https://tangled.org/did:plc:j5hmlfdrwkvtxm7cjmu7j2is",
     "ref": "HEAD",
-    "rev": "95a1248e84a712f80d205354fb54793a70e10367",
-    "narHash": "sha256-N/psYhqIHiIH3vcdkLby3kUccmq6iSGXtepd+W2kL5Q=",
-    "lastModified": 1797534890
+    "rev": "b7fbcb9daa5687821ecafb14e40e7dc1dbcd0630",
+    "narHash": "sha256-+Y4EsoM6QDppTKU584IHGCMJHHqUyQFrtPlEw832dgo=",
+    "lastModified": 1798099393
   },
   "terranix": {
     "type": "github",
