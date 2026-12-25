@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="darkreader-lock" />
     <title>Keyruu · Repos</title>
     <script>
       // Apply a saved override before the first paint. With no override, CSS follows the system.
@@ -48,6 +49,8 @@
       header { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 73px; }
       .brand { display: inline-flex; gap: 10px; align-items: center; font: 800 17px var(--mono); text-decoration: none; }
       .header-tools { display: flex; align-items: center; gap: 12px; }
+      .profile-link { color: var(--ink); text-decoration: none; white-space: nowrap; padding: 4px 7px; background: var(--paper); border: 1px solid var(--border); box-shadow: 2px 2px var(--shadow); }
+      .profile-link:hover { background: var(--hover); }
       .theme-picker { display: flex; align-items: center; gap: 6px; }
       .theme-picker select { font: 12px var(--mono); }
       .brand-mark { display: grid; place-items: center; width: 35px; height: 35px; color: light-dark(#c9b9ff, #513f78); background: var(--screen); box-shadow: 2px 2px var(--shadow); }
@@ -188,6 +191,7 @@
         .shell { width: calc(100% - 26px); }
         header { min-height: 56px; }
         .hostname { display: none; }
+        .header-tools { gap: 8px; }
         .screen { grid-template-columns: minmax(0, 1fr) 100px; min-height: 90px; padding: 12px; }
         .sprite-stage { height: 82px; }
         .sprite { width: 60px; height: 60px; }
@@ -202,6 +206,7 @@
     <header class="shell">
       <a class="brand" href="#/"><span class="brand-mark" aria-hidden="true">▦</span>tangled / keyruu</a>
       <div class="header-tools">
+        <a class="profile-link label" href="https://tangled.org/keyruu.de" target="_blank" rel="noopener noreferrer">Tangled ↗</a>
         <span class="hostname label muted">knot.keyruu.de</span>
         <label class="theme-picker"><span class="label">Theme</span>
           <select id="theme-picker">
