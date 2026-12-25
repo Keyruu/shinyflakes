@@ -25,7 +25,7 @@
 
             containers.koito = {
               containerConfig = {
-                image = "docker.io/gabehf/koito:v0.3.2";
+                image = "docker.io/gabehf/koito:v0.3.3";
                 publishPorts = [ "127.0.0.1:${toString my.port}:4110" ];
                 volumes = [ "${my.stack.path}/data:/etc/koito" ];
                 environments = {
