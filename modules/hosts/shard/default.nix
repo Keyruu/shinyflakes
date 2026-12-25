@@ -6,7 +6,9 @@
   den.hosts.x86_64-linux.shard.users.root.classes = [ ];
 
   den.aspects.shard = {
-    nixos = { ... }: {
+    nixos = { lib, ... }: {
+      # Comin's cache copy must work without reserving iets' 4 GiB evaluator stack.
+      iets.classic.enable = lib.mkForce false;
       services.mesh.ip = "10.67.0.1";
     };
 
