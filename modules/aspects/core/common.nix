@@ -18,15 +18,22 @@
 
           # Tweaking the system's swap to take full advantage of zram.
           # https://wiki.archlinux.org/title/Zram#Optimizing_swap_on_zram
-          kernel.sysctl = lib.mkIf config.zramSwap.enable {
-            "vm.swappiness" = 180;
-            "vm.watermark_boost_factor" = 0;
-            "vm.watermark_scale_factor" = 125;
-            "vm.page-cluster" = 0;
-          };
+          # kernel.sysctl = lib.mkIf config.zramSwap.enable {
+          #   "vm.swappiness" = 180;
+          #   "vm.watermark_boost_factor" = 0;
+          #   "vm.watermark_scale_factor" = 125;
+          #   "vm.page-cluster" = 0;
+          # };
+          kernelParams = [
+            "zswap.enabled=1" # enables zswap
+            "zswap.compressor=zstd" # compression algorithm
+            "zswap.max_pool_percent=30" # maximum percentage of RAM that zswap is allowed to use
+            "zswap.shrinker_enabled=1" # whether to shrink the pool proactively on high memory pressure
+          ];
         };
 
-        zramSwap.enable = true;
+        # patrick said zramswap is bad
+        # zramSwap.enable = true;
 
         # make #!/bin/bash possible
         services.envfs.enable = true;
