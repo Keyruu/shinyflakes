@@ -1,4 +1,3 @@
-# Keep Shinyflakes' SOPS and invitation policy out of the portable pairing's tests.
 {
   pkgs,
   inputs,
@@ -124,6 +123,10 @@ pkgs.testers.runNixOSTest {
     system.activationScripts.setupSecrets.deps = [ "testKey" ];
     specialisation.rotated.configuration.sops.defaultSopsFile = lib.mkForce "${fixture}/new.yaml";
     specialisation.rekey.configuration.sops.defaultSopsFile = lib.mkForce "${fixture}/rekey.yaml";
+    specialisation.removed.configuration = {
+      sops.defaultSopsFile = lib.mkForce "${fixture}/rekey.yaml";
+      services.pocket-id.runtime.client = lib.mkForce { };
+    };
     services.mailpit.instances.test = { };
     systemd.services.declarative-pocket-id.after = [ "mailpit-test.service" ];
     services.pocket-id.settings = {
@@ -170,11 +173,11 @@ pkgs.testers.runNixOSTest {
     machine.fail("pocket-id-login-code former")
     machine.fail("pocket-id-login-code nobody")
 
-    # The public endpoint returns 204 even when it withholds an admin's code.
+    # Pocket ID 3.3 sends excluded admins a notice instead of a login code.
     for name in ("owner", "alice"):
         body = json.dumps({"email": f"{name}@example.test"})
         machine.succeed(f"curl -fsS --json '{body}' http://127.0.0.1:1411/api/one-time-access-email")
-    machine.wait_until_succeeds(mail + " | jq -e '.total == 2'", timeout=30)
+    machine.wait_until_succeeds(mail + " | jq -e '.total == 3'", timeout=30)
 
     def auth(version):
         body = machine.succeed(
@@ -199,7 +202,12 @@ pkgs.testers.runNixOSTest {
     machine.succeed(f"systemctl restart {unit}")
     assert json.loads(machine.succeed(rotated_api + "clients/status")) == status
     messages = json.loads(machine.succeed(mail))["messages"]
-    assert [m["To"][0]["Address"] for m in messages] == ["alice@example.test"] * 2
-    machine.fail("journalctl -u declarative-pocket-id | grep -E 'hackme|/lc/'")
+    assert sorted(m["To"][0]["Address"] for m in messages) == ["alice@example.test"] * 2 + ["owner@example.test"]
+    [notice] = [m for m in messages if m["To"][0]["Address"] == "owner@example.test"]
+    assert notice["Subject"].startswith("Login code requested for ")
+    machine.fail("/run/booted-system/specialisation/removed/bin/switch-to-configuration test")
+    machine.succeed(f"journalctl -u {unit} | grep 'refusing a destructive'")
+    assert json.loads(machine.succeed(rotated_api + "clients/status")) == status
+    machine.fail(f"journalctl -u {unit} | grep -E 'hackme|/lc/'")
   '';
 }

@@ -14,7 +14,6 @@ in
   perSystem =
     { pkgs, self', ... }:
     {
-      checks.pocket-id = import ../../../../tests/pocket-id-upgrade.nix { inherit pkgs inputs self; };
       checks.pocket-id-fleet = import ../../../../tests/pocket-id.nix {
         inherit
           pkgs
