@@ -144,7 +144,11 @@
       .repo-toolbar select { min-width: 0; max-width: min(100%, 19rem); font: 13px var(--mono); }
       .repo-toolbar .row { min-width: 0; }
       .repo-path { padding: 8px 12px; border-bottom: 1px solid var(--line); }
-      .repo-empty, .file-body { padding: 10px 12px; }
+      .repo-empty, .file-note { padding: 10px 12px; }
+      .file-body { padding: 0; }
+      .file-actions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 12px; background: var(--inset); border-bottom: 1px solid var(--line); }
+      .action-button { display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; color: var(--ink); background: var(--paper); border: 1px solid var(--border); box-shadow: 2px 2px var(--shadow); text-decoration: none; }
+      .action-button:hover { background: var(--hover); }
       .row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
       .mono, code, pre, .crumbs { font-family: var(--mono); overflow-wrap: anywhere; }
       .clone { margin: 10px 12px; }
@@ -152,12 +156,23 @@
       .clone-urls { display: grid; gap: 8px; padding: 9px; margin-top: 8px; background: var(--inset); border: 1px solid var(--line); }
       .clone-urls code { user-select: all; flex: 1; min-width: min(100%, 210px); font-size: 12px; }
       pre { overflow: auto; padding: 10px; margin: 8px 0 0; background: var(--inset); border: 1px solid var(--line); font-size: 13px; }
+      .file-body pre { overflow: auto; margin: 0; padding: 14px; border: 0; background: var(--inset); font-size: 13px; line-height: 1.6; tab-size: 2; white-space: pre; overflow-wrap: normal; }
+      .file-body pre code { font: inherit; }
+      .tok-comment { color: light-dark(#66645c, #aeaba1); font-style: italic; }
+      .tok-keyword { color: light-dark(#6745a3, #c9b9ff); }
+      .tok-constant { color: light-dark(#8a532f, #f3cbb6); }
+      .tok-number { color: light-dark(#8a532f, #f3cbb6); }
+      .tok-string { color: light-dark(#7c405f, #e3a6c6); }
+      .tok-function { color: light-dark(#325c88, #b9dcff); }
+      .tok-property { color: light-dark(#2f6952, #9fddc2); }
+      .tok-tag { color: light-dark(#6745a3, #c9b9ff); }
       .table-scroll { overflow-x: auto; }
       table { width: 100%; border-collapse: collapse; }
       th, td { padding: .5rem .55rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
       th { background: var(--inset); font: 700 11px var(--mono); text-transform: uppercase; }
       .pill { border: 1px solid var(--border); background: var(--inset); padding: 1px 5px; font: 12px var(--mono); }
       .crumbs { display: flex; gap: 4px; flex-wrap: wrap; font-size: 13px; }
+      .crumb-sep { color: var(--muted); }
       .err { color: var(--error); }
       .body { white-space: pre-wrap; overflow-wrap: anywhere; }
       .file-tree td:first-child { width: 38%; }
@@ -467,13 +482,13 @@
 
       function crumbs(did, ref, path) {
         const base = `#/r/${enc(did)}/${enc(ref)}`;
-        const parts = path ? path.split("/") : [];
+        const parts = path ? path.split("/").filter(Boolean) : [];
+        const sep = `<span class="crumb-sep" aria-hidden="true">/</span>`;
         const links = parts.map((part, index) => {
           const target = base + "/" + parts.slice(0, index + 1).map(enc).join("/");
-          const label = index === parts.length - 1 ? part : `${part}/`;
-          return `<a href="${target}">${esc(label)}</a>`;
+          return `<a href="${target}">${esc(part)}</a>`;
         });
-        return `<nav class="crumbs" aria-label="File path"><a href="${base}">Root</a>${links.map((link) => ` / ${link}`).join("")}</nav>`;
+        return `<nav class="crumbs" aria-label="File path"><a href="${base}">Root</a>${links.length ? sep + links.join(sep) : ""}</nav>`;
       }
 
       function treeTable(did, ref, path, entries) {
@@ -501,6 +516,255 @@
           : `<p class="repo-empty muted">This directory is empty.</p>`;
       }
 
+      function languageFor(path) {
+        const name = path.split("/").pop().toLowerCase();
+        if (name === "flake.lock") return "json";
+        if (name === "dockerfile" || name === ".bashrc" || name === ".zshrc" || name === ".profile") return "shell";
+        const ext = name.includes(".") ? name.slice(name.lastIndexOf(".") + 1) : "";
+        return {
+          nix: "nix",
+          ts: "js", tsx: "js", mts: "js", cts: "js",
+          js: "js", jsx: "js", mjs: "js", cjs: "js", qml: "js",
+          json: "json", jsonc: "json", webmanifest: "json",
+          css: "css", scss: "css", sass: "css", less: "css",
+          html: "markup", htm: "markup", xml: "markup", svg: "markup", svelte: "markup", vue: "markup",
+          md: "markdown", markdown: "markdown",
+          sh: "shell", bash: "shell", zsh: "shell", fish: "shell",
+          py: "python", rs: "rust", go: "go", sql: "sql",
+          toml: "config", yaml: "config", yml: "config", tf: "config", hcl: "config",
+        }[ext] || null;
+      }
+
+      const syntaxConfigs = {
+        nix: {
+          lines: ["#"], blocks: [["/*", "*/"]],
+          strings: [["''", "''", true], ['"', '"', false]],
+          keywords: "assert else if in inherit let or rec then with",
+          constants: "true false null",
+        },
+        js: {
+          lines: ["//"], blocks: [["/*", "*/"]], atRules: true,
+          strings: [["'", "'", false], ['"', '"', false], ["`", "`", true]],
+          keywords: "await break case catch class const continue debugger default delete do else export extends finally for from function get if import in instanceof new of return set static super switch throw try typeof var void while with yield async let interface type enum implements public private protected readonly abstract declare namespace keyof infer is satisfies as any unknown never boolean number string symbol bigint object",
+          constants: "true false null undefined NaN Infinity",
+        },
+        json: {
+          lines: ["//"], blocks: [["/*", "*/"]], propertyStrings: true,
+          strings: [['"', '"', false]], constants: "true false null",
+        },
+        css: {
+          blocks: [["/*", "*/"]], atRules: true, hyphen: true, properties: true,
+          strings: [["'", "'", false], ['"', '"', false]],
+          keywords: "important inherit initial unset revert auto none",
+        },
+        config: {
+          lines: ["#"], hyphen: true, properties: true, propertyStrings: true,
+          strings: [["'", "'", false], ['"', '"', false]],
+          constants: "true false null",
+        },
+        shell: {
+          lines: ["#"],
+          strings: [["'", "'", true], ['"', '"', true], ["`", "`", true]],
+          keywords: "if then elif else fi for in do done while until case esac function export local readonly return exit set unset shift source alias",
+          constants: "true false",
+        },
+        python: {
+          lines: ["#"],
+          strings: [['"""', '"""', true], ["'''", "'''", true], ['"', '"', false], ["'", "'", false]],
+          keywords: "and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield",
+          constants: "True False None",
+        },
+        rust: {
+          lines: ["//"], blocks: [["/*", "*/"]],
+          strings: [["'", "'", false], ['"', '"', true]],
+          keywords: "as async await break const continue crate dyn else enum extern fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait try type unsafe use where while",
+          constants: "true false None Some Ok Err",
+        },
+        go: {
+          lines: ["//"], blocks: [["/*", "*/"]],
+          strings: [["`", "`", true], ["'", "'", false], ['"', '"', false]],
+          keywords: "break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var",
+          constants: "true false nil iota",
+        },
+        sql: {
+          lines: ["--"], blocks: [["/*", "*/"]],
+          strings: [["'", "'", true], ['"', '"', true]],
+          keywords: "select from where join left right inner outer on as group by order limit offset insert into values update set delete create table alter drop index view and or not in like distinct union all case when then else end primary key foreign references default",
+          constants: "true false null",
+        },
+      };
+
+      for (const config of Object.values(syntaxConfigs)) {
+        config.keywords = new Set((config.keywords || "").split(/\s+/).filter(Boolean));
+        config.constants = new Set((config.constants || "").split(/\s+/).filter(Boolean));
+      }
+
+      function highlightMarkup(source) {
+        const out = [];
+        let plain = 0;
+        let i = 0;
+        const emit = (cls, start, end) => {
+          if (start > plain) out.push(esc(source.slice(plain, start)));
+          out.push(`<span class="tok-${cls}">${esc(source.slice(start, end))}</span>`);
+          plain = end;
+        };
+        while (i < source.length) {
+          if (source.startsWith("<!--", i)) {
+            const close = source.indexOf("-->", i + 4);
+            const end = close < 0 ? source.length : close + 3;
+            emit("comment", i, end);
+            i = end;
+            continue;
+          }
+          if (source[i] === "<" && /[A-Za-z!/?]/.test(source[i + 1] || "")) {
+            let j = i + 1;
+            let quote = null;
+            while (j < source.length) {
+              const c = source[j];
+              if (quote) {
+                if (c === "\\") j++;
+                else if (c === quote) quote = null;
+              } else if (c === '"' || c === "'") quote = c;
+              else if (c === ">") { j++; break; }
+              j++;
+            }
+            if (j > i + 1 && source[j - 1] === ">") {
+              let k = i;
+              let firstWord = true;
+              while (k < j) {
+                const c = source[k];
+                if (c === '"' || c === "'") {
+                  let e = k + 1;
+                  while (e < j && source[e] !== c) {
+                    if (source[e] === "\\") e++;
+                    e++;
+                  }
+                  e = Math.min(e + 1, j);
+                  emit("string", k, e);
+                  k = e;
+                } else if (/[A-Za-z_:@-]/.test(c)) {
+                  let e = k + 1;
+                  while (e < j && /[\w:.-]/.test(source[e])) e++;
+                  emit(firstWord ? "tag" : "property", k, e);
+                  firstWord = false;
+                  k = e;
+                } else {
+                  k++;
+                }
+              }
+              i = j;
+              continue;
+            }
+          }
+          i++;
+        }
+        if (plain < source.length) out.push(esc(source.slice(plain)));
+        return out.join("");
+      }
+
+      function highlightMarkdown(source) {
+        let fenced = false;
+        return source.split("\n").map((line) => {
+          if (/^\s*(```|~~~)/.test(line)) {
+            fenced = !fenced;
+            return `<span class="tok-comment">${esc(line)}</span>`;
+          }
+          if (fenced) return `<span class="tok-string">${esc(line)}</span>`;
+          if (/^\s{0,3}#{1,6}\s/.test(line)) return `<span class="tok-keyword">${esc(line)}</span>`;
+          const inline = /(`[^`\n]+`|\*\*[^*\n]+\*\*|\[[^\]\n]+\]\([^)\n]+\))/g;
+          let out = "";
+          let last = 0;
+          for (const match of line.matchAll(inline)) {
+            out += esc(line.slice(last, match.index));
+            const token = match[0];
+            const cls = token.startsWith("`") ? "string" : token.startsWith("[") ? "function" : "keyword";
+            out += `<span class="tok-${cls}">${esc(token)}</span>`;
+            last = match.index + token.length;
+          }
+          return out + esc(line.slice(last));
+        }).join("\n");
+      }
+
+      function highlightCode(source, language) {
+        if (language === "markup") return highlightMarkup(source);
+        if (language === "markdown") return highlightMarkdown(source);
+        const config = syntaxConfigs[language];
+        if (!config) return esc(source);
+        const out = [];
+        let plain = 0;
+        let i = 0;
+        const emit = (cls, end) => {
+          if (i > plain) out.push(esc(source.slice(plain, i)));
+          out.push(`<span class="tok-${cls}">${esc(source.slice(i, end))}</span>`);
+          plain = end;
+          i = end;
+        };
+        const nextNonSpace = (from) => {
+          while (from < source.length && /\s/.test(source[from])) from++;
+          return from;
+        };
+        while (i < source.length) {
+          const ch = source[i];
+          const block = config.blocks?.find(([open]) => source.startsWith(open, i));
+          if (block) {
+            const closeAt = source.indexOf(block[1], i + block[0].length);
+            emit("comment", closeAt < 0 ? source.length : closeAt + block[1].length);
+            continue;
+          }
+          if (config.lines?.some((prefix) => source.startsWith(prefix, i))) {
+            const nl = source.indexOf("\n", i);
+            emit("comment", nl < 0 ? source.length : nl);
+            continue;
+          }
+          const quote = config.strings?.find(([open]) => source.startsWith(open, i));
+          if (quote) {
+            const [open, close, multiline] = quote;
+            let end = i + open.length;
+            while (end < source.length) {
+              if (source[end] === "\\") { end += 2; continue; }
+              if (source.startsWith(close, end)) { end += close.length; break; }
+              if (!multiline && source[end] === "\n") break;
+              end++;
+            }
+            const after = nextNonSpace(end);
+            const cls = config.propertyStrings && source[after] === ":" && source[after + 1] !== ":" ? "property" : "string";
+            emit(cls, end);
+            continue;
+          }
+          if (/[0-9]/.test(ch) || (ch === "." && /[0-9]/.test(source[i + 1] || ""))) {
+            const match = source.slice(i).match(/^(?:0[xX][\da-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|(?:\d[\d_]*(?:\.[\d_]*)?|\.\d[\d_]*)(?:[eE][+-]?\d[\d_]*)?)/);
+            if (match) {
+              emit("number", i + match[0].length);
+              continue;
+            }
+          }
+          const wordStart = /[A-Za-z_$]/.test(ch) || (config.hyphen && ch === "-" && /[A-Za-z_-]/.test(source[i + 1] || ""));
+          if (wordStart) {
+            let end = i + 1;
+            while (end < source.length && (/[\w$]/.test(source[end]) || (config.hyphen && source[end] === "-"))) end++;
+            const word = source.slice(i, end);
+            const after = nextNonSpace(end);
+            let cls = "";
+            if (config.keywords.has(word)) cls = "keyword";
+            else if (config.constants.has(word)) cls = "constant";
+            else if (source[end] === "(") cls = "function";
+            else if (config.properties && source[after] === ":" && source[after + 1] !== ":") cls = "property";
+            if (cls) emit(cls, end);
+            else i = end;
+            continue;
+          }
+          if (config.atRules && ch === "@" && /[A-Za-z_-]/.test(source[i + 1] || "")) {
+            let end = i + 2;
+            while (end < source.length && /[\w-]/.test(source[end])) end++;
+            emit("keyword", end);
+            continue;
+          }
+          i++;
+        }
+        if (plain < source.length) out.push(esc(source.slice(plain)));
+        return out.join("");
+      }
+
       async function fileBody(repo, ref, path) {
         const res = await fetch(blobUrl(repo, ref, path));
         if (!res.ok) {
@@ -509,16 +773,20 @@
         }
         const raw = await res.arrayBuffer();
         const url = blobUrl(repo, ref, path);
-        const links = `<div class="row"><a href="${esc(url)}" target="_blank" rel="noreferrer">raw</a><a href="${esc(
-          url
-        )}" download="${esc(path.split("/").pop())}">download</a></div>`;
+        const filename = path.split("/").pop();
+        const actions = `<div class="file-actions">
+          <a class="action-button label" href="${esc(url)}" download="${esc(filename)}">Download <span aria-hidden="true">↓</span></a>
+          <a class="action-button label" href="${esc(url)}" target="_blank" rel="noreferrer">Raw <span aria-hidden="true">↗</span></a>
+        </div>`;
         if (raw.byteLength > 512 * 1024) {
-          return `${links}<p class="muted">${bytes(raw.byteLength)} — too large to display inline</p>`;
+          return `${actions}<p class="muted file-note">${bytes(raw.byteLength)} — too large to display inline</p>`;
         }
         try {
-          return `${links}<pre>${esc(new TextDecoder("utf-8", { fatal: true }).decode(raw))}</pre>`;
+          const text = new TextDecoder("utf-8", { fatal: true }).decode(raw);
+          const language = languageFor(path);
+          return `${actions}<pre class="code-block" data-language="${esc(language || "text")}"><code>${highlightCode(text, language)}</code></pre>`;
         } catch {
-          return `${links}<p class="muted">binary file, ${bytes(raw.byteLength)}</p>`;
+          return `${actions}<p class="muted file-note">binary file, ${bytes(raw.byteLength)}</p>`;
         }
       }
 
