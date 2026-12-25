@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "dependencies": {
-    "likec4": "1.61.1",
-    "playwright": "1.64.1"
+    "likec4": "1.62.0",
+    "playwright": "1.66.1"
   }
 }
