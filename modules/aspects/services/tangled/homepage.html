@@ -3,63 +3,233 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>knot · repositories</title>
+    <title>Keyruu · Repos</title>
+    <script>
+      // Apply a saved override before the first paint. With no override, CSS follows the system.
+      const themeStorageKey = "knot-color-mode";
+      function setColorMode(mode) {
+        if (mode === "light" || mode === "dark") document.documentElement.dataset.colorMode = mode;
+        else delete document.documentElement.dataset.colorMode;
+      }
+      try { setColorMode(localStorage.getItem(themeStorageKey)); } catch {}
+    </script>
     <style>
       :root {
         color-scheme: light dark;
-        --muted: #7a7a7a;
-        --line: #88888844;
-        --accent: #4b8bbe;
+        --ink: light-dark(#20201e, #f7f6f1);
+        --muted: light-dark(#565650, #c0bfb7);
+        --paper: light-dark(#fcfcf8, #232321);
+        --line: light-dark(#b4b1a7, #585750);
+        --field: light-dark(#e6e5e0, #1a1a18);
+        --dots: light-dark(#c0bfb7, #373732);
+        --border: light-dark(#373732, #8b8a80);
+        --shadow: light-dark(#a6a59c, #0c0c0b);
+        --inset: light-dark(#efeee9, #2c2c28);
+        --hover: light-dark(#f0edf8, #37343e);
+        --error: light-dark(#842737, #ffb1c0);
+        --screen: light-dark(#232321, #f7f6f1);
+        --screen-ink: light-dark(#f7f6f1, #232321);
+        --screen-edge: light-dark(#1a1a18, #b4b1a7);
+        --mono: ui-monospace, "Liberation Mono", monospace;
       }
+      :root[data-color-mode="light"] { color-scheme: light; }
+      :root[data-color-mode="dark"] { color-scheme: dark; }
       * { box-sizing: border-box; }
-      body { margin: 0; font: 14px/1.45 system-ui, sans-serif; }
-      a { color: var(--accent); text-decoration: none; }
-      a:hover { text-decoration: underline; }
-      header {
-        display: flex; gap: .75rem; align-items: baseline; flex-wrap: wrap;
-        padding: .8rem 1.1rem; border-bottom: 1px solid var(--line);
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: radial-gradient(circle, var(--dots) .7px, transparent .85px) 0 0/7px 7px, var(--field);
+        font: 15px/1.5 system-ui, sans-serif;
       }
-      header .brand { font-weight: 600; font-size: 1.05rem; color: inherit; }
-      main { max-width: 72rem; margin: 0 auto; padding: 1.1rem; }
+      [hidden] { display: none !important; }
+      a { color: inherit; text-underline-offset: .15em; }
+      :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+      .shell { width: min(1112px, calc(100% - 64px)); margin-inline: auto; }
+      header { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 73px; }
+      .brand { display: inline-flex; gap: 10px; align-items: center; font: 800 17px var(--mono); text-decoration: none; }
+      .header-tools { display: flex; align-items: center; gap: 12px; }
+      .theme-picker { display: flex; align-items: center; gap: 6px; }
+      .theme-picker select { font: 12px var(--mono); }
+      .brand-mark { display: grid; place-items: center; width: 35px; height: 35px; color: light-dark(#c9b9ff, #513f78); background: var(--screen); box-shadow: 2px 2px var(--shadow); }
+      .label { font: 700 11px/1.3 var(--mono); letter-spacing: .12em; text-transform: uppercase; }
       .muted { color: var(--muted); }
-      code, pre, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
-      pre {
-        overflow: auto; padding: .8rem; margin: 0;
-        border: 1px solid var(--line); border-radius: 6px;
-        font-size: 12.5px; line-height: 1.5;
+      main { padding-bottom: 36px; }
+      h1, h2, p { margin: 0; }
+      h1 { font: 900 clamp(26px, 5vw, 46px)/1.1 var(--mono); letter-spacing: -.065em; overflow-wrap: anywhere; }
+      h2 { font: 800 17px/1.3 var(--mono); }
+      .screen {
+        display: grid; grid-template-columns: minmax(0, 1fr) minmax(100px, 250px);
+        align-items: center; padding: 14px 28px;
+        color: var(--screen-ink); background: var(--screen); border: 2px solid var(--screen-edge); box-shadow: 5px 5px var(--shadow);
       }
+      .screen h1 { font-size: clamp(38px, 6vw, 72px); letter-spacing: -.085em; }
+      .screen-art { display: block; width: 100%; max-height: 120px; }
+      .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 24px 0 12px; }
+      .search { display: inline-flex; align-items: center; gap: 8px; background: var(--paper); border: 1px solid var(--border); padding: 6px 9px; box-shadow: 2px 2px var(--shadow); }
+      .search svg { display: block; width: 16px; height: 16px; flex: none; }
+      .search input { width: clamp(90px, 17vw, 190px); border: 0; color: var(--ink); background: none; padding: 2px; font: 13px var(--mono); }
+      .search:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+      .search input:focus { outline: none; }
+      .pins, .catalogue { list-style: none; padding: 0; margin: 0; }
+      .pins { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 15px; }
+      .pins li, .catalogue li { min-width: 0; }
+      .repo-card, .repo-row { display: grid; color: inherit; background: var(--paper); text-decoration: none; }
+      .repo-card { grid-template-rows: auto 1fr; height: 100%; border: 1px solid var(--border); box-shadow: 3px 3px var(--shadow); }
+      .repo-card:hover { box-shadow: 4px 4px var(--border); }
+      .sprite-stage {
+        --pattern-ink: #2f2c383d;
+        --art: #d6caf4;
+        position: relative; display: grid; place-items: center; height: 105px;
+        background-color: var(--art);
+        background-image: var(--pattern, radial-gradient(circle, var(--pattern-ink) 1px, transparent 1.5px));
+        background-size: var(--pattern-size, 11px 11px);
+        border-bottom: 1px solid var(--border);
+      }
+      .sprite-stage::after {
+        content: ""; position: absolute; inset: 9px; pointer-events: none;
+        background: linear-gradient(var(--pattern-ink) 0 0) top left / 8px 1px,
+          linear-gradient(var(--pattern-ink) 0 0) top left / 1px 8px,
+          linear-gradient(var(--pattern-ink) 0 0) bottom right / 8px 1px,
+          linear-gradient(var(--pattern-ink) 0 0) bottom right / 1px 8px;
+        background-repeat: no-repeat;
+      }
+      .sprite-stage[data-theme="scanlines"] {
+        --art: #f3cbb6;
+        --pattern: repeating-linear-gradient(0deg, var(--pattern-ink) 0 1px, transparent 1px 5px);
+        --pattern-size: auto;
+      }
+      .sprite-stage[data-theme="grid"] {
+        --art: #c3e3d2;
+        --pattern: linear-gradient(90deg, var(--pattern-ink) 1px, transparent 1px),
+          linear-gradient(var(--pattern-ink) 1px, transparent 1px);
+        --pattern-size: 15px 15px;
+      }
+      .sprite-stage[data-theme="diagonal"] {
+        --art: #c7d9f3;
+        --pattern: repeating-linear-gradient(135deg, var(--pattern-ink) 0 1px, transparent 1px 7px);
+        --pattern-size: auto;
+      }
+      .sprites { display: flex; align-items: center; justify-content: center; gap: 6px; }
+      .sprite { display: block; width: 75px; height: 75px; image-rendering: pixelated; filter: drop-shadow(3px 3px #2c263477); }
+      .sprite-fallback { font-size: 45px; }
+      .sprite:not([hidden]) + .sprite-fallback { display: none; }
+      .repo-info { display: grid; gap: 4px; align-content: start; padding: 10px 12px 13px; overflow-wrap: anywhere; }
+      .repo-name { font: 800 clamp(15px, 2.2vw, 20px)/1.2 var(--mono); letter-spacing: -.055em; }
+      .repo-desc { font-size: 13px; color: var(--muted); }
+      .repo-title { display: flex; align-items: start; justify-content: space-between; gap: 8px; }
+      .repo-title .arrow { flex: none; font: 14px var(--mono); }
+      .listing { margin-top: 23px; }
+      .listing h2 { margin-bottom: 9px; }
+      .catalogue { border: 1px solid var(--border); box-shadow: 3px 3px var(--shadow); }
+      .catalogue li + li { border-top: 1px solid var(--line); }
+      .repo-row:hover { background: var(--hover); }
+      .catalogue .repo-name { font-size: 15px; }
+      .more { margin-top: 15px; }
+      .panel { padding: clamp(12px, 3vw, 25px); background: var(--paper); border: 1px solid var(--border); box-shadow: 4px 4px var(--shadow); }
+      .panel section { margin-top: 15px; }
+      .panel h2 { margin-top: 20px; }
+      .repo-banner { display: block; padding: clamp(16px, 3vw, 29px); }
+      .repo-banner h1 { font-size: clamp(32px, 5vw, 54px); }
+      .repo-banner a { display: inline-block; margin-bottom: 10px; }
+      .repo-banner p { margin-top: 6px; overflow-wrap: anywhere; }
+      .repo-section { margin-top: 20px; background: var(--paper); border: 1px solid var(--border); box-shadow: 3px 3px var(--shadow); }
+      .repo-toolbar, .section-bar { padding: 10px 12px; background: var(--inset); border-bottom: 1px solid var(--line); }
+      .repo-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+      .repo-toolbar a, .clone summary { color: var(--ink); background: var(--paper); border: 1px solid var(--border); padding: 5px 8px; }
+      .repo-toolbar a { text-decoration: none; }
+      .repo-toolbar a:hover, .clone summary:hover { background: var(--hover); }
+      .repo-toolbar select { min-width: 0; max-width: min(100%, 19rem); font: 13px var(--mono); }
+      .repo-toolbar .row { min-width: 0; }
+      .repo-path { padding: 8px 12px; border-bottom: 1px solid var(--line); }
+      .repo-empty, .file-body { padding: 10px 12px; }
+      .row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+      .mono, code, pre, .crumbs { font-family: var(--mono); overflow-wrap: anywhere; }
+      .clone { margin: 10px 12px; }
+      .clone summary { width: fit-content; cursor: pointer; }
+      .clone-urls { display: grid; gap: 8px; padding: 9px; margin-top: 8px; background: var(--inset); border: 1px solid var(--line); }
+      .clone-urls code { user-select: all; flex: 1; min-width: min(100%, 210px); font-size: 12px; }
+      pre { overflow: auto; padding: 10px; margin: 8px 0 0; background: var(--inset); border: 1px solid var(--line); font-size: 13px; }
+      .table-scroll { overflow-x: auto; }
       table { width: 100%; border-collapse: collapse; }
-      th, td { text-align: left; padding: .45rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
-      th { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 500; }
-      .clone { display: flex; flex-direction: column; gap: .15rem; }
-      .clone code { user-select: all; font-size: 12.5px; }
-      .row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
-      .pill { border: 1px solid var(--line); border-radius: 999px; padding: .05rem .5rem; font-size: 12px; color: var(--muted); }
-      .crumbs { display: flex; gap: .25rem; flex-wrap: wrap; font-family: ui-monospace, monospace; font-size: 13px; }
-      .err { color: #d9534f; }
-      .body { white-space: pre-wrap; max-width: 60rem; }
-      h1, h2 { font-size: 1.05rem; margin: 0; }
-      h2 { margin: 1.6rem 0 .5rem; font-size: .95rem; color: var(--muted); font-weight: 600; }
-      section { margin-top: 1rem; }
-      select { font: inherit; padding: .1rem .2rem; }
-      ul.commits { list-style: none; margin: 0; padding: 0; }
-      ul.commits li { padding: .35rem 0; border-bottom: 1px solid var(--line); display: flex; gap: .6rem; align-items: baseline; }
-      ul.commits .subject { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      ul.commits .hash { font-size: 12px; }
-      button { font: inherit; padding: .25rem .7rem; }
-      button.copy { font-size: 11px; padding: 0 .4rem; color: var(--muted); }
+      th, td { padding: .5rem .55rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+      th { background: var(--inset); font: 700 11px var(--mono); text-transform: uppercase; }
+      .pill { border: 1px solid var(--border); background: var(--inset); padding: 1px 5px; font: 12px var(--mono); }
+      .crumbs { display: flex; gap: 4px; flex-wrap: wrap; font-size: 13px; }
+      .err { color: var(--error); }
+      .body { white-space: pre-wrap; overflow-wrap: anywhere; }
+      .file-tree td:first-child { width: 38%; }
+      .file-tree tr:hover td { background: var(--hover); }
+      .file-tree tr:last-child td { border-bottom: 0; }
+      .file-link { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; font-family: var(--mono); }
+      .file-icon { width: 14px; height: 14px; flex: none; align-self: center; }
+      .file-icon.folder { color: light-dark(#7a57c2, #c9b9ff); }
+      .file-icon.file { color: var(--muted); }
+      .file-size { text-align: right; white-space: nowrap; }
+      .file-summary { font-size: 13px; }
+      th.file-summary { font-size: 11px; }
+      ul.commits { padding: 0; margin: 0; list-style: none; }
+      ul.commits li { display: flex; justify-content: space-between; align-items: baseline; gap: 6px 16px; padding: 8px 12px; }
+      ul.commits li + li { border-top: 1px solid var(--line); }
+      .subject { min-width: 0; }
+      .commit-meta { display: flex; flex-wrap: wrap; gap: 3px 9px; font-size: 12px; }
+      .hash { font-size: 12px; }
+      button, select {
+        color: var(--ink); background: var(--paper); border: 1px solid var(--border);
+        font: inherit; padding: 4px 9px; max-width: 100%;
+      }
+      button:not(:disabled) { cursor: pointer; }
+      button:hover:not(:disabled) { background: var(--hover); }
+      .copy { font: 12px var(--mono); }
+      @media (max-width: 800px) {
+        .shell { width: calc(100% - 36px); }
+        .pins { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+      }
+      @media (max-width: 520px) {
+        .shell { width: calc(100% - 26px); }
+        header { min-height: 56px; }
+        .hostname { display: none; }
+        .screen { grid-template-columns: minmax(0, 1fr) 100px; min-height: 90px; padding: 12px; }
+        .sprite-stage { height: 82px; }
+        .sprite { width: 60px; height: 60px; }
+        .repo-info { padding-inline: 8px; }
+        .file-tree td:first-child { width: auto; }
+        .file-summary { display: none; }
+        ul.commits li { flex-direction: column; }
+      }
     </style>
   </head>
   <body>
-    <header>
-      <a class="brand" href="#/">knot.keyruu.de</a>
-      <span class="muted">read-only repository browser</span>
+    <header class="shell">
+      <a class="brand" href="#/"><span class="brand-mark" aria-hidden="true">▦</span>tangled / keyruu</a>
+      <div class="header-tools">
+        <span class="hostname label muted">knot.keyruu.de</span>
+        <label class="theme-picker"><span class="label">Theme</span>
+          <select id="theme-picker">
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>
+      </div>
     </header>
-    <main id="app"><p class="muted">loading…</p></main>
+    <main class="shell" id="app"><p role="status">Loading…</p></main>
     <script>
       "use strict";
       const app = document.getElementById("app");
       const XRPC = "/xrpc/";
+
+      const themePicker = document.getElementById("theme-picker");
+      themePicker.value = document.documentElement.dataset.colorMode || "system";
+      themePicker.addEventListener("change", () => {
+        const mode = themePicker.value;
+        setColorMode(mode);
+        try {
+          if (mode === "system") localStorage.removeItem(themeStorageKey);
+          else localStorage.setItem(themeStorageKey, mode);
+        } catch {
+          // The switch still works for this page if storage is unavailable.
+        }
+      });
 
       const esc = (value) =>
         String(value).replace(
@@ -94,8 +264,29 @@
       const blobUrl = (repo, ref, path) =>
         XRPC + "org.tangled.git.getBlob?" + new URLSearchParams({ repo, ref, path }).toString();
 
-      // repo names live in the repo's own manifest record; the knot serves them
-      // for any hosted repo, so no appview lookup is needed
+      const profilePds = "https://pds.keyruu.de";
+      const profileDid = "did:plc:tslldt2xzl33vemmc7ikjtz7";
+      const pinThemes = ["dots", "scanlines", "grid", "diagonal"];
+      let profilePins;
+
+      async function loadProfilePins() {
+        const params = new URLSearchParams({
+          repo: profileDid, collection: "org.tangled.actor.profile", rkey: "self"
+        });
+        try {
+          const response = await fetch(`${profilePds}/xrpc/com.atproto.repo.getRecord?${params}`, {
+            credentials: "omit", signal: AbortSignal.timeout(3500)
+          });
+          if (!response.ok) return [];
+          const { value } = await response.json();
+          const pins = value?.pinnedRepositories;
+          return Array.isArray(pins) ? [...new Set(pins)] : [];
+        } catch {
+          // Profile lookup is optional; the local repo list must still work.
+          return [];
+        }
+      }
+
       async function manifestOf(did) {
         try {
           const { records } = await call("com.atproto.repo.listRecords", {
@@ -103,8 +294,8 @@
             collection: "org.tangled.repo.manifest",
             limit: 1
           });
-          const declaration = records[0]?.value?.declaration || {};
-          return { name: declaration.name, owner: declaration.owner };
+          const manifest = records[0]?.value;
+          return { name: manifest?.declaration?.name, description: manifest?.description };
         } catch {
           return {};
         }
@@ -112,53 +303,141 @@
 
       function cloneBlock(did) {
         const urls = [
-          `https://${location.hostname}/${did}`,
-          `ssh://git@knot.lab.keyruu.de:2222/${did}`
+          ["HTTPS", `https://knot.keyruu.de/${did}`],
+          ["SSH (LAN)", `ssh://git@knot.lab.keyruu.de:2222/${did}`]
         ];
-        return `<div class="clone">${urls
+        return `<details class="clone"><summary class="label">Clone</summary><div class="clone-urls">${urls
           .map(
-            (url) =>
-              `<div class="row"><code>${esc(url)}</code><button class="copy" data-copy="${esc(url)}">copy</button></div>`
-          )
-          .join("")}</div>`;
+            ([label, url]) => `<div class="row"><span class="label">${label}</span><code>${esc(url)}</code>
+              <button class="copy" aria-label="Copy ${label} clone URL" data-copy="${esc(url)}">Copy</button></div>`
+          ).join("")}</div></details>`;
       }
 
-      const repos = { items: [], cursor: null, started: false };
+      const repos = { items: [], cursor: null, ready: false, query: "" };
+      let loadingRepos;
 
-      async function loadMore() {
-        const params = { limit: 100 };
-        if (repos.cursor) params.cursor = repos.cursor;
-        const page = await call("com.atproto.sync.listRepos", params);
-        const items = await Promise.all(
-          page.repos.map(async (repo) => ({ did: repo.did, ...(await manifestOf(repo.did)) }))
-        );
-        repos.items.push(...items);
-        repos.cursor = page.cursor || null;
+      function loadMore() {
+        return loadingRepos ??= (async () => {
+          const params = { limit: 100 };
+          if (repos.cursor) params.cursor = repos.cursor;
+          const page = await call("com.atproto.sync.listRepos", params);
+          const items = await Promise.all(page.repos
+            .filter(({ did }) => did !== "did:web:knot.keyruu.de")
+            .map(async ({ did }) => ({ did, ...(await manifestOf(did)) })));
+          repos.items.push(...items);
+          repos.cursor = page.cursor || null;
+          repos.ready = true;
+        })().finally(() => { loadingRepos = undefined; });
+      }
+
+      function repoLink(repo, pin) {
+        const name = repo.name || repo.did;
+        const description = repo.description || "";
+        const sprite = pin ? `<span class="sprite-stage" data-theme="${esc(pin.theme || "dots")}" aria-hidden="true">
+          <span class="sprites">${pin.emojis.map((emoji) => `
+            <canvas class="sprite" width="25" height="25" data-emoji="${esc(emoji)}" hidden></canvas>
+            <span class="sprite-fallback">${esc(emoji)}</span>`).join("")}</span>
+        </span>` : "";
+        return `<li data-search="${esc(`${name} ${description} ${repo.did}`.toLowerCase())}">
+          <a class="${pin ? "repo-card" : "repo-row"}" href="#/r/${enc(repo.did)}">
+            ${sprite}<span class="repo-info">
+              <span class="repo-title"><strong class="repo-name">${esc(name)}</strong><span class="arrow" aria-hidden="true">↗</span></span>
+              ${description ? `<span class="repo-desc">${esc(description)}</span>` : ""}
+            </span>
+          </a>
+        </li>`;
+      }
+
+      // Rasterize at 25px and let CSS enlarge without smoothing.
+      function drawSprites() {
+        for (const canvas of app.querySelectorAll("canvas[data-emoji]")) {
+          try {
+            const ctx = canvas.getContext("2d");
+            if (!ctx) continue;
+            const glyph = canvas.dataset.emoji;
+            ctx.font = '22px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+            const m = ctx.measureText(glyph);
+            ctx.fillText(glyph, (25 + m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2,
+              (25 + m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+            const pixels = ctx.getImageData(0, 0, 25, 25);
+            for (let i = 0; i < pixels.data.length; i += 4) {
+              for (let c = 0; c < 3; c++) pixels.data[i + c] = Math.round(pixels.data[i + c] / 51) * 51;
+              pixels.data[i + 3] = pixels.data[i + 3] > 111 ? 255 : 0;
+            }
+            if (!pixels.data.some((value, i) => i % 4 === 3 && value)) continue;
+            ctx.putImageData(pixels, 0, 0);
+            canvas.hidden = false;
+          } catch {
+            // Keep the text emoji if canvas access is blocked.
+          }
+        }
       }
 
       async function viewRepos() {
-        if (!repos.started) {
-          repos.started = true;
-          await loadMore();
-        }
-        const rows = repos.items
-          .slice()
+        const [pins] = await Promise.all([
+          profilePins ??= loadProfilePins(),
+          repos.ready ? null : loadMore()
+        ]);
+        // Profile pins can point at other knots; only use DIDs from our public list.
+        const featured = pins.map((did) => repos.items.find((repo) => repo.did === did)).filter(Boolean);
+        const pinned = featured.map((repo, i) => repoLink(repo, {
+          emojis: repo.description?.match(/\p{RGI_Emoji}/gv)?.slice(0, 2) ?? ["📦"],
+          theme: pinThemes[i % pinThemes.length]
+        })).join("");
+        const rest = repos.items
+          .filter((repo) => !featured.includes(repo))
           .sort((a, b) => (a.name || a.did).localeCompare(b.name || b.did))
-          .map(
-            (repo) => `<tr>
-              <td>
-                <a href="#/r/${enc(repo.did)}">${esc(repo.name || repo.did)}</a>
-                ${repo.owner ? `<div class="muted mono">${esc(repo.owner)}</div>` : ""}
-              </td>
-              <td>${cloneBlock(repo.did)}</td>
-            </tr>`
-          )
-          .join("");
-        const list = repos.items.length
-          ? `<table><thead><tr><th>repository</th><th>clone</th></tr></thead><tbody>${rows}</tbody></table>`
-          : `<p class="muted">No repositories on this knot yet.</p>`;
-        const more = repos.cursor ? `<p><button data-more>load more</button></p>` : "";
-        return `<h1>repositories</h1><section>${list}${more}</section>`;
+          .map((repo) => repoLink(repo)).join("");
+        return `<div class="screen">
+          <h1 id="page-title">Repos</h1>
+          <svg class="screen-art" viewBox="0 0 280 140" aria-hidden="true" shape-rendering="crispEdges">
+            <defs><pattern id="dots" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="1" height="1" fill="#777386"/></pattern></defs>
+            <path d="M0 0h280v140H0z" fill="url(#dots)"/>
+            <path d="M22 30h4v5h5v4h-5v5h-4v-5h-5v-4h5zM246 98h4v5h5v4h-5v-4h-5z" fill="#c9b9ff"/>
+            <path d="M228 12h4v4h4v4h-4v4h-4v-4h-4v-4h4zM42 102h5v5h-5zM205 118h4v4h-4z" fill="#9fddc2"/>
+            <path d="M72 41h133v8h13v12h9v34h-8v10h-21V95h-28V85h-60v10H82v10H61V95h-8V61h9V49h10z" style="fill: light-dark(#121211, #b9b6ad)" transform="translate(5 6)"/>
+            <path d="M72 41h133v8h13v12h9v34h-8v10h-21V95h-28V85h-60v10H82v10H61V95h-8V61h9V49h10z" style="fill: light-dark(#d7d4d0, #35333c)"/>
+            <path d="M72 41h133v8H72zM62 49h10v12H62zM53 61h9v21h-9z" style="fill: light-dark(#f2f0e9, #5c5962)"/>
+            <path d="M171 85h48v10h-48zM199 95h20v10h-20zM61 95h21v10H61zM82 85h28v10H82zM218 61h9v34h-9z" style="fill: light-dark(#a09ba2, #23212a)"/>
+            <path d="M91 53h10v11h12v10h-12v11H91V74H79V64h12zM123 73h12v5h-12zM144 73h12v5h-12z" style="fill: light-dark(#35333c, #d7d4d0)"/>
+            <path d="M191 54h10v10h-10z" fill="#815ac6"/><path d="M179 65h10v10h-10z" fill="#388767"/>
+            <path d="M142 27h7v14h-7zM149 27h20v6h-20zM163 19h6v8h-6z" fill="#817d87"/>
+          </svg>
+        </div>
+        <div class="toolbar">
+          <p class="label muted" data-count role="status"></p>
+          <label class="search">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+              <circle cx="6.75" cy="6.75" r="4.25"/><path d="m9.75 9.75 3.75 3.75"/>
+            </svg>
+            <input data-search-input type="search" aria-label="Search repositories" placeholder="Search…" value="${esc(repos.query)}">
+          </label>
+        </div>
+        ${pinned ? `<ul class="pins" data-repo-group aria-label="Pinned repositories">${pinned}</ul>` : ""}
+        ${rest ? `<section class="listing" data-repo-group><h2>${pinned ? "More repos" : "Repositories"}</h2><ul class="catalogue">${rest}</ul></section>` : ""}
+        <p class="panel" data-empty hidden></p>
+        ${repos.cursor ? `<p class="more"><button data-more>Load more</button> <span class="err" data-more-error role="status"></span></p>` : ""}`;
+      }
+
+      function filterRepos(search) {
+        repos.query = search.value;
+        const query = repos.query.trim().toLowerCase();
+        let visible = 0;
+        for (const group of app.querySelectorAll("[data-repo-group]")) {
+          let matches = 0;
+          for (const item of group.querySelectorAll("[data-search]")) {
+            item.hidden = !item.dataset.search.includes(query);
+            if (!item.hidden) matches++;
+          }
+          group.hidden = matches === 0;
+          visible += matches;
+        }
+        const total = repos.items.length;
+        app.querySelector("[data-count]").textContent = query ? `${visible} of ${total} loaded`
+          : `${total} ${total === 1 ? "repo" : "repos"}${repos.cursor ? " loaded" : ""}`;
+        const empty = app.querySelector("[data-empty]");
+        empty.hidden = visible !== 0;
+        empty.textContent = query ? "No loaded repos match your search." : "No repositories on this Knot yet.";
       }
 
       const isDir = (mode) => mode.startsWith("004");
@@ -174,9 +453,11 @@
                 )
                 .join("")}</optgroup>`
             : "";
-        const options = group("branches", refs.branches) + group("tags", refs.tags);
+        const current = refs.branches.includes(ref) || refs.tags.includes(ref)
+          ? "" : `<option selected value="${esc(ref)}">${esc(ref)}</option>`;
+        const options = current + group("Branches", refs.branches) + group("Tags", refs.tags);
         const suffix = path ? "/" + path.split("/").map(enc).join("/") : "";
-        return `<select data-ref="${enc(did)}" data-suffix="${esc(suffix)}">${options}</select>`;
+        return `<select aria-label="Branch or tag" data-ref="${enc(did)}" data-suffix="${esc(suffix)}">${options}</select>`;
       }
 
       function crumbs(did, ref, path) {
@@ -187,7 +468,7 @@
           const label = index === parts.length - 1 ? part : `${part}/`;
           return `<a href="${target}">${esc(label)}</a>`;
         });
-        return `<div class="crumbs"><a href="${base}">${esc(ref)}</a>${links.length ? `/` : ""}${links.join("/")}</div>`;
+        return `<nav class="crumbs" aria-label="File path"><a href="${base}">Root</a>${links.map((link) => ` / ${link}`).join("")}</nav>`;
       }
 
       function treeTable(did, ref, path, entries) {
@@ -199,19 +480,20 @@
         const rows = sorted
           .map((entry) => {
             const label = isSubmodule(entry.mode)
-              ? `${esc(entry.name)} <span class="pill">submodule</span>`
+              ? `${esc(entry.name)} <span class="pill">Submodule</span>`
               : `<a href="${prefix}/${enc(entry.name)}">${esc(entry.name)}</a>`;
+            const folder = isDir(entry.mode) || isSubmodule(entry.mode);
+            const icon = folder ? "M1 4h6v2h8v8H1z" : "M3 1h6v4h4v10H3z M9 1l4 4";
             return `<tr>
-              <td>${label}</td>
-              <td class="muted mono">${esc(entry.mode)}</td>
-              <td class="muted">${isDir(entry.mode) ? "" : bytes(entry.size)}</td>
-              <td class="muted">${esc((entry.lastCommit?.message || "").split("\n")[0])}</td>
+              <td><span class="file-link"><svg class="file-icon ${folder ? "folder" : "file"}" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="${icon}"/></svg>${label}</span></td>
+              <td class="file-summary muted">${esc((entry.lastCommit?.message || "").split("\n")[0])}</td>
+              <td class="file-size muted mono">${isDir(entry.mode) || isSubmodule(entry.mode) ? "" : bytes(entry.size)}</td>
             </tr>`;
           })
           .join("");
         return rows
-          ? `<table><thead><tr><th>name</th><th>mode</th><th>size</th><th>last commit</th></tr></thead><tbody>${rows}</tbody></table>`
-          : `<p class="muted">empty directory</p>`;
+          ? `<table class="file-tree"><thead><tr><th scope="col">Name</th><th scope="col" class="file-summary">Last commit</th><th scope="col" class="file-size">Size</th></tr></thead><tbody>${rows}</tbody></table>`
+          : `<p class="repo-empty muted">This directory is empty.</p>`;
       }
 
       async function fileBody(repo, ref, path) {
@@ -236,19 +518,18 @@
       }
 
       function commitList(commits) {
-        if (!commits.length) return `<p class="muted">no commits</p>`;
+        if (!commits.length) return `<p class="repo-empty muted">No commits to show.</p>`;
         return `<ul class="commits">${commits
           .map(
             (commit) => `<li>
-              <span class="subject mono" title="${esc(commit.message)}">${esc(
-                commit.message.split("\n")[0]
-              )}</span>
-              <span class="muted">${esc(commit.author?.name || "")}</span>
-              <span class="muted mono">${esc(when(commit.committer?.when || commit.author?.when))}</span>
-              <span class="muted mono hash">${esc(commit.hash.slice(0, 8))}</span>
+              <span class="subject mono" title="${esc(commit.message)}">${esc(commit.message.split("\n")[0])}</span>
+              <span class="commit-meta muted">
+                <span>${esc(commit.author?.name || "")}</span>
+                <span class="mono">${esc(when(commit.committer?.when || commit.author?.when))}</span>
+                <code class="hash">${esc(commit.hash.slice(0, 8))}</code>
+              </span>
             </li>`
-          )
-          .join("")}</ul>`;
+          ).join("")}</ul>`;
       }
 
       async function viewRepo(segments) {
@@ -279,16 +560,24 @@
           call("org.tangled.git.listCommits", commitsParams).catch(() => ({ commits: [] }))
         ]);
 
-        const counts = `<span class="pill">${refs.branches.length} branches</span>` +
-          (refs.tags.length ? `<span class="pill">${refs.tags.length} tags</span>` : "") +
-          `<a href="#/p/${enc(repo)}">pulls</a>`;
-        return `<div class="row"><h1>${esc(manifest.name || repo)}</h1>${counts}</div>
-          <p class="muted mono">${esc(repo)}</p>
-          <section>${cloneBlock(repo)}</section>
-          <section class="row">${refPicker(repo, ref, refs, path)}${crumbs(repo, ref, path)}</section>
-          <section>${body}</section>
-          <h2>recent commits</h2>
-          <section>${commitList(commitsOut.commits)}</section>`;
+        return `<div class="screen repo-banner">
+          <a href="#/" class="label">← Repos</a>
+          <h1>${esc(manifest.name || repo)}</h1>
+          ${manifest.description ? `<p>${esc(manifest.description)}</p>` : ""}
+        </div>
+        <section class="repo-section" aria-labelledby="files-heading">
+          <div class="repo-toolbar">
+            <div class="row"><h2 id="files-heading">Files</h2>${refPicker(repo, ref, refs, path)}</div>
+            <a class="label" href="#/p/${enc(repo)}">Pull requests</a>
+          </div>
+          ${cloneBlock(repo)}
+          <div class="repo-path">${crumbs(repo, ref, path)}</div>
+          <div class="${isDir(mode) ? "table-scroll" : "file-body"}">${body}</div>
+        </section>
+        <section class="repo-section" aria-labelledby="commits-heading">
+          <div class="section-bar"><h2 id="commits-heading">Recent commits</h2></div>
+          ${commitList(commitsOut.commits)}
+        </section>`;
       }
 
       const textOf = (value) => (typeof value === "string" ? value : value?.text || "");
@@ -354,7 +643,7 @@
           : `<p class="muted">no pull requests</p>`;
         return `<div class="row"><h1>${esc(manifest.name || repo)}</h1><a href="#/r/${enc(repo)}">files</a></div>
           <p class="muted mono">${esc(repo)}</p>
-          <section>${list}</section>`;
+          <section class="table-scroll">${list}</section>`;
       }
 
       async function viewPull(repo, rkey) {
@@ -388,7 +677,7 @@
           <section class="row"><a href="#/p/${enc(repo)}">all pulls</a><a href="#/r/${enc(repo)}">files</a><a href="#/r/${enc(repo)}/${enc(head)}">browse head</a></section>
           ${body ? `<section><div class="body">${esc(body)}</div></section>` : ""}
           <h2>patches (${mine.length})</h2>
-          <section><table><thead><tr><th>pushed</th><th>base</th><th>head</th><th>source</th></tr></thead><tbody>${patchRows}</tbody></table></section>`;
+          <section class="table-scroll"><table><thead><tr><th>pushed</th><th>base</th><th>head</th><th>source</th></tr></thead><tbody>${patchRows}</tbody></table></section>`;
       }
 
       let generation = 0;
@@ -396,21 +685,32 @@
       async function route() {
         const mine = ++generation;
         const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
-        app.innerHTML = `<p class="muted">loading…</p>`;
+        app.innerHTML = `<p class="muted" role="status">Loading…</p>`;
         try {
           let html;
-          if (parts[0] === "p" && parts.length > 2) html = await viewPull(dec(parts[1]), dec(parts[2]));
-          else if (parts[0] === "p" && parts.length > 1) html = await viewPulls(dec(parts[1]));
+          const isPull = parts[0] === "p" && parts.length > 1;
+          if (isPull && parts.length > 2) html = await viewPull(dec(parts[1]), dec(parts[2]));
+          else if (isPull) html = await viewPulls(dec(parts[1]));
           else if (parts[0] === "r" && parts.length > 1) html = await viewRepo(parts.slice(1));
           else html = await viewRepos();
           if (mine !== generation) return;
-          app.innerHTML = html;
-          app.querySelector("button[data-more]")?.addEventListener("click", async (event) => {
-            event.target.disabled = true;
+          app.innerHTML = isPull ? `<div class="panel"><a href="#/" class="label">← Repos</a>${html}</div>` : html;
+          const search = app.querySelector("[data-search-input]");
+          if (search) {
+            search.addEventListener("input", () => filterRepos(search));
+            filterRepos(search);
+            drawSprites();
+          }
+          app.querySelector("button[data-more]")?.addEventListener("click", async ({ currentTarget: button }) => {
+            button.disabled = true;
+            app.querySelector("[data-more-error]").textContent = "";
             try {
               await loadMore();
-            } finally {
-              route();
+              if (mine === generation) await route();
+            } catch (error) {
+              if (mine !== generation) return;
+              app.querySelector("[data-more-error]").textContent = error.message;
+              button.disabled = false;
             }
           });
           app.querySelector("select[data-ref]")?.addEventListener("change", (event) => {
@@ -418,7 +718,9 @@
           });
         } catch (error) {
           if (mine !== generation) return;
-          app.innerHTML = `<p class="err">${esc(error.message)}</p>`;
+          app.innerHTML = `<div class="panel"><p class="err" role="alert">${esc(error.message)}</p>
+            <button type="button">Retry</button></div>`;
+          app.querySelector("button").addEventListener("click", route);
         }
       }
 
