@@ -140,7 +140,6 @@
 
             # behind shard's caddy; gotify publishes 127.0.0.1:8080
             listen_addr = "127.0.0.1:${toString port}";
-            # cockpit listens on 9090
             metrics_listen_addr = "127.0.0.1:9091";
 
             prefixes = {

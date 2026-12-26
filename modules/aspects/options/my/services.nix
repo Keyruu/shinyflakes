@@ -77,8 +77,8 @@
                         (e.g. `"https://x.example"` or `"ws://x.example"`).
 
                         When `null`, consumers may derive their own default
-                        from `domain` (e.g. cockpit defaults to https/wss
-                        URLs built from `domain`). Set explicitly for
+                        from `domain` (e.g. https/wss URLs built from
+                        `domain`). Set explicitly for
                         mesh-direct or other non-HTTPS deployments.
                       '';
                     };

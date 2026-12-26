@@ -17,7 +17,6 @@
       den.aspects.server.monitoring
 
       # Services
-      den.aspects.services.cockpit
       den.aspects.services.copyparty
       den.aspects.services.glance
       den.aspects.services.harmonia

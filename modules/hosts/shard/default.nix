@@ -30,7 +30,6 @@
       den.aspects.server.frp
       den.aspects.server.edge-protection
       den.aspects.server.blog-redirects
-      den.aspects.services.cockpit
 
       # Stacks running on shard.
       den.aspects.services.gotify
