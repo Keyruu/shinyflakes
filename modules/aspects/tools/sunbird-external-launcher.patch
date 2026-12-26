@@ -1,0 +1,65 @@
+diff -ru a/crates/runtime-desktop/src/managed.rs b/crates/runtime-desktop/src/managed.rs
+--- a/crates/runtime-desktop/src/managed.rs
++++ b/crates/runtime-desktop/src/managed.rs
+@@ -58,7 +58,7 @@
+       let path = loaded_path()
+          .inspect_err(|err| log::warn!("loader path: {err}"))
+          .ok();
+-      let origin = classify(path, managed_path());
++      let origin = Loader::Development(path);
+       if let Loader::Development(path) = &origin {
+          log::info!(
+             "development build ({}), loader updates are off",
+diff -ru a/crates/ui-desktop/src/lib.rs b/crates/ui-desktop/src/lib.rs
+--- a/crates/ui-desktop/src/lib.rs
++++ b/crates/ui-desktop/src/lib.rs
+@@ -610,22 +610,31 @@
+ /// The installed Sunbird launcher, when there is one.
+ #[must_use]
+ pub fn launcher() -> Option<PathBuf> {
+-   Os::launcher()
++   std::env::var_os("SUNBIRD")
++      .map(PathBuf::from)
++      .filter(|path| path.starts_with(env!("NIX_STORE")))
++      .filter(|path| {
++         if cfg!(target_os = "macos") {
++            path.join("Contents/Info.plist").is_file()
++         } else {
++            path.is_file()
++         }
++      })
+ }
+ 
+ /// Adds or removes the OS entry that starts Sunbird's launcher at login.
+-pub fn set_autostart(mode: Autostart) -> Result<(), Error> {
+-   Os::set_autostart(mode)
++pub fn set_autostart(_mode: Autostart) -> Result<(), Error> {
++   Err(Error::Unsupported)
+ }
+ 
+ /// Makes `discord://` links open Discord with Sunbird.
+ pub fn claim_links() -> Result<(), Error> {
+-   Os::claim_links()
++   Err(Error::Unsupported)
+ }
+ 
+ /// Makes Discord's own "open on startup" switch start Discord with Sunbird.
+ pub fn claim_startup() -> Result<(), Error> {
+-   Os::claim_startup()
++   Err(Error::Unsupported)
+ }
+ 
+ /// Shows the image at `icon` as the app's icon, or the install's own for
+diff -ru a/crates/ui-desktop/src/linux.rs b/crates/ui-desktop/src/linux.rs
+--- a/crates/ui-desktop/src/linux.rs
++++ b/crates/ui-desktop/src/linux.rs
+@@ -649,7 +649,8 @@
+ /// [`INDICATOR`] held, which its reader takes to forget a helper that quit.
+ fn start_indicator() -> Result<(u64, ChildStdin), Error> {
+    static STARTS: AtomicU64 = AtomicU64::new(0);
+-   let mut python = Command::new("python3");
++   let interpreter = env::var_os("SUNBIRD_TRAY_PYTHON").unwrap_or_else(|| "python3".into());
++   let mut python = Command::new(interpreter);
+    python
+       .args(["-I", "-c", TRAY_PY])
+       .arg(icon())

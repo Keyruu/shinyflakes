@@ -10,7 +10,7 @@
       ])
     ];
 
-    homeManager = {
+    homeManager = { lib, options, ... }: {
       imports = [ inputs.nixcord.homeModules.nixcord ];
 
       programs.nixcord = {
@@ -18,6 +18,21 @@
         discord.phoenix = {
           enable = true;
           clientMod = "sunbird";
+          # nixcord's external-launcher.patch no longer applies to this sunbird
+          # rev (upstream added set_app_icon below claim_startup). Carry a
+          # rebased copy only for this rev; warns and falls back once nixcord
+          # moves sunbird on.
+          sunbird.package =
+            let
+              upstream = options.programs.nixcord.discord.phoenix.sunbird.package.default;
+              brokenRev = "f4466b340b33699de92cbc9cebd42558ae84b85d";
+            in
+            if upstream.src.rev == brokenRev then
+              upstream.overrideAttrs (old: {
+                patches = [ ./sunbird-external-launcher.patch ] ++ lib.drop 1 old.patches;
+              })
+            else
+              lib.warn "sunbird moved past ${brokenRev}; drop the patch override in modules/aspects/tools/discord.nix" upstream;
         };
         config.plugins.sunbird = {
           call-timer.enable = true;
