@@ -233,12 +233,16 @@
 
       # Public and read-only for anonymous visitors: shard's caddy reaches the
       # socket over the mesh, and tack keeps using loopback.
-      systemd.sockets.nixbot.listenStreams = lib.mkForce [
-        "127.0.0.1:${toString my.port}"
-        "${config.services.mesh.ip}:${toString my.port}"
-      ];
-      # the mesh address may not exist yet when sockets start at boot
-      systemd.sockets.nixbot.socketConfig.FreeBind = true;
+      # Upstream listens on the bare port (all addresses) via socketConfig;
+      # replace that rather than adding listenStreams, which would collide.
+      systemd.sockets.nixbot.socketConfig = {
+        ListenStream = lib.mkForce [
+          "127.0.0.1:${toString my.port}"
+          "${config.services.mesh.ip}:${toString my.port}"
+        ];
+        # the mesh address may not exist yet when sockets start at boot
+        FreeBind = true;
+      };
       networking.firewall.allowedTCPPorts = [ my.port ];
 
       services.my.nixbot = {
