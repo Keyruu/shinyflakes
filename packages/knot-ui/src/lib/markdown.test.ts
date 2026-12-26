@@ -28,6 +28,7 @@ describe("repo-relative URLs", () => {
     expect(html).toContain('data-repo-path="logo.svg"');
     expect(html).not.toMatch(/src="img\/a\.png"|src="\.\.\/logo\.svg"/);
     expect(html).toContain('src="https://example.com/b.png"');
+    expect(html).toContain('referrerpolicy="no-referrer"');
   });
 
   it("turns relative links into in-app routes and leaves outside links in new tabs", () => {

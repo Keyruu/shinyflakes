@@ -55,6 +55,8 @@ DOMPurify.addHook("afterSanitizeAttributes", (node) => {
       node.removeAttribute("src");
     }
     node.setAttribute("loading", "lazy");
+    // sites with hotlink protection reject image requests whose Referer is this knot
+    node.setAttribute("referrerpolicy", "no-referrer");
   }
   // <picture> sources with repo-relative srcsets can't be loaded; the <img> fallback is
   if (node.tagName === "SOURCE" && base && !NOT_RELATIVE.test(node.getAttribute("srcset") || "https:")) {
