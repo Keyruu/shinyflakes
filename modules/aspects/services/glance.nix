@@ -209,11 +209,6 @@
                         title = "Monitoring";
                         sites = [
                           {
-                            title = "Cockpit";
-                            url = "https://glass.lab.keyruu.de";
-                            icon = "si:red-hat";
-                          }
-                          {
                             title = "Grafana";
                             url = "https://monitoring.lab.keyruu.de";
                             icon = "si:grafana";
@@ -231,12 +226,6 @@
                           {
                             title = "Admin";
                             links = [
-                              {
-                                title = "Cockpit";
-                                url = "https://glass.lab.keyruu.de";
-                                icon = "si:red-hat";
-                                same-tab = false;
-                              }
                               {
                                 title = "Grafana";
                                 url = "https://monitoring.lab.keyruu.de";
