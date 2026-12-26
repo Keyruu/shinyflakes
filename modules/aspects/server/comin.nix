@@ -61,7 +61,7 @@
         };
 
         services.comin = {
-          fetcher.manifest.cacheUrl = "https://${cacheHost}";
+          fetcher.manifest.cacheUrl = "https://${cacheHost}:7443";
           postBuildCommand = "${comin-notify}/bin/comin-notify";
           postDeploymentCommand = "${comin-notify}/bin/comin-notify";
         };

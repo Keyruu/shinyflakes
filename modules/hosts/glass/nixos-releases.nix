@@ -7,18 +7,6 @@
       hostname = "deploy-cache.lab.keyruu.de";
       port = 7443;
       releaseDir = "/var/lib/nixos-releases";
-      cache = {
-        serverName = hostname;
-        onlySSL = true;
-        useACMEHost = "lab.keyruu.de";
-        locations."~ ^/releases/([a-z0-9][a-z0-9-]*[.]json)$" = {
-          alias = "${releaseDir}/manifests/$1";
-          extraConfig = ''
-            add_header Cache-Control "no-store" always;
-          '';
-        };
-        locations."/".proxyPass = "http://${config.services.harmonia.cache.settings.bind}";
-      };
     in
     {
       users.groups.nixos-releases = { };
@@ -29,17 +17,12 @@
         "a+ ${releaseDir} - - - - u:${config.services.nginx.user}:--x"
         "a+ ${releaseDir}/manifests - - - - u:${config.services.nginx.user}:--x"
       ];
-      # CI must verify releases on the existing mesh endpoint during rollout.
-      services.nginx.virtualHosts.${hostname} = cache // {
-        extraConfig = ''
-          if ($server_addr != ${mesh.ip}) { return 403; }
-          allow 10.67.0.1;
-          allow ${mesh.ip};
-          deny all;
-        '';
-      };
-
-      services.nginx.virtualHosts."${hostname}:${toString port}" = cache // {
+      # Servers reach this over the mesh, workstations over the tailnet; the
+      # firewall rules below keep it off every other interface.
+      services.nginx.virtualHosts."${hostname}:${toString port}" = {
+        serverName = hostname;
+        onlySSL = true;
+        useACMEHost = "lab.keyruu.de";
         listen = [
           {
             addr = "0.0.0.0";
@@ -47,6 +30,13 @@
             ssl = true;
           }
         ];
+        locations."~ ^/releases/([a-z0-9][a-z0-9-]*[.]json)$" = {
+          alias = "${releaseDir}/manifests/$1";
+          extraConfig = ''
+            add_header Cache-Control "no-store" always;
+          '';
+        };
+        locations."/".proxyPass = "http://${config.services.harmonia.cache.settings.bind}";
       };
 
       networking.firewall.interfaces = {
