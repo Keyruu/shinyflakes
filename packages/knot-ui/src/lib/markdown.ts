@@ -1,20 +1,73 @@
 // READMEs and pull request bodies are untrusted markdown: marked renders it
 // and DOMPurify strips anything that could run script before it is inserted.
+//
+// Relative links and images point into the repository, not at this site, so
+// they're rewritten against the file's repo, ref and folder: links become
+// in-app routes, and images get a `data-repo-path` that Markdown.svelte loads
+// through the knot (with the viewer's token for private repos).
 
 import DOMPurify from "dompurify";
 import { Marked } from "marked";
+import { enc, pathSuffix } from "./format.ts";
 
 const marked = new Marked({ gfm: true, breaks: false, async: false });
 
+/** Where a markdown document lives, so relative URLs can be resolved. */
+export interface MarkdownBase {
+  repo: string;
+  ref: string;
+  /** the folder of the markdown file, "" for the repo root */
+  dir: string;
+}
+
+// a scheme (https:, mailto:, data:…), protocol-relative or fragment-only URL
+const NOT_RELATIVE = /^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i;
+
+/** Resolves `href` against `dir` to a repo path; a leading "/" means the repo root. */
+export function resolveRepoPath(dir: string, href: string): string {
+  const url = new URL(href, `https://repo.invalid/${dir ? `${dir}/` : ""}`);
+  return decodeURIComponent(url.pathname).replace(/^\/+/, "");
+}
+
+// set for the duration of one synchronous sanitize call
+let base: MarkdownBase | null = null;
+
 DOMPurify.addHook("afterSanitizeAttributes", (node) => {
-  // links leave the page; never hand them our window
   if (node.tagName === "A" && node.getAttribute("href")) {
+    const href = node.getAttribute("href")!;
+    if (base && !NOT_RELATIVE.test(href)) {
+      node.setAttribute("href", `#/r/${enc(base.repo)}/${enc(base.ref)}${pathSuffix(resolveRepoPath(base.dir, href))}`);
+      return;
+    }
+    // in-page anchors would fight the hash router; outside links leave the page
+    if (href.startsWith("#")) {
+      node.removeAttribute("href");
+      return;
+    }
     node.setAttribute("target", "_blank");
     node.setAttribute("rel", "noopener noreferrer");
   }
+  if (node.tagName === "IMG") {
+    const src = node.getAttribute("src");
+    if (src && base && !NOT_RELATIVE.test(src)) {
+      node.setAttribute("data-repo-path", resolveRepoPath(base.dir, src));
+      // the browser would otherwise request it from this site and 404
+      node.removeAttribute("src");
+    }
+    node.setAttribute("loading", "lazy");
+  }
+  // <picture> sources with repo-relative srcsets can't be loaded; the <img> fallback is
+  if (node.tagName === "SOURCE" && base && !NOT_RELATIVE.test(node.getAttribute("srcset") || "https:")) {
+    node.remove();
+  }
 });
 
-export function renderMarkdown(source: string): string {
+export function renderMarkdown(source: string, where?: MarkdownBase): string {
   const html = marked.parse(source) as string;
-  return DOMPurify.sanitize(html, { USE_PROFILES: { html: true } });
+  base = where ?? null;
+  try {
+    return DOMPurify.sanitize(html, { USE_PROFILES: { html: true } });
+  } finally {
+    base = null;
+  }
 }

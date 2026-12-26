@@ -58,7 +58,7 @@
 {#if page.readme}
   <section class="repo-section" aria-labelledby="readme-heading">
     <div class="section-bar"><h2 id="readme-heading">{page.readme.path.split("/").pop()}</h2></div>
-    <div class="readme"><Markdown source={page.readme.text} /></div>
+    <div class="readme"><Markdown source={page.readme.text} base={{ repo: page.repo, ref: page.ref, dir: page.readme.path.split("/").slice(0, -1).join("/") }} /></div>
   </section>
 {/if}
 <section class="repo-section" aria-labelledby="commits-heading">
