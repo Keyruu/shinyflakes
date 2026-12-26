@@ -45,9 +45,9 @@
     <div class="row">
       {#if owner}<a class="label" href="#/a/{enc(page.repo)}">Access</a>{/if}
       <a class="label" href="#/p/{enc(page.repo)}">Pull requests</a>
+      <CloneBlock did={page.repo} />
     </div>
   </div>
-  <CloneBlock did={page.repo} />
   <div class="repo-path"><Crumbs repo={page.repo} gitRef={page.ref} path={page.path} /></div>
   {#if page.dir}
     <div class="table-scroll"><TreeTable repo={page.repo} gitRef={page.ref} path={page.path} entries={page.entries} /></div>
