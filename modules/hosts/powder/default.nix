@@ -105,6 +105,7 @@
       };
     homeManager =
       {
+        lib,
         pkgs,
         inputs',
         self',
@@ -112,7 +113,12 @@
       }:
       {
         home.packages = with pkgs; [
-          proton-vpn
+          # The Python project is proton-vpn-gtk-app, so the metadata check
+          # fails. Drop once https://github.com/NixOS/nixpkgs/pull/607213 lands.
+          (lib.warnIf (proton-vpn.dontCheckPythonMetadata or false)
+            "nixpkgs disables proton-vpn's metadata check now; drop the override in modules/hosts/powder/default.nix"
+            (proton-vpn.overrideAttrs { dontCheckPythonMetadata = true; })
+          )
           (google-cloud-sdk.withExtraComponents [ google-cloud-sdk.components.gke-gcloud-auth-plugin ])
           inputs'.dash0-cli.packages.default
           inputs'.llm-agents.packages.orca
