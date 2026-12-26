@@ -51,9 +51,12 @@
               internal;
               js_content tailnet.check;
             '';
+            # proxyPass (not extraConfig) so nixpkgs includes the recommended
+            # proxy headers here; gixy rejects nested proxy_set_header that
+            # silently drops the inherited ones.
+            "= /_tailnet_identity".proxyPass = "http://unix:${config.services.tailscaleAuth.socketPath}";
             "= /_tailnet_identity".extraConfig = ''
               internal;
-              proxy_pass http://unix:${config.services.tailscaleAuth.socketPath};
               proxy_pass_request_headers off;
               proxy_pass_request_body off;
               proxy_set_header Content-Length "";

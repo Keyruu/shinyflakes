@@ -1,7 +1,7 @@
 { ... }:
 {
   den.aspects.server.nginx = {
-    nixos = { config, ... }: {
+    nixos = { config, lib, ... }: {
       security.acme = {
         acceptTerms = true;
         defaults.email = "me@keyruu.de";
@@ -13,7 +13,10 @@
         recommendedOptimisation = true;
         recommendedProxySettings = true;
         recommendedTlsSettings = true;
-        resolver.addresses = config.networking.nameservers;
+        # Only local resolvers: gixy rejects public ones (cache poisoning).
+        resolver.addresses = lib.filter (
+          ns: lib.any (prefix: lib.hasPrefix prefix ns) [ "10." "192.168." "127." "::1" "fd" ]
+        ) config.networking.nameservers;
       };
 
       networking.firewall.allowedTCPPorts = [
