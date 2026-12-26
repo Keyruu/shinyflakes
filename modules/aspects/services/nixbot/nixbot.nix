@@ -52,19 +52,18 @@
             ln -s ${config.nix.package}/bin/nix-eval-jobs $out/bin/nix-eval-jobs
           '';
 
-      releaseHosts = lib.filter (name: name != "powder") (lib.attrNames inputs.self.nixosConfigurations);
       publish = pkgs.writeShellApplication {
         name = "nixbot-publish-release";
         runtimeInputs = [ self'.packages.publish-nixos-release ];
         text = ''
-          attr=$1 project=$2 branch=$3 default_branch=$4 pr=$5
+          attr=$1 project=$2 branch=$3 default_branch=$4 pr=$5 out=$6 revision=$7
           host=''${attr##*.}
-          if [[ $project != shinyflakes || -n $pr || $branch != "$default_branch" ]]; then
+          # Host toplevels are checks.<system>.<host> (see modules/checks.nix).
+          if [[ $project != shinyflakes || -n $pr || $branch != "$default_branch" ||
+            $attr != checks.* || $host == public-cache ]]; then
             exit 0
           fi
-          hosts=" ${toString releaseHosts} "
-          [[ $hosts == *" $host "* ]] || exit 0
-          exec publish-nixos-release "$host" ${releaseDir}
+          exec publish-nixos-release "$host" "$out" "$revision" ${releaseDir}
         '';
       };
 
@@ -152,9 +151,9 @@
           repositories.shinyflakes.url = "https://${knot.hostname}/keyruu.de/shinyflakes";
         };
 
-        # Comin releases: after a host toplevel builds on main, the existing
-        # publisher rebuilds it from the worktree (a cache hit), checks main's
-        # tip on the knot, and replaces the host's manifest when it changed.
+        # Comin releases: after a host toplevel builds on main, the publisher
+        # roots nixbot's out path and replaces the host's manifest when it
+        # changed and the revision descends from the live one.
         postBuildSteps =
           let
             prop = name: inputs.nixbot.lib.interpolate "%(prop:${name})s";
@@ -169,7 +168,7 @@
           [
             {
               name = "publish-release";
-              command = [ (lib.getExe publish) ] ++ buildProps;
+              command = [ (lib.getExe publish) ] ++ buildProps ++ map prop [ "out_path" "revision" ];
             }
             {
               name = "publish-packages";

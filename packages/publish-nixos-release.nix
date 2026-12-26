@@ -1,11 +1,10 @@
 { pkgs, ... }:
 pkgs.writeShellApplication {
   name = "publish-nixos-release";
-  # Keep the caller's Nix on PATH so the Glass runner uses iets.
+  # nix-store comes from the caller's PATH (glass's iets).
   runtimeInputs = with pkgs; [
     coreutils
     gitMinimal
-    gnugrep
     jq
     util-linux
   ];

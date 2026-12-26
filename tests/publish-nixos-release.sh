@@ -5,36 +5,13 @@ publisher=$(realpath "$(dirname "$0")/../packages/publish-nixos-release.sh")
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 release=$work/releases
-mkdir -p "$work/bin" "$release/manifests"
+mkdir -p "$release/manifests"
 
-# Stub the build and HTTPS verification, but register real Nix GC roots.
-cat > "$work/bin/nix" <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-case $1 in
-  build)
-    [[ $3 == --out-link && $6 == ".?submodules=1#nixosConfigurations.$TARGET.config.system.build.toplevel" ]]
-    [[ ${BUILD_FAIL:-} != 1 ]]
-    nix-store --realise --add-root "$4" "$OUTPUT" >/dev/null
-    if [[ -n ${ADVANCE:-} ]]; then git push -q origin "$ADVANCE:refs/heads/main"; fi
-    printf '%s\n' "$OUTPUT"
-    ;;
-  store)
-    [[ $2 == verify && $4 == https://cache.test && ${VERIFY_FAIL:-} != 1 ]]
-    ;;
-  *) exit 1 ;;
-esac
-EOF
-chmod +x "$work/bin/nix"
-export PATH="$work/bin:$PATH"
-
-git init -q --bare --initial-branch main "$work/origin"
 git init -q --initial-branch main "$work/repo"
 cd "$work/repo"
 git config user.name Fixture
 git config user.email fixture@example.test
 git config commit.gpgsign false
-git remote add origin "$work/origin"
 
 commit() {
   git commit --allow-empty -qm "$1"
@@ -49,8 +26,9 @@ fixture() {
   nix-store --add "$path"
 }
 
+# publish OUT REVISION [HOST]
 publish() {
-  TARGET=${1:-shard} bash "$publisher" "${1:-shard}" "$release" https://cache.test
+  bash "$publisher" "${3:-shard}" "$1" "$2" "$release"
 }
 
 check_manifest() {
@@ -61,42 +39,55 @@ check_manifest() {
   test "$(readlink "$release/roots/$host/$1")" = "$2"
 }
 
+roots() {
+  find "$release/roots/${1:-shard}" -maxdepth 1 -type l | wc -l
+}
+
 a=$(commit A)
-git push -q origin HEAD:refs/heads/main
 out_a=$(fixture a)
-OUTPUT=$out_a publish
+publish "$out_a" "$a"
+check_manifest "$a" "$out_a"
+
+# Bad arguments: wrong host in the out path, short revision.
+if publish "$(fixture a crystal)" "$a"; then exit 1; fi
+if publish "$out_a" "${a:0:12}"; then exit 1; fi
 check_manifest "$a" "$out_a"
 
 b=$(commit B)
-OUTPUT= BUILD_FAIL=1 publish
-check_manifest "$a" "$out_a"
-git push -q origin HEAD:refs/heads/main
 out_b=$(fixture b)
-if OUTPUT=$out_b BUILD_FAIL=1 publish; then exit 1; fi
-if OUTPUT=$out_b VERIFY_FAIL=1 publish; then exit 1; fi
-check_manifest "$a" "$out_a"
-test ! -L "$release/roots/shard/$b"
-OUTPUT=$out_b publish
+publish "$out_b" "$b"
 check_manifest "$b" "$out_b"
 out_crystal=$(fixture b crystal)
-OUTPUT=$out_crystal publish crystal
+publish "$out_crystal" "$b" crystal
 check_manifest "$b" "$out_crystal" crystal
 
-after_b=$(commit C)
-git push -q origin HEAD:refs/heads/main
-d=$(commit D)
-git checkout -q --detach "$after_b"
-OUTPUT=$(fixture c) ADVANCE=$d publish
+# Out of order: a's build finishing late must not roll shard back.
+publish "$(fixture late)" "$a"
 check_manifest "$b" "$out_b"
-test ! -L "$release/roots/shard/$after_b"
 
-git checkout -q --detach "$d"
+# Diverged history (force-push): skipped, not an error.
+git checkout -q --detach "$a"
+side=$(commit side)
+publish "$(fixture side)" "$side"
+check_manifest "$b" "$out_b"
+git checkout -q main
+
+# Unchanged system on a newer revision keeps the manifest.
+c=$(commit C)
+publish "$out_b" "$c"
+check_manifest "$b" "$out_b"
+test ! -L "$release/roots/shard/$c"
+
+# Already published: a retry is a no-op.
+publish "$out_b" "$b"
+check_manifest "$b" "$out_b"
+
+d=$(commit D)
 out_d=$(fixture d)
-OUTPUT=$out_d publish
-OUTPUT= BUILD_FAIL=1 publish
+publish "$out_d" "$d"
 check_manifest "$d" "$out_d"
 test ! -L "$release/roots/shard/$a"
 test -L "$release/roots/shard/$b"
-test "$(find "$release/roots/shard" -maxdepth 1 -type l | wc -l)" -eq 2
+test "$(roots)" -eq 2
 check_manifest "$b" "$out_crystal" crystal
-printf 'Passed: publish, branch skip, failures, stale build, retry, and independent host retention.\n'
+printf 'Passed: publish, bad args, out of order, diverged, unchanged, retry, and independent host retention.\n'
