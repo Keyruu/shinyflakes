@@ -1,19 +1,27 @@
 <script lang="ts">
-  import { Collapsible } from "bits-ui";
+  import { Popover } from "bits-ui";
   import { CLONE_URLS } from "../lib/config.ts";
   import CopyButton from "./CopyButton.svelte";
 
   let { did }: { did: string } = $props();
 </script>
 
-<Collapsible.Root class="clone">
-  <Collapsible.Trigger class="clone-toggle label">Clone</Collapsible.Trigger>
-  <Collapsible.Content class="clone-urls">
-    {#each CLONE_URLS(did) as [label, url] (label)}
-      <div class="row">
-        <span class="label">{label}</span><code>{url}</code>
-        <CopyButton text={url} label="{label} clone URL" />
+<!-- a toolbar dropdown: the URLs overlay the page instead of pushing the files down -->
+<Popover.Root>
+  <Popover.Trigger class="clone-toggle label">Clone <span aria-hidden="true">▾</span></Popover.Trigger>
+  <Popover.Portal>
+    <Popover.Content class="popover clone-popover" sideOffset={6} align="end">
+      <div class="clone-urls">
+        {#each CLONE_URLS(did) as [label, url] (label)}
+          <div class="clone-url">
+            <span class="label">{label}</span>
+            <div class="row">
+              <code>{url}</code>
+              <CopyButton text={url} label="{label} clone URL" />
+            </div>
+          </div>
+        {/each}
       </div>
-    {/each}
-  </Collapsible.Content>
-</Collapsible.Root>
+    </Popover.Content>
+  </Popover.Portal>
+</Popover.Root>
