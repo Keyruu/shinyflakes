@@ -1,8 +1,8 @@
 { inputs, ... }:
 {
   # nixbot CI: Tangled → Mitchell's tack (./tack.nix) → nixbot's
-  # Buildkite-compatible API. nixbot evaluates `checks` with nix-eval-jobs on
-  # glass's own store, only builds attributes that are not cached yet, and
+  # Buildkite-compatible API. nixbot evaluates `checks` with iets's
+  # nix-eval-jobs on glass's own store, only builds attributes that are not cached yet, and
   # publishes Comin releases for host builds on main.
   den.aspects.services.nixbot.nixos =
     {
@@ -31,6 +31,24 @@
         "-o UserKnownHostsFile=${knotSsh}/known_hosts"
         "-o StrictHostKeyChecking=yes"
       ];
+
+      # iets keeps its evaluation cache here between runs; the eval sandbox's
+      # HOME is a tmpfs (eval-iets.patch binds this directory in)
+      ietsCache = "/var/cache/nixbot-iets";
+
+      # iets answers to `nix-eval-jobs` with the same flags and JSON lines,
+      # and caches evaluations across runs. The nixbot package takes the
+      # evaluator's `nix` from `.nix`.
+      nixEvalJobs =
+        pkgs.runCommand "nix-eval-jobs-iets"
+          {
+            passthru.nix = config.nix.package;
+            meta.mainProgram = "nix-eval-jobs";
+          }
+          ''
+            mkdir -p $out/bin
+            ln -s ${config.nix.package}/bin/nix-eval-jobs $out/bin/nix-eval-jobs
+          '';
 
       releaseHosts = lib.filter (name: name != "powder") (lib.attrNames inputs.self.nixosConfigurations);
       publish = pkgs.writeShellApplication {
@@ -68,10 +86,7 @@
         useHTTPS = true;
         nginx.enable = false;
 
-        # nixbot's own nix-eval-jobs forces nix 2.35 components, which the
-        # 2.36 sources in our nixpkgs no longer build against; nixpkgs'
-        # package already carries everything its patches backport.
-        packages.nix-eval-jobs = pkgs.nix-eval-jobs;
+        packages.nix-eval-jobs = nixEvalJobs;
         # The eval pins the worktree by rev, which drops submodules unless the
         # flake ref asks for them; the sandboxed evaluator then fetches them
         # itself and needs the git config and SSH key (eval-submodules.patch).
@@ -80,7 +95,10 @@
             inherit (config.services.nixbot.packages) nix-eval-jobs;
           }).overridePythonAttrs
             (old: {
-              patches = (old.patches or [ ]) ++ [ ./eval-submodules.patch ];
+              patches = (old.patches or [ ]) ++ [
+                ./eval-submodules.patch
+                ./eval-iets.patch
+              ];
             });
 
         database.createLocally = true;
@@ -144,6 +162,11 @@
           GIT_CONFIG_VALUE_1 = sshCommand;
           # bound into the eval sandbox by eval-submodules.patch
           NIXBOT_EVAL_RO_PATHS = knotSsh;
+          # bound writable, and the IETS_* variables passed, by eval-iets.patch
+          NIXBOT_EVAL_RW_PATHS = ietsCache;
+          IETS_CACHE_DIR = ietsCache;
+          # nixbot roots what it builds in --gc-roots-dir itself
+          IETS_CONFIG = "build-gc-root = false";
         };
         serviceConfig = {
           # The knot shares this host, so pin its host key straight from its
@@ -160,6 +183,19 @@
           ];
           SupplementaryGroups = [ "nixos-releases" ];
           ReadWritePaths = [ releaseDir ];
+          CacheDirectory = baseNameOf ietsCache;
+          CacheDirectoryMode = "0700";
+        };
+      };
+
+      systemd.services.nixbot-iets-gc = {
+        description = "Expire nixbot's unused iets cache entries before nightly Nix GC";
+        startAt = "23:30";
+        serviceConfig = {
+          Type = "oneshot";
+          # iets requires the cache owner's UID
+          User = "nixbot";
+          ExecStart = "${config.iets.package}/bin/iets cache gc --ttl 3 --cache-dir ${ietsCache}";
         };
       };
 
