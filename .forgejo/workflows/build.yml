@@ -9,6 +9,9 @@ jobs:
       - uses: ./.forgejo/actions/fetch-submodules
         with:
           token: ${{ secrets.FORGEJO_PAT }}
+      # tack pins with patches lock a patched tree eval expects in the store
+      - name: Materialize patched pins
+        run: nix-build .tack -A _patched --no-out-link
       - name: Get host matrix
         id: hosts
         run: |
@@ -28,6 +31,9 @@ jobs:
       - uses: ./.forgejo/actions/fetch-submodules
         with:
           token: ${{ secrets.FORGEJO_PAT }}
+      # tack pins with patches lock a patched tree eval expects in the store
+      - name: Materialize patched pins
+        run: nix-build .tack -A _patched --no-out-link
       - name: Build host
         env:
           HOST: ${{ matrix.host }}
@@ -45,6 +51,9 @@ jobs:
       - uses: ./.forgejo/actions/fetch-submodules
         with:
           token: ${{ secrets.FORGEJO_PAT }}
+      # tack pins with patches lock a patched tree eval expects in the store
+      - name: Materialize patched pins
+        run: nix-build .tack -A _patched --no-out-link
       - name: Publish allowlisted packages
         env:
           NIKS3_SERVER_URL: http://127.0.0.1:5751

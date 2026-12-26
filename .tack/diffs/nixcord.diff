@@ -1,0 +1,21 @@
+diff --git a/pkgs/sunbird/external-launcher.patch b/pkgs/sunbird/external-launcher.patch
+--- a/pkgs/sunbird/external-launcher.patch
++++ b/pkgs/sunbird/external-launcher.patch
+@@ -14,7 +14,7 @@
+           log::info!(
+ --- a/crates/ui-desktop/src/lib.rs
+ +++ b/crates/ui-desktop/src/lib.rs
+-@@ -561,22 +561,31 @@
++@@ -610,22 +610,31 @@
+  /// The installed Sunbird launcher, when there is one.
+  #[must_use]
+  pub fn launcher() -> Option<PathBuf> {
+@@ -50,7 +50,7 @@
+ +   Err(Error::Unsupported)
+  }
+  
+- static NOTIFICATION_HANDLER: OnceLock<fn(&str, &str)> = OnceLock::new();
++ /// Shows the image at `icon` as the app's icon, or the install's own for
+ --- a/crates/ui-desktop/src/linux.rs
+ +++ b/crates/ui-desktop/src/linux.rs
+ @@ -568,5 +568,6 @@

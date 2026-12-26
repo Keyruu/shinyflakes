@@ -1,0 +1,14 @@
+diff --git a/pkgs/by-name/pr/proton-vpn/linux.nix b/pkgs/by-name/pr/proton-vpn/linux.nix
+index 728894078217ba..233c35e8b6e30a 100644
+--- a/pkgs/by-name/pr/proton-vpn/linux.nix
++++ b/pkgs/by-name/pr/proton-vpn/linux.nix
+@@ -110,6 +110,9 @@ python3Packages.buildPythonApplication (finalAttrs: {
+     "test_high_contrast_toggle"
+   ];
+ 
++  # Python project is called proton-vpn-gtk-app
++  dontCheckPythonMetadata = true;
++
+   passthru.updateScript = nix-update-script { };
+ 
+   meta = meta // {
