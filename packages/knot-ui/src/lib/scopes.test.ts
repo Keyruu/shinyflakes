@@ -27,3 +27,21 @@ describe("scopeCovers", () => {
     expect(scopeCovers("atproto transition:generic", "a.b.c")).toBe(true);
   });
 });
+
+describe("scope coverage", () => {
+  // every knot git method the source calls must be in KNOT_READS, or signed-in
+  // reads of private repos fail with MissingGrant at runtime
+  const sources = import.meta.glob(["../**/*.ts", "../**/*.svelte", "!../**/*.test.ts"], {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  }) as Record<string, string>;
+
+  it("requests every org.tangled.git method the UI calls", () => {
+    const called = new Set(
+      Object.values(sources).flatMap((text) => [...text.matchAll(/"(org\.tangled\.git\.[A-Za-z]+)"/g)].map((m) => m[1])),
+    );
+    expect(called.size).toBeGreaterThan(0);
+    for (const lxm of called) expect(KNOT_METHODS, `${lxm} is called but not requested`).toContain(lxm);
+  });
+});

@@ -10,6 +10,7 @@ export const KNOT_READS = [
   "org.tangled.git.getTree",
   "org.tangled.git.getBlob",
   "org.tangled.git.listCommits",
+  "org.tangled.git.getDiff",
   "com.atproto.repo.listRecords",
   "com.atproto.repo.getRecord",
 ] as const;
