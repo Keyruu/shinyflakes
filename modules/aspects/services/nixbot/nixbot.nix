@@ -109,9 +109,8 @@
         nginx.enable = false;
 
         packages.nix-eval-jobs = nixEvalJobs;
-        # The eval pins the worktree by rev, which drops submodules unless the
-        # flake ref asks for them; the sandboxed evaluator then fetches them
-        # itself and needs the git config and SSH key (eval-submodules.patch).
+        # nixbot pins the worktree by rev, which drops submodules; iets takes
+        # them only from the checked-out worktree path (eval-submodules.patch).
         packages.nixbot =
           (config.services.nixbot.packages.python.pkgs.callPackage "${inputs.nixbot}/packages/nixbot.nix" {
             inherit (config.services.nixbot.packages) nix-eval-jobs;
@@ -186,8 +185,6 @@
           GIT_CONFIG_VALUE_0 = "https://${knot.hostname}/";
           GIT_CONFIG_KEY_1 = "core.sshCommand";
           GIT_CONFIG_VALUE_1 = sshCommand;
-          # bound into the eval sandbox by eval-submodules.patch
-          NIXBOT_EVAL_RO_PATHS = knotSsh;
           # bound writable, and the IETS_* variables passed, by eval-iets.patch
           NIXBOT_EVAL_RW_PATHS = ietsCache;
           IETS_CACHE_DIR = ietsCache;

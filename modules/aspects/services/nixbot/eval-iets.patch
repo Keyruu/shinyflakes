@@ -1,6 +1,6 @@
 --- a/nixbot/nix_eval.py
 +++ b/nixbot/nix_eval.py
-@@ -199,9 +199,8 @@
+@@ -200,9 +200,8 @@
          str(settings.worker_count),
          "--max-memory-size",
          str(settings.max_memory_size_mib),
@@ -12,7 +12,7 @@
          "--gc-roots-dir",
          str(settings.gc_roots_dir),
          "--force-recurse",
-@@ -316,6 +315,11 @@
+@@ -308,6 +307,11 @@
              cmd += ["--ro-bind", str(path), str(path)]
      if settings.netrc_file is not None:
          cmd += ["--ro-bind", str(settings.netrc_file), "/tmp/.netrc"]  # noqa: S108
@@ -24,10 +24,10 @@
      return cmd
  
  
-@@ -663,6 +667,8 @@
-                 # Environment-based git config (GIT_CONFIG_COUNT/KEY_n/VALUE_n),
-                 # as for run_git: nix shells out to git to fetch submodules.
-                 **{k: v for k, v in os.environ.items() if k.startswith("GIT_CONFIG_")},
+@@ -652,6 +656,8 @@
+                 **passthrough_env(),
+                 "CLICOLOR_FORCE": "1",
+                 "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
 +                # iets settings, when nix-eval-jobs is iets's
 +                **{k: v for k, v in os.environ.items() if k.startswith("IETS_")},
                  # Fallback to /tmp when no `bwrap`
