@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { highlight, languageFor } from "./highlight.ts";
+import { highlight, highlightLines, languageFor } from "./highlight.ts";
 
 describe("languageFor", () => {
   it("maps names and extensions", () => {
@@ -36,5 +36,19 @@ describe("highlight", () => {
     ]);
     expect(html).toContain('<a class="ln" data-line="2" aria-label="Line 2"></a>');
     expect(html).not.toMatch(/<\/span>\n<span class="line"/);
+  });
+});
+
+describe("highlightLines", () => {
+  it("returns one escaped, coloured HTML string per line", async () => {
+    const lines = await highlightLines('let\n  x = "<b>";\nin x\n', "nix");
+    expect(lines).toHaveLength(3);
+    expect(lines[1]).toContain("&lt;b&gt;");
+    expect(lines[1]).not.toContain("<b>");
+    expect(lines.join("")).toContain("var(--shiki-token-keyword)");
+  });
+
+  it("keeps empty lines and plain text", async () => {
+    expect(await highlightLines("a\n\nb", null)).toEqual(["a", "", "b"].map((l) => expect.stringContaining(l)));
   });
 });

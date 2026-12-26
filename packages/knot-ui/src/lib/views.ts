@@ -1,6 +1,7 @@
 // Loaders for each route. They fetch everything a page needs and return plain
 // data; the components only render it.
 
+import type { DiffStat, FileDiff } from "./diff.ts";
 import { languageFor, type Language } from "./highlight.ts";
 import { manifestOf, type Manifest } from "./repos.svelte.ts";
 import { call, errorOf, fetchRead, isPrivate, xrpcUrl } from "./xrpc.ts";
@@ -82,6 +83,47 @@ async function fileView(repo: string, ref: string, path: string): Promise<FileVi
     url,
     filename,
   };
+}
+
+/** A blob as text, or null when it's binary or too large to show inline. */
+export async function readText(repo: string, ref: string, path: string): Promise<string | null> {
+  const { raw } = await readBlob(repo, ref, path);
+  return raw.byteLength > MAX_INLINE ? null : decode(raw);
+}
+
+export interface CommitPage {
+  repo: string;
+  manifest: Manifest;
+  commit: Commit;
+  /** the revision the diff compares against; null for a root commit */
+  base: string | null;
+  files: FileDiff[];
+  stats: DiffStat | null;
+}
+
+export async function loadCommit(repo: string, rev: string): Promise<CommitPage> {
+  const [commitsOut, manifest] = await Promise.all([
+    call<{ commits: Commit[] }>("org.tangled.git.listCommits", { repo, ref: rev, limit: 1 }, repo),
+    manifestOf(repo),
+  ]);
+  const commit = commitsOut.commits[0];
+  if (!commit) throw new Error(`commit ${rev} not found`);
+  // first parent, as git shows it; a root commit has none, and the knot won't
+  // diff against the empty tree, so there's nothing to compare it with
+  const base = `${commit.hash}^`;
+  try {
+    const diff = await call<{ diffs: FileDiff[]; stats?: DiffStat }>(
+      "org.tangled.git.getDiff",
+      { repo, base, head: commit.hash },
+      repo,
+    );
+    return { repo, manifest, commit, base, files: diff.diffs, stats: diff.stats ?? null };
+  } catch (error) {
+    if ((error as { error?: string }).error === "RefNotFound") {
+      return { repo, manifest, commit, base: null, files: [], stats: null };
+    }
+    throw error;
+  }
 }
 
 const README = /^readme(\.(md|markdown))?$/i;
