@@ -12,6 +12,16 @@
 
         sops.secrets.knotMasterKey = { };
 
+        # Clients on this host (nixbot, shinyflakes-update) pin the knot's SSH
+        # host key, the public half of /var/lib/knot/ssh_host_key.
+        programs.ssh.knownHosts.knot = {
+          hostNames = [
+            "[127.0.0.1]:2222"
+            "[knot.lab.keyruu.de]:2222"
+          ];
+          publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJqN2UgbPuO3CPWYWEQFfv7AWWWMB84CKXKWBdnW+6l1";
+        };
+
         # The knot unseals its signing keys with this one value; losing it
         # makes the sealed key store in /var/lib/knot unreadable.
         sops.templates."knot.env" = {

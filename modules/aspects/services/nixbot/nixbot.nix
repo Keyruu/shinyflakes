@@ -24,13 +24,12 @@
       # Everything comes from the knot, which runs on this host. Its SSH
       # endpoint is the only way to read the private submodule, so the public
       # HTTPS URLs (the superproject's remote, and the relative submodule URLs
-      # resolved against it) are rewritten to SSH on loopback.
-      knotSsh = "/run/nixbot/knot";
+      # resolved against it) are rewritten to SSH on loopback. The knot's
+      # host key is pinned in /etc/ssh/ssh_known_hosts (tangled/knot.nix).
       sshCommand = lib.concatStringsSep " " [
         "${pkgs.openssh}/bin/ssh"
-        "-i ${knotSsh}/id"
+        "-i /run/credentials/nixbot.service/knot-key"
         "-o IdentitiesOnly=yes"
-        "-o UserKnownHostsFile=${knotSsh}/known_hosts"
         "-o StrictHostKeyChecking=yes"
       ];
 
@@ -95,8 +94,7 @@
         nixbotTackApiToken = { };
         nixbotTackWebhookSecret = { };
         nixbotClientSecret = { };
-        # ci-bot.keyruu.de knot key, shared with shinyflakes-update (which owns
-        # the file); copied below by a root ExecStartPre
+        # ci-bot.keyruu.de knot key, shared with shinyflakes-update
         ciBotKnotKey = { };
       };
 
@@ -192,22 +190,14 @@
           IETS_CONFIG = "build-gc-root = false";
         };
         serviceConfig = {
-          # The knot shares this host, so pin its host key straight from its
-          # key file instead of trusting the first connection.
-          ExecStartPre = [
-            "+${pkgs.writeShellScript "nixbot-knot-ssh" ''
-              set -eu
-              ${pkgs.coreutils}/bin/install -d -m 0700 -o nixbot -g nixbot ${knotSsh}
-              key=$(${pkgs.openssh}/bin/ssh-keygen -y -f ${knot.ssh_host_key_file})
-              printf '[127.0.0.1]:2222 %s\n' "$key" > ${knotSsh}/known_hosts
-              ${pkgs.coreutils}/bin/install -m 0400 -o nixbot -g nixbot \
-                ${config.sops.secrets.ciBotKnotKey.path} ${knotSsh}/id
-            ''}"
-          ];
           SupplementaryGroups = [ "nixos-releases" ];
           ReadWritePaths = [ releaseDir ];
-          # niks3's upload token, for publish-packages
-          LoadCredential = [ "niks3-token:${config.sops.secrets.niks3ApiToken.path}" ];
+          LoadCredential = [
+            # ci-bot's knot key, for clones and submodules
+            "knot-key:${config.sops.secrets.ciBotKnotKey.path}"
+            # niks3's upload token, for publish-packages
+            "niks3-token:${config.sops.secrets.niks3ApiToken.path}"
+          ];
           # niks3 would attach local build logs to the public cache; nixbot
           # streams build output itself and never reads them
           InaccessiblePaths = [ "-/nix/var/log/nix/drvs" ];

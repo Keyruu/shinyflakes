@@ -15,19 +15,11 @@
         home = "/var/lib/${user}";
         # The knot runs on this host; submodules resolve relative to this remote.
         remote = "ssh://git@knot.lab.keyruu.de:2222/keyruu.de/shinyflakes";
-        knotHostKey = config.services.tangled.knot-rs.settings.server.ssh_host_key_file;
-        # Pin the knot's host key instead of trusting it on first use. Runs as
-        # root: the private key is only readable by the knot.
-        knownHosts = pkgs.writeShellScript "shinyflakes-update-known-hosts" ''
-          set -euo pipefail
-          key=$(${pkgs.openssh}/bin/ssh-keygen -y -f ${knotHostKey})
-          printf '[knot.lab.keyruu.de]:2222 %s\n' "$key" > ${home}/known_hosts
-          chown ${user}:${user} ${home}/known_hosts
-          chmod 0644 ${home}/known_hosts
-        '';
+        # The knot's host key is pinned in /etc/ssh/ssh_known_hosts
+        # (tangled/knot.nix).
         gitConfig = pkgs.writeText "shinyflakes-update.gitconfig" ''
           [core]
-            sshCommand = ssh -i ${config.sops.secrets.ciBotKnotKey.path} -o IdentitiesOnly=yes -o UserKnownHostsFile=${home}/known_hosts -o StrictHostKeyChecking=yes
+            sshCommand = ssh -i /run/credentials/${user}.service/knot-key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
         '';
         run = pkgs.writeShellApplication {
           name = "shinyflakes-update-run";
@@ -65,8 +57,8 @@
 
         sops.secrets = {
           # ci-bot.keyruu.de knot key (push on shinyflakes, read on
-          # privateflakes); nixbot reads the same secret as root.
-          ciBotKnotKey.owner = user;
+          # privateflakes), shared with nixbot; both load it as a credential.
+          ciBotKnotKey = { };
           # GitHub API rate limits for tack and release lookups (no scopes needed).
           ciGithubToken = { };
         };
@@ -87,9 +79,11 @@
             Type = "oneshot";
             User = user;
             Group = user;
-            ExecStartPre = "+${knownHosts}";
             ExecStart = "${run}/bin/shinyflakes-update-run";
-            LoadCredential = [ "github:${config.sops.secrets.ciGithubToken.path}" ];
+            LoadCredential = [
+              "github:${config.sops.secrets.ciGithubToken.path}"
+              "knot-key:${config.sops.secrets.ciBotKnotKey.path}"
+            ];
             StateDirectory = user;
             CacheDirectory = user;
             TimeoutStartSec = "3h";
