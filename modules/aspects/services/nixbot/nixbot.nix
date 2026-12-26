@@ -3,7 +3,8 @@
   # nixbot CI: Tangled → Mitchell's tack (./tack.nix) → nixbot's
   # Buildkite-compatible API. nixbot evaluates `checks` with iets's
   # nix-eval-jobs on glass's own store, only builds attributes that are not cached yet, and
-  # publishes Comin releases for host builds on main.
+  # publishes Comin releases for host builds on main, and pushes the
+  # public-cache package set to cache.keyruu.de.
   den.aspects.services.nixbot.nixos =
     {
       config,
@@ -63,6 +64,27 @@
           hosts=" ${toString releaseHosts} "
           [[ $hosts == *" $host "* ]] || exit 0
           exec publish-nixos-release "$host" ${releaseDir}
+        '';
+      };
+
+      # The allowlisted packages (packages.public-cache) go to the public R2
+      # cache through the local niks3 server, pinned so its GC keeps them.
+      publishPackages = pkgs.writeShellApplication {
+        name = "nixbot-publish-packages";
+        runtimeInputs = [ config.services.niks3.package ];
+        text = ''
+          attr=$1 project=$2 branch=$3 default_branch=$4 pr=$5 out=$6
+          if [[ $project != shinyflakes || -n $pr || $branch != "$default_branch" || ''${attr##*.} != public-cache ]]; then
+            exit 0
+          fi
+          # niks3 attaches local build logs when it can read them; the cache is public
+          if [[ -x /nix/var/log/nix/drvs ]]; then
+            echo 'Refusing public upload: /nix/var/log/nix/drvs is readable' >&2
+            exit 1
+          fi
+          export NIKS3_SERVER_URL=http://${config.services.niks3.httpAddr}
+          export NIKS3_AUTH_TOKEN_FILE=$CREDENTIALS_DIRECTORY/niks3-token
+          exec niks3 push --pin public-packages "$out"
         '';
       };
     in
@@ -132,23 +154,27 @@
         # Comin releases: after a host toplevel builds on main, the existing
         # publisher rebuilds it from the worktree (a cache hit), checks main's
         # tip on the knot, and replaces the host's manifest when it changed.
-        postBuildSteps = [
-          {
-            name = "publish-release";
-            command =
-              let
-                prop = name: inputs.nixbot.lib.interpolate "%(prop:${name})s";
-              in
-              [
-                (lib.getExe publish)
-                (prop "attr")
-                (prop "project")
-                (prop "branch")
-                (prop "default_branch")
-                (prop "pr_number")
-              ];
-          }
-        ];
+        postBuildSteps =
+          let
+            prop = name: inputs.nixbot.lib.interpolate "%(prop:${name})s";
+            buildProps = map prop [
+              "attr"
+              "project"
+              "branch"
+              "default_branch"
+              "pr_number"
+            ];
+          in
+          [
+            {
+              name = "publish-release";
+              command = [ (lib.getExe publish) ] ++ buildProps;
+            }
+            {
+              name = "publish-packages";
+              command = [ (lib.getExe publishPackages) ] ++ buildProps ++ [ (prop "out_path") ];
+            }
+          ];
       };
 
       systemd.services.nixbot = {
@@ -183,6 +209,11 @@
           ];
           SupplementaryGroups = [ "nixos-releases" ];
           ReadWritePaths = [ releaseDir ];
+          # niks3's upload token, for publish-packages
+          LoadCredential = [ "niks3-token:${config.sops.secrets.niks3ApiToken.path}" ];
+          # niks3 would attach local build logs to the public cache; nixbot
+          # streams build output itself and never reads them
+          InaccessiblePaths = [ "-/nix/var/log/nix/drvs" ];
           CacheDirectory = baseNameOf ietsCache;
           CacheDirectoryMode = "0700";
         };
