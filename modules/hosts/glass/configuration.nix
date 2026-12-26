@@ -86,7 +86,7 @@
         runc
         powertop
         ryzen-monitor-ng
-        nvtopPackages.nvidia
+        nvtop
         rustic
       ];
     };
