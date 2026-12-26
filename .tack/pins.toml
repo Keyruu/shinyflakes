@@ -46,7 +46,7 @@ headscale   = { url = "gh:Keyruu/headscale/auth-key-file", exclude_follow = ["*"
 terranix    = { url = "gh:terranix/terranix" }
 declarative-runtime = { url = "gh:Keyruu/declarative-runtime/pocket-id", exclude_follow = ["nixpkgs"] }
 quadlet-nix = { url = "gh:SEIAROTg/quadlet-nix" }
-comin       = { url = "gh:Keyruu/comin/manifest-deploy" }
+comin       = { url = "gh:Keyruu/comin/manifest-deploy-v2" }
 niks3       = { url = "gh:Mic92/niks3", tag = "v{version}" }
 copyparty   = { url = "gh:9001/copyparty" }
 dux-lyrics  = { url = "gh:Keyruu/dux-lyrics" }
