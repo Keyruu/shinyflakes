@@ -47,6 +47,11 @@ describe("repo-relative URLs", () => {
     expect(html).toContain('href="#/r/did%3Aplc%3Aabc/main/docs"');
   });
 
+  it("carries a link's fragment to the other file as ?h=", () => {
+    const html = renderMarkdown("[x](../install.md#Join%20the%20Tailnet)", base);
+    expect(html).toContain('href="#/r/did%3Aplc%3Aabc/main/install.md?h=join-the-tailnet"');
+  });
+
   it("leaves URLs alone without a base, as in untrusted pull bodies before a head exists", () => {
     expect(renderMarkdown("![a](img/a.png)")).not.toContain("data-repo-path");
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lineSuffix, parseRoute, splitLines } from "./route.ts";
+import { headingOf, headingSuffix, lineSuffix, parseRoute, splitLines } from "./route.ts";
 
 describe("parseRoute", () => {
   it("reads every route", () => {
@@ -44,5 +44,15 @@ describe("line ranges", () => {
       base: "#/r/x/main/a.nix",
       lines: { start: 2, end: 3 },
     });
+  });
+});
+
+describe("heading links", () => {
+  it("round-trips a heading and keeps it out of the route", () => {
+    const hash = `#/r/did%3Aplc%3Aabc/main/docs/a.md${headingSuffix("join-the-tailnet")}`;
+    expect(headingOf(hash)).toBe("join-the-tailnet");
+    expect(parseRoute(hash)).toEqual({ kind: "repo", repo: "did:plc:abc", ref: "main", path: "docs/a.md" });
+    expect(headingOf("#/r/did%3Aplc%3Aabc/main/a.md?L3")).toBeNull();
+    expect(headingSuffix(null)).toBe("");
   });
 });
