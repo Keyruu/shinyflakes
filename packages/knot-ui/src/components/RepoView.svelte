@@ -52,7 +52,7 @@
   {#if page.dir}
     <div class="table-scroll"><TreeTable repo={page.repo} gitRef={page.ref} path={page.path} entries={page.entries} /></div>
   {:else if page.file}
-    <div class="file-body"><FileBody file={page.file} /></div>
+    <div class="file-body"><FileBody file={page.file} repo={page.repo} path={page.path} permalinkRef={page.commits[0]?.hash ?? page.ref} /></div>
   {/if}
 </section>
 {#if page.readme}

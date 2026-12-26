@@ -19,7 +19,22 @@ describe("highlight", () => {
     expect(html).not.toContain("<b>");
   });
 
-  it("returns null for unknown languages", async () => {
-    expect(await highlight("plain", null)).toBeNull();
+  it("renders unknown languages as numbered plain text", async () => {
+    const html = await highlight("a <b>\nc\n", null);
+    expect(html).toContain('class="shiki');
+    expect(html).not.toContain("<b>");
+    // the trailing newline doesn't add a third line
+    expect(html.match(/class="line"/g)).toHaveLength(2);
+  });
+
+  it("numbers every line, including empty ones, without newline text nodes", async () => {
+    const html = await highlight("let\n\nin x", "nix");
+    expect(html.match(/data-line="\d+"/g)).toEqual([
+      'data-line="1"', 'data-line="1"',
+      'data-line="2"', 'data-line="2"',
+      'data-line="3"', 'data-line="3"',
+    ]);
+    expect(html).toContain('<a class="ln" data-line="2" aria-label="Line 2"></a>');
+    expect(html).not.toMatch(/<\/span>\n<span class="line"/);
   });
 });
