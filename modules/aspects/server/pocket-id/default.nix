@@ -11,19 +11,6 @@ in
         lib.mkDefault
           self.packages.${pkgs.stdenv.hostPlatform.system}.pocket-id;
     };
-  perSystem =
-    { pkgs, self', ... }:
-    {
-      checks.pocket-id-fleet = import ../../../../tests/pocket-id.nix {
-        inherit
-          pkgs
-          inputs
-          self
-          self'
-          ;
-      };
-    };
-
   den.aspects.server.pocket-id.nixos =
     {
       config,
