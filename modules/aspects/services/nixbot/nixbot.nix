@@ -17,7 +17,8 @@
       my = config.services.my.nixbot;
       tack = config.services.my.tangled-tack;
       knot = config.services.tangled.knot-rs.settings.server;
-      domain = "nixbot.lab.keyruu.de";
+      # public through shard's caddy (modules/aspects/server/proxy.nix)
+      domain = "nixbot.keyruu.de";
       releaseDir = "/var/lib/nixos-releases";
 
       # Everything comes from the knot, which runs on this host. Its SSH
@@ -230,12 +231,15 @@
         };
       };
 
-      # pipeline logs stream over SSE; buffering stalls them
-      services.nginx.virtualHosts.${domain}.locations."/".extraConfig = ''
-        proxy_buffering off;
-        proxy_read_timeout 3600s;
-        client_max_body_size 25m;
-      '';
+      # Public and read-only for anonymous visitors: shard's caddy reaches the
+      # socket over the mesh, and tack keeps using loopback.
+      systemd.sockets.nixbot.listenStreams = lib.mkForce [
+        "127.0.0.1:${toString my.port}"
+        "${config.services.mesh.ip}:${toString my.port}"
+      ];
+      # the mesh address may not exist yet when sockets start at boot
+      systemd.sockets.nixbot.socketConfig.FreeBind = true;
+      networking.firewall.allowedTCPPorts = [ my.port ];
 
       services.my.nixbot = {
         title = "nixbot";
@@ -245,11 +249,6 @@
         oidc = {
           enable = true;
           redirectUris = [ "https://${domain}/auth/oidc/callback" ];
-        };
-        monitor.conditions = [ "[STATUS] == 403" ];
-        proxy = {
-          enable = true;
-          whitelist.enable = true;
         };
       };
 

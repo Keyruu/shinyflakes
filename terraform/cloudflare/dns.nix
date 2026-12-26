@@ -28,6 +28,7 @@
               "git"
               "knot"
               "tack"
+              "nixbot"
               "fm"
               "scrobble"
               "oblivion"

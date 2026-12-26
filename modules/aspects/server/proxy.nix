@@ -166,6 +166,17 @@ in
           '';
         };
 
+        # nixbot: CI for the knot, readable without login. Build logs stream
+        # over SSE, so caddy must not buffer them.
+        "nixbot.keyruu.de" = {
+          extraConfig = ''
+            import cloudflare-only
+            reverse_proxy http://${glass}:8790 {
+              flush_interval -1
+            }
+          '';
+        };
+
         # geoblock instead of cloudflare-only: streams must not go through CF.
         # WAF only on API routes — streaming/image/download paths bypass it
         # (CRS false-positives on segment/range requests + CPU per stream),
