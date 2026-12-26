@@ -1,6 +1,18 @@
 --- a/nixbot/nix_eval.py
 +++ b/nixbot/nix_eval.py
-@@ -316,6 +316,11 @@
+@@ -199,9 +199,8 @@
+         str(settings.worker_count),
+         "--max-memory-size",
+         str(settings.max_memory_size_mib),
+-        "--option",
+-        "accept-flake-config",
+-        "true",
++        # iets never applies a flake's nixConfig and warns about the
++        # setting; the substituters are in glass's nix.conf
+         "--gc-roots-dir",
+         str(settings.gc_roots_dir),
+         "--force-recurse",
+@@ -316,6 +315,11 @@
              cmd += ["--ro-bind", str(path), str(path)]
      if settings.netrc_file is not None:
          cmd += ["--ro-bind", str(settings.netrc_file), "/tmp/.netrc"]  # noqa: S108
@@ -12,7 +24,7 @@
      return cmd
  
  
-@@ -663,6 +668,8 @@
+@@ -663,6 +667,8 @@
                  # Environment-based git config (GIT_CONFIG_COUNT/KEY_n/VALUE_n),
                  # as for run_git: nix shells out to git to fetch submodules.
                  **{k: v for k, v in os.environ.items() if k.startswith("GIT_CONFIG_")},
