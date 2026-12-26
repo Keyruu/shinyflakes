@@ -1,7 +1,7 @@
 { inputs, ... }:
 {
   den.aspects.core.podman = {
-    nixos = { pkgs, ... }: {
+    nixos = { lib, pkgs, config, ... }: {
       imports = [
         inputs.quadlet-nix.nixosModules.quadlet
       ];
@@ -19,7 +19,6 @@
           enable = true;
           autoPrune = {
             enable = true;
-            flags = [ "--all" ];
             dates = "daily";
           };
           dockerCompat = true;
@@ -30,6 +29,14 @@
         };
         quadlet.autoEscape = true;
       };
+
+      # Images only: `podman system prune` also deletes networks with no
+      # running container, and a Quadlet network unit stays "active" after
+      # its network is gone, so a stack that is down at prune time (e.g.
+      # mid-deploy) can't start again. Containers run with --rm anyway.
+      systemd.services.podman-prune.serviceConfig.ExecStart = lib.mkForce [
+        "${lib.getExe config.virtualisation.podman.package} image prune --all --force"
+      ];
     };
   };
 }
