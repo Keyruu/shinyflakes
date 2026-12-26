@@ -27,7 +27,7 @@
         '';
         gitConfig = pkgs.writeText "shinyflakes-update.gitconfig" ''
           [core]
-            sshCommand = ssh -i ${config.sops.secrets.shinyflakesUpdateKnotKey.path} -o IdentitiesOnly=yes -o UserKnownHostsFile=${home}/known_hosts -o StrictHostKeyChecking=yes
+            sshCommand = ssh -i ${config.sops.secrets.ciBotKnotKey.path} -o IdentitiesOnly=yes -o UserKnownHostsFile=${home}/known_hosts -o StrictHostKeyChecking=yes
         '';
         run = pkgs.writeShellApplication {
           name = "shinyflakes-update-run";
@@ -64,10 +64,9 @@
         };
 
         sops.secrets = {
-          # Knot access for the repo and its submodules: add its public key to
-          # the Tangled account that owns them (push on shinyflakes, read on
-          # privateflakes).
-          shinyflakesUpdateKnotKey.owner = user;
+          # ci-bot.keyruu.de knot key (push on shinyflakes, read on
+          # privateflakes); nixbot reads the same secret as root.
+          ciBotKnotKey.owner = user;
           # GitHub API rate limits for tack and release lookups (no scopes needed).
           shinyflakesUpdateGithubToken = { };
         };

@@ -55,8 +55,9 @@
         nixbotTackApiToken = { };
         nixbotTackWebhookSecret = { };
         nixbotClientSecret = { };
-        # deploy key with read access to the shinyflakes repos on the knot
-        nixbotKnotKey = { };
+        # ci-bot.keyruu.de knot key, shared with shinyflakes-update (which owns
+        # the file); copied below by a root ExecStartPre
+        ciBotKnotKey = { };
       };
 
       services.nixbot = {
@@ -154,7 +155,7 @@
               key=$(${pkgs.openssh}/bin/ssh-keygen -y -f ${knot.ssh_host_key_file})
               printf '[127.0.0.1]:2222 %s\n' "$key" > ${knotSsh}/known_hosts
               ${pkgs.coreutils}/bin/install -m 0400 -o nixbot -g nixbot \
-                ${config.sops.secrets.nixbotKnotKey.path} ${knotSsh}/id
+                ${config.sops.secrets.ciBotKnotKey.path} ${knotSsh}/id
             ''}"
           ];
           SupplementaryGroups = [ "nixos-releases" ];

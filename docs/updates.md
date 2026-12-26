@@ -94,9 +94,9 @@ they come from the same knot. The knot runs on glass, so the service pins its
 host key: a root `ExecStartPre` derives `known_hosts` from the knot's own host
 key file. Secrets:
 
-- `shinyflakesUpdateKnotKey`: SSH private key. Add its public key to the
-  Tangled account that owns the repos; it needs push on `shinyflakes` and read
-  on `privateflakes`.
+- `ciBotKnotKey`: SSH private key of the `ci-bot.keyruu.de` Tangled account,
+  shared with nixbot. The bot needs push on `shinyflakes` and read on
+  `privateflakes`.
 - `shinyflakesUpdateGithubToken`: GitHub token without scopes, for rate limits.
 
 Run it now with `sudo systemctl start shinyflakes-update` and follow
