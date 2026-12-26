@@ -85,6 +85,18 @@ async function fileView(repo: string, ref: string, path: string): Promise<FileVi
   };
 }
 
+const IMAGE_TYPES: Record<string, string> = {
+  png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp",
+  avif: "image/avif", svg: "image/svg+xml", ico: "image/x-icon", bmp: "image/bmp",
+};
+
+/** An object URL for a blob, typed by its extension so images (SVG too) render. */
+export async function blobObjectUrl(repo: string, ref: string, path: string): Promise<string> {
+  const { raw, type } = await readBlob(repo, ref, path);
+  const ext = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
+  return URL.createObjectURL(new Blob([raw], { type: IMAGE_TYPES[ext] ?? type }));
+}
+
 /** A blob as text, or null when it's binary or too large to show inline. */
 export async function readText(repo: string, ref: string, path: string): Promise<string | null> {
   const { raw } = await readBlob(repo, ref, path);

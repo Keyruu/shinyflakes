@@ -240,7 +240,8 @@ button:hover:not(:disabled) { background: var(--hover); }
 .markdown h1 { font-size: 26px; letter-spacing: -.04em; margin: 14px 0 8px; }
 .markdown h2, .markdown h3 { margin: 16px 0 6px; }
 .markdown p, .markdown ul, .markdown ol, .markdown blockquote, .markdown table { margin: 8px 0; }
-.markdown img { max-width: 100%; }
+.markdown img { max-width: 100%; height: auto; }
+.markdown img.broken { min-width: 2em; min-height: 1em; outline: 1px dashed var(--line); }
 .markdown code { background: var(--inset); padding: 0 3px; font-size: .92em; }
 .markdown pre code { background: none; padding: 0; }
 .markdown blockquote { padding-left: 12px; border-left: 3px solid var(--line); color: var(--muted); }

@@ -18,7 +18,7 @@
 <section class="row">
   <a href="#/p/{enc(repo)}">all pulls</a><a href="#/r/{enc(repo)}">files</a><a href="#/r/{enc(repo)}/{enc(head)}">browse head</a>
 </section>
-{#if body}<section class="pull-body"><Markdown source={body} /></section>{/if}
+{#if body}<section class="pull-body"><Markdown source={body} base={head ? { repo, ref: head, dir: "" } : undefined} /></section>{/if}
 <h2>patches ({patches.length})</h2>
 <section class="table-scroll">
   <table>
