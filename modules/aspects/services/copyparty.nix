@@ -41,7 +41,9 @@
 
       services.copyparty = {
         enable = true;
-        package = inputs.copyparty.packages.${pkgs.stdenv.hostPlatform.system}.default;
+        # Upstream's flake packages disable aliases, but its package still takes
+        # the `magic` alias (now `file-magic`), so build it from our pkgs instead.
+        package = (pkgs.extend inputs.copyparty.overlays.default).copyparty;
         user = "root";
         group = "root";
 

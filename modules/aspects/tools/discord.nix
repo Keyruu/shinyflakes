@@ -27,7 +27,10 @@
           no-f1.enable = true;
           no-telemetry.enable = true;
           notification-volume.enable = true;
-          plain-folder-icons.enable = true;
+          better-folders = {
+            enable = true;
+            plainFolderIcons = true;
+          };
           silent-typing.enable = true;
           no-reply-mention.enable = true;
           anonymise-file-names.enable = true;
