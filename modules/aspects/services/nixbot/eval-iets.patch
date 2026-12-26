@@ -1,6 +1,6 @@
 --- a/nixbot/nix_eval.py
 +++ b/nixbot/nix_eval.py
-@@ -313,6 +313,11 @@
+@@ -316,6 +316,11 @@
              cmd += ["--ro-bind", str(path), str(path)]
      if settings.netrc_file is not None:
          cmd += ["--ro-bind", str(settings.netrc_file), "/tmp/.netrc"]  # noqa: S108
@@ -12,7 +12,7 @@
      return cmd
  
  
-@@ -660,6 +665,8 @@
+@@ -663,6 +668,8 @@
                  # Environment-based git config (GIT_CONFIG_COUNT/KEY_n/VALUE_n),
                  # as for run_git: nix shells out to git to fetch submodules.
                  **{k: v for k, v in os.environ.items() if k.startswith("GIT_CONFIG_")},
