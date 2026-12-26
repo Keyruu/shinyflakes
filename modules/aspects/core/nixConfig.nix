@@ -27,8 +27,10 @@
 
       nix =
         let
-          # tack fetch pins (betterfox, zellij) are plain store paths, not flakes
-          flakes = lib.filterAttrs (_: lib.isAttrs) inputs;
+          # tack fetch pins (betterfox, zellij) are plain store paths, not
+          # flakes. `self` carries this commit's narHash, which would give every
+          # host a new system on every commit, even a docs-only one.
+          flakes = lib.filterAttrs (n: v: n != "self" && lib.isAttrs v) inputs;
         in
         {
           registry = lib.mapAttrs (_: fl: { flake = fl; }) flakes;
