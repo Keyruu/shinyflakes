@@ -85,14 +85,6 @@ in
               directives `
                 SecRuleEngine On
 
-                # turn off waf for the forgejo runner service as there are too many false positives
-                SecRule REQUEST_URI "@beginsWith /api/actions/runner.v1.RunnerService/" \
-                  "id:1000,\
-                  phase:1,\
-                  pass,\
-                  nolog,\
-                  ctl:ruleEngine=Off"
-
                 # disable rules for Git operations (.git/ paths)
                 SecRule REQUEST_URI "@rx \.git/" \
                   "id:1001,\
