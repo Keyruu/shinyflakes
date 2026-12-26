@@ -163,12 +163,12 @@ in
           '';
         };
 
-        # tangled spindle: pipeline logs stream over websockets and a run can
-        # idle for a long time, so no waf and no response buffering
-        "spindle.keyruu.de" = {
+        # tack: the spindle nixbot builds Tangled pipelines through. Knots
+        # fetch its did.json before each push delivery; no redirects allowed.
+        "tack.keyruu.de" = {
           extraConfig = ''
             import cloudflare-only
-            reverse_proxy http://${glass}:6555 {
+            reverse_proxy http://${glass}:6556 {
               flush_interval -1
             }
           '';

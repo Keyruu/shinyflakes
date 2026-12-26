@@ -94,6 +94,7 @@ Step-by-step guides:
 - [Install or update a NixOS host](docs/install-nixos.md)
 - [Provision and use SOPS secrets](docs/secrets.md)
 - [Set up Secure Boot and optional TPM unlock](docs/secure-boot.md)
+- [Automated dependency updates](docs/updates.md)
 
 **Editing the repo:** start with [`AGENTS.md`](AGENTS.md) for Den conventions.
 Add new module files to Git before evaluating so Nix can see them. To bump

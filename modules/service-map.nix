@@ -14,7 +14,6 @@
             livekit = "camera-video";
             norish = "egg-fried";
             tangled-knot = "git";
-            tangled-spindle = "code-slash";
             turn = "broadcast";
           };
           serviceIcon =

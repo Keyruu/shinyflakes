@@ -1,0 +1,15 @@
+# Built by nixbot on glass through the tack spindle (tack.keyruu.de), see
+# modules/aspects/services/nixbot. Select that spindle in the repo settings.
+# nixbot builds `.#checks` (one attribute per host toplevel, cached ones
+# skipped) and publishes Comin releases for host builds on main.
+engine: tack
+
+when:
+  - event: push
+    branch: ["main", "update/*"]
+  - event: pull_request
+    branch: main
+
+tack:
+  buildkite:
+    pipeline: shinyflakes

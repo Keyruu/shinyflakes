@@ -1,6 +1,7 @@
 { pkgs, ... }:
 pkgs.buildGoModule (finalAttrs: {
   pname = "tailmux";
+  # update: nix-update
   version = "2.1.2";
   src = pkgs.fetchFromGitHub {
     owner = "GrowlyX";

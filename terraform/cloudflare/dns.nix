@@ -27,7 +27,7 @@
               "atuin"
               "git"
               "knot"
-              "spindle"
+              "tack"
               "fm"
               "scrobble"
               "oblivion"

@@ -20,6 +20,7 @@
             containers = {
               sonarr = {
                 containerConfig = {
+                  # update: tag_regex='^release-(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?$'
                   image = "ghcr.io/hotio/sonarr:release-4.0.20.3014";
                   environments = {
                     PUID = "0";

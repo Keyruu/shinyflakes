@@ -57,6 +57,12 @@ out=$(nix build --no-accept-flake-config --out-link "$root" --print-out-paths \
 verify_started=$SECONDS
 printf 'Built %s in %ss; verifying private cache\n' "$host" "$((verify_started - build_started))"
 [[ $out =~ ^/nix/store/[0-9abcdfghijklmnpqrsvwxyz]{32}-nixos-system-$host-[^/[:space:]]+$ ]]
+# Same system as the live release (e.g. an image bump on another host): keep
+# the manifest, so Comin sees nothing new. The previous root keeps $out alive.
+if [[ -n $previous ]] && [[ $(jq -r .store_path "$manifest") == "$out" ]]; then
+  printf 'Skipping %s: %s unchanged since %s\n' "$revision" "$host" "$previous"
+  exit 0
+fi
 test -x "$out/bin/switch-to-configuration"
 nix-store --query --roots "$out" | grep -Fx -- "$root -> $out" >/dev/null
 nix store verify --store "$cache" --no-contents --sigs-needed 1 \

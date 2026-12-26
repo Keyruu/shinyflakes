@@ -6,6 +6,7 @@
 }:
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "pocket-id";
+  # update: nix-update
   version = "3.3.0";
 
   src = fetchurl {
