@@ -20,7 +20,8 @@
       den.aspects.services.copyparty
       den.aspects.services.glance
       den.aspects.services.harmonia
-      den.aspects.services.renovate
+      # Renovate is paused: shinyflakes-update replaces it.
+      # den.aspects.services.renovate
       den.aspects.services.shinyflakes-update
       den.aspects.services.print
       den.aspects.services.forgejo-notify
