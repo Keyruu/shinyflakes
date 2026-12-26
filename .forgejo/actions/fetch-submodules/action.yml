@@ -9,9 +9,11 @@ runs:
       env:
         TOKEN: ${{ inputs.token }}
       run: |
-        # ponytail: assume all submodules use https://. Add ssh:// branch when needed.
+        # ponytail: assume all submodules resolve to https://. Add ssh:// branch when needed.
+        # Read the URLs init resolved into .git/config: .gitmodules holds
+        # relative ones (../agents) for the knot.
         git submodule init
-        mapfile -t lines < <(git config -f .gitmodules --get-regexp '^submodule\..*\.url')
+        mapfile -t lines < <(git config --local --get-regexp '^submodule\..*\.url')
         for line in "${lines[@]}"; do
             key="${line%% *}"
             url="${line#* }"
