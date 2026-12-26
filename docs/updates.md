@@ -1,10 +1,10 @@
 # Automated dependency updates
 
-[`shinyflakes-update`](../packages/shinyflakes-update/update.py) replaces
-Renovate for this repo. It runs daily on `glass`
+[`shinyflakes-update`](../packages/shinyflakes-update/update.py) keeps this
+repo's dependencies current. It runs daily on `glass`
 ([aspect](../modules/aspects/services/shinyflakes-update.nix)) and pushes one
 branch per update group to the knot. Open or merge a PR from a branch you want;
-CI builds it on push. Renovate keeps running during the transition.
+nixbot builds it on push.
 
 ## Branch model
 
@@ -99,8 +99,6 @@ key file. Secrets:
   `privateflakes`; grant both on each repo's Access page in the knot UI
   (`https://knot.keyruu.de/#/a/<repo-did>`).
 - `ciGithubToken`: GitHub token without scopes, for rate limits.
-
-Renovate is paused on glass while this updater runs (`modules/hosts/glass/default.nix`).
 
 Run it now with `sudo systemctl start shinyflakes-update` and follow
 `journalctl -u shinyflakes-update -f`.

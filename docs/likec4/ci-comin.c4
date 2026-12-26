@@ -1,62 +1,60 @@
 model {
   release = guide 'CI & Comin' 'From a push to a running system' {
-    icon ./icons/forgejo.svg
-    description 'Forgejo builds each host on glass. Each host uses Comin to pull its own release. CI never switches a running host.'
-    push = guide 'Git push' 'Forgejo checks out the revision and its submodules.' {
-      icon ./icons/forgejo.svg
-      link ./repo/.forgejo/workflows/build.yml "View source"
-    }
-    matrix = guide 'Host matrix' 'One build job per NixOS host.' {
-      icon bootstrap:grid
-      link ./repo/flake.nix "View source"
+    icon bootstrap:git
+    description 'nixbot builds each host on glass. Each host uses Comin to pull its own release. CI never switches a running host.'
+    push = guide 'Git push' 'The Tangled knot on glass receives the push.' {
+      icon bootstrap:git
+      link ./repo/modules/aspects/services/nixbot/tack.nix "View source"
       description '''
-        The workflow builds every NixOS host in the flake. Each host follows its own release through Comin.
+        Pushes go to the self-hosted Tangled knot at knot.keyruu.de. tack turns knot events into builds through the Buildkite-compatible API of nixbot and reports commit statuses back.
+      '''
+    }
+    eval = guide 'Evaluation' 'nixbot evaluates checks with iets.' {
+      icon bootstrap:grid
+      link ./repo/modules/checks.nix "View source"
+      description '''
+        nixbot checks out the revision and its submodules, then evaluates `checks` with the nix-eval-jobs of iets: one attribute per NixOS host plus the public package set. Attributes already in the store of glass are skipped.
 
         ```sh
         flake='.?submodules=1'
-        nix eval --json "$flake#lib.hostMatrix"
+        nix eval --json "$flake#checks.x86_64-linux" \
+          --apply builtins.attrNames
         ```
       '''
     }
-    build = guide 'NixOS build' 'Builds a system. Only main can release it.' {
+    build = guide 'NixOS build' 'Builds each changed system. Only main can release it.' {
       icon bootstrap:boxes
-      link ./repo/.forgejo/workflows/build.yml "View source"
+      link ./repo/modules/aspects/services/nixbot/nixbot.nix "View source"
       description '''
-        Each job builds one system. The non-main path builds without switching. On main the workflow runs the release publisher instead. Here is the build-only equivalent for glass.
+        nixbot builds every changed attribute on any branch. On main, post-build steps publish the release and the public packages. Here is the build-only equivalent for glass.
 
         ```sh
         flake='.?submodules=1'
-        host="$flake#nixosConfigurations.glass"
-        output="$host.config.system.build.toplevel"
-        nix build --no-link "$output"
+        nix build --no-link "$flake#checks.x86_64-linux.glass"
         ```
       '''
     }
     packages = guide 'Public package cache' 'NikS3 on glass publishes packages to Cloudflare R2.' {
       icon bootstrap:box-seam
-      link ./repo/.forgejo/scripts/publish-packages.sh "View source"
+      link ./repo/modules/aspects/services/nixbot/nixbot.nix "View source"
       style { color slate }
-      description 'On main, CI pushes allowlisted packages and their dependencies through NikS3. This includes the patched kernel and modules for powder, not the full system. The public-packages pin protects the latest upload from garbage collection. Nix clients download directly from R2 at cache.keyruu.de. Comin uses the private cache for system releases.'
+      description 'On main, nixbot pushes the public-cache package set and its dependencies through NikS3. This includes the patched kernel and modules for powder, not the full system. The public-packages pin protects the latest upload from garbage collection. Nix clients download directly from R2 at cache.keyruu.de. Comin uses the private cache for system releases.'
     }
     cache = guide 'Harmonia' 'Serves signed Nix store paths from glass.' {
       icon bootstrap:device-hdd
       link ./repo/modules/aspects/services/harmonia.nix "View source"
       style { color sky }
-      description 'The release job keeps the system and its dependencies in the local Nix store with a garbage collection root. This is separate from the public package cache.'
+      description 'The publisher keeps the system and its dependencies in the local Nix store with a garbage collection root. This is separate from the public package cache.'
     }
-    publish = guide 'Release checks' 'CI checks the signature and confirms main still points to this commit.' {
+    publish = guide 'Release publisher' 'Roots the build and swaps the host manifest.' {
       icon bootstrap:shield-check
       style { color sky }
       link ./repo/packages/publish-nixos-release.sh "View source"
       description '''
-        The publisher checks the cache signature and reads the main tip again before replacing the manifest. If main advanced during the build, the previous release stays available.
+        nixbot passes the built system and its revision. The publisher adds a GC root and replaces the manifest, unless the system is unchanged or the revision does not descend from the live one. A late build never rolls a host back.
 
         ```sh
-        main_tip() {
-          ref=refs/heads/main
-          git ls-remote --exit-code origin "$ref" |
-            cut -f1
-        }
+        git merge-base --is-ancestor "$previous" "$revision"
         ```
       '''
     }
@@ -80,11 +78,11 @@ model {
         ```
       '''
     }
-    onGlass = guide 'Comin · glass' 'Reuses the local CI build and switches to it.' {
+    onGlass = guide 'Comin · glass' 'Reuses the local nixbot build and switches to it.' {
       icon bootstrap:device-hdd
       link ./repo/modules/aspects/core/comin.nix "View source"
       style { color green }
-      description 'Comin polls glass.json for the system built by the local runner. Open this card to explore services on glass.'
+      description 'Comin polls glass.json for the system nixbot built locally. Open this card to explore services on glass.'
     }
     onShard = guide 'Comin · shard' 'Fetches missing paths from Harmonia and switches.' {
       icon bootstrap:hdd-rack
@@ -97,12 +95,12 @@ model {
       style { color sky }
       description 'Headscale ACLs restrict workstation access to the owner’s account. Desktop notifications report deployment status and reboot needs.'
     }
-    push -> packages 'main only'
-    push -> matrix
-    matrix -> build
+    push -> eval
+    eval -> build
+    build -> packages 'main only'
     build -> publish 'main only'
-    publish -> cache 'Checks signature'
-    publish -> manifest 'Publish if current'
+    publish -> cache 'Roots the system'
+    publish -> manifest 'Publish if newer'
     onShard -> manifest 'Polls shard.json'
     onGlass -> manifest 'Polls glass.json'
     onShard -> cache 'Fetches missing paths'
@@ -114,11 +112,11 @@ model {
 views {
   view releaseGuide of release {
     title 'How it works · CI & Comin'
-    description 'Forgejo builds on push. Only main publishes releases. Comin pulls the published system for its own host.'
+    description 'nixbot builds on push. Only main publishes releases. Comin pulls the published system for its own host.'
     order 3
-    group '1 · Forgejo CI on glass' {
+    group '1 · nixbot CI on glass' {
       color amber
-      include push, matrix, build, packages
+      include push, eval, build, packages
     }
     group '2 · Private deployment cache on glass' {
       color sky
@@ -132,7 +130,7 @@ views {
     }
     // Pin two columns so the polling clients stay below the cache they query.
     rank same { push, build, cache, onShard }
-    rank same { packages, matrix, publish, manifest, onGlass }
+    rank same { packages, eval, publish, manifest, onGlass }
     autoLayout LeftRight 70 56
   }
 }
