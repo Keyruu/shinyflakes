@@ -1,0 +1,23 @@
+--- a/nixbot/nix_eval.py
++++ b/nixbot/nix_eval.py
+@@ -313,6 +313,11 @@
+             cmd += ["--ro-bind", str(path), str(path)]
+     if settings.netrc_file is not None:
+         cmd += ["--ro-bind", str(settings.netrc_file), "/tmp/.netrc"]  # noqa: S108
++    # Operator-provided writable paths, colon-separated: the evaluator's own
++    # cache (e.g. IETS_CACHE_DIR) has to outlive the sandbox's tmpfs HOME.
++    for p in os.environ.get("NIXBOT_EVAL_RW_PATHS", "").split(":"):
++        if p and Path(p).is_dir():
++            cmd += ["--bind", p, p]
+     return cmd
+ 
+ 
+@@ -660,6 +665,8 @@
+                 # Environment-based git config (GIT_CONFIG_COUNT/KEY_n/VALUE_n),
+                 # as for run_git: nix shells out to git to fetch submodules.
+                 **{k: v for k, v in os.environ.items() if k.startswith("GIT_CONFIG_")},
++                # iets settings, when nix-eval-jobs is iets's
++                **{k: v for k, v in os.environ.items() if k.startswith("IETS_")},
+                 # Fallback to /tmp when no `bwrap`
+                 "HOME": os.environ.get("HOME", "/tmp"),  # noqa: S108
+             },
