@@ -245,6 +245,7 @@ button:hover:not(:disabled) { background: var(--hover); }
 .markdown code { background: var(--inset); padding: 0 3px; font-size: .92em; }
 .markdown pre code { background: none; padding: 0; }
 .markdown blockquote { padding-left: 12px; border-left: 3px solid var(--line); color: var(--muted); }
+.markdown tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--ink) 5%, transparent); }
 @media (max-width: 800px) {
   .shell { width: calc(100% - 36px); }
   .pins { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
