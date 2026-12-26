@@ -35,11 +35,6 @@
           inputs = pins;
         };
       };
-      flake = inputs.flake-parts.lib.mkFlake { inherit inputs; } (inputs.import-tree ./modules);
     in
-    flake
-    // {
-      # pipeline host discovery (build.yml: setup job)
-      lib.hostMatrix.host = builtins.attrNames flake.nixosConfigurations;
-    };
+    inputs.flake-parts.lib.mkFlake { inherit inputs; } (inputs.import-tree ./modules);
 }

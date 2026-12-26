@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Callable
 
 FLAKE = ".?submodules=1"
-UPDATE_COMMENT_RE = re.compile(r"^\s*#\s*(?:update|renovate):\s*(.*?)\s*$")
+UPDATE_COMMENT_RE = re.compile(r"^\s*#\s*update:\s*(.*?)\s*$")
 
 
 def parse_attrs(text: str) -> dict[str, str]:
@@ -239,7 +239,7 @@ def tack_groups(repo: Path, cfg: dict) -> list[Group]:
 # --- annotations -------------------------------------------------------------
 
 ANNOTATION_RE = re.compile(
-    r"#\s*(?:update|renovate):\s*(?P<attrs>[^\n]*)\n(?P<indent>\s*)(?P<key>\w+)\s*=\s*\"(?P<value>[^\"]+)\""
+    r"#\s*update:\s*(?P<attrs>[^\n]*)\n(?P<indent>\s*)(?P<key>\w+)\s*=\s*\"(?P<value>[^\"]+)\""
 )
 
 
@@ -275,7 +275,7 @@ def dep_slug(dep: str) -> str:
 
 def set_value(path: Path, key: str, old: str, new: str) -> None:
     text = path.read_text()
-    pat = re.compile(rf"(#\s*(?:update|renovate):[^\n]*\n\s*{re.escape(key)}\s*=\s*\"){re.escape(old)}\"")
+    pat = re.compile(rf"(#\s*update:[^\n]*\n\s*{re.escape(key)}\s*=\s*\"){re.escape(old)}\"")
     text, n = pat.subn(lambda m: m.group(1) + new + '"', text, count=1)
     if n != 1:
         raise RuntimeError(f"could not rewrite {key} in {path}")

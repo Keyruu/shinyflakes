@@ -28,7 +28,7 @@ tack groups and follow-up commands, scanned paths, and image defaults.
 | Kind         | Groups                                   | What happens                                                                                                                                                      |
 | ------------ | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `tack`       | `tack-<group>` per `[inputs.<group>]`    | `tack update <group>`; optional follow-up commands (`pkgs` refreshes Caddy's hash).                                                                               |
-| `source`     | `src-<owner-repo>`, `go-<owner-repo>`    | Bumps a value annotated with `# update:` (or `# renovate:`), runs `update-hash`, then builds the package. Files sharing a dependency form one group.               |
+| `source`     | `src-<owner-repo>`, `go-<owner-repo>`    | Bumps a value annotated with `# update:`, runs `update-hash`, then builds the package. Files sharing a dependency form one group.               |
 | `nix-update` | `pkg-<name>`                             | `nix-update --flake --build [args] <name>` for packages annotated `# update: nix-update [args]` above `version`.                                                 |
 | `image`      | `image-<repo>` per repository            | Newest tag of the same shape for literal `image = "repo:tag[@digest]"` strings; digest pins move to the new tag's index digest. Platforms may not shrink.          |
 

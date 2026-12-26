@@ -1,10 +1,10 @@
 { pkgs, ... }:
 let
-  # renovate: datasource=go depName=github.com/corazawaf/coraza-caddy/v2
+  # update: datasource=go depName=github.com/corazawaf/coraza-caddy/v2
   corazaCaddyVersion = "v2.7.1";
-  # renovate: datasource=go depName=github.com/greenpau/caddy-security
+  # update: datasource=go depName=github.com/greenpau/caddy-security
   caddySecurityVersion = "v1.7.0";
-  # renovate: datasource=go depName=github.com/porech/caddy-maxmind-geolocation
+  # update: datasource=go depName=github.com/porech/caddy-maxmind-geolocation
   caddyMaxmindVersion = "v1.0.3";
 in
 pkgs.caddy.withPlugins {
