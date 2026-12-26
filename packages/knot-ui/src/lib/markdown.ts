@@ -29,8 +29,17 @@ export function resolveRepoPath(dir: string, href: string): string {
   return decodeURIComponent(url.pathname).replace(/^\/+/, "");
 }
 
+/** GitHub's heading anchor: lowercase, punctuation dropped, spaces to hyphens. */
+export function slug(text: string): string {
+  return text.trim().toLowerCase().replace(/[^\p{L}\p{N}\p{M} _-]/gu, "").replace(/ /g, "-");
+}
+
+// heading ids are prefixed so they can't clobber globals or the page's own ids
+export const ANCHOR_PREFIX = "user-content-";
+
 // set for the duration of one synchronous sanitize call
 let base: MarkdownBase | null = null;
+let slugs = new Map<string, number>();
 
 DOMPurify.addHook("afterSanitizeAttributes", (node) => {
   if (node.tagName === "A" && node.getAttribute("href")) {
@@ -39,13 +48,21 @@ DOMPurify.addHook("afterSanitizeAttributes", (node) => {
       node.setAttribute("href", `#/r/${enc(base.repo)}/${enc(base.ref)}${pathSuffix(resolveRepoPath(base.dir, href))}`);
       return;
     }
-    // in-page anchors would fight the hash router; outside links leave the page
+    // in-page anchors would fight the hash router: Markdown.svelte scrolls to
+    // them instead, and the href keeps the link focusable
     if (href.startsWith("#")) {
-      node.removeAttribute("href");
+      node.setAttribute("data-anchor", slug(decodeURIComponent(href.slice(1))));
+      node.setAttribute("href", base ? `#/r/${enc(base.repo)}/${enc(base.ref)}${pathSuffix(base.dir)}` : "#/");
       return;
     }
     node.setAttribute("target", "_blank");
     node.setAttribute("rel", "noopener noreferrer");
+  }
+  if (/^H[1-6]$/.test(node.tagName)) {
+    const id = slug(node.textContent ?? "");
+    const seen = slugs.get(id) ?? 0;
+    slugs.set(id, seen + 1);
+    node.setAttribute("id", ANCHOR_PREFIX + (seen ? `${id}-${seen}` : id));
   }
   if (node.tagName === "IMG") {
     const src = node.getAttribute("src");
@@ -67,6 +84,7 @@ DOMPurify.addHook("afterSanitizeAttributes", (node) => {
 export function renderMarkdown(source: string, where?: MarkdownBase): string {
   const html = marked.parse(source) as string;
   base = where ?? null;
+  slugs = new Map();
   try {
     return DOMPurify.sanitize(html, { USE_PROFILES: { html: true } });
   } finally {

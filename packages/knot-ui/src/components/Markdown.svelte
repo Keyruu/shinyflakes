@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { renderMarkdown, type MarkdownBase } from "../lib/markdown.ts";
+  import { ANCHOR_PREFIX, renderMarkdown, type MarkdownBase } from "../lib/markdown.ts";
   import { blobObjectUrl } from "../lib/views.ts";
 
   let { source, base }: { source: string; base?: MarkdownBase } = $props();
@@ -28,6 +28,21 @@
       live = false;
       urls.forEach((url) => URL.revokeObjectURL(url));
     };
+  });
+
+  // "#section" links scroll within the document; the URL hash is the router's
+  $effect(() => {
+    if (!root) return;
+    const el = root;
+    const onClick = (e: MouseEvent) => {
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as Element).closest<HTMLAnchorElement>("a[data-anchor]");
+      if (!a) return;
+      e.preventDefault();
+      el.querySelector(`[id="${CSS.escape(ANCHOR_PREFIX + a.dataset.anchor)}"]`)?.scrollIntoView({ behavior: "smooth" });
+    };
+    el.addEventListener("click", onClick);
+    return () => el.removeEventListener("click", onClick);
   });
 </script>
 
