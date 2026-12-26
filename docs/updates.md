@@ -100,5 +100,7 @@ key file. Secrets:
   (`https://knot.keyruu.de/#/a/<repo-did>`).
 - `ciGithubToken`: GitHub token without scopes, for rate limits.
 
+Renovate is paused on glass while this updater runs (`modules/hosts/glass/default.nix`).
+
 Run it now with `sudo systemctl start shinyflakes-update` and follow
 `journalctl -u shinyflakes-update -f`.
