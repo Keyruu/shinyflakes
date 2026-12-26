@@ -1,16 +1,19 @@
 --- a/nixbot/nix_eval.py
 +++ b/nixbot/nix_eval.py
-@@ -162,6 +162,9 @@
+@@ -158,6 +158,12 @@
+     narHash check (nix >= 2.36). ref=HEAD silences nix's "could not
+     read HEAD ref" warning on the detached worktree; the ref is never
+     resolved since rev is pinned."""
++    # The evaluator is iets, which takes submodules only from a local
++    # checkout (`path?submodules=1`), not from a rev; checkout_for_build has
++    # already checked them out. The clone holding the worktree's and the
++    # submodules' git dirs is bound into the sandbox read-only.
++    if (worktree_path / ".gitmodules").is_file() and branch_config.flake_dir == ".":
++        return f"{worktree_path}?submodules=1"
+     rev = detached_head_rev(worktree_path)
      if rev is None:
          return branch_config.flake_dir
-     url = f"git+file://{worktree_path}?ref=HEAD&rev={rev}"
-+    # Fetching by rev leaves submodules empty unless asked for.
-+    if (worktree_path / ".gitmodules").is_file():
-+        url += "&submodules=1"
-     if branch_config.flake_dir != ".":
-         url += f"&dir={branch_config.flake_dir}"
-     return url
-@@ -296,7 +299,16 @@
+@@ -296,7 +302,16 @@
          "--chdir",
          str(worktree_path),
      ]
@@ -28,7 +31,7 @@
          if path.exists():
              cmd += ["--ro-bind", str(path), str(path)]
      if settings.netrc_file is not None:
-@@ -645,6 +657,9 @@
+@@ -645,6 +660,9 @@
                  **passthrough_env(),
                  "CLICOLOR_FORCE": "1",
                  "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
