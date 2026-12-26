@@ -142,6 +142,24 @@ pre { overflow: auto; padding: 10px; margin: 8px 0 0; background: var(--inset); 
 .file-body pre, .file-body .shiki { overflow: auto; margin: 0; padding: 14px; border: 0; background: var(--inset); font-size: 13px; line-height: 1.6; tab-size: 2; white-space: pre; overflow-wrap: normal; }
 .file-body pre code { font: inherit; }
 .file-body .shiki { background: var(--inset) !important; color: var(--ink) !important; }
+/* numbered files: block lines, a sticky gutter drawn from data-line, and a
+   selected range. The numbers are pseudo-content, so copying skips them. */
+.file-body .numbered .shiki { padding: 10px 0; }
+.file-body .numbered code { display: block; width: max-content; min-width: 100%; }
+.file-body .numbered .line { display: block; padding-right: 14px; }
+.file-body .numbered .line.selected { background: var(--hover); box-shadow: inset 3px 0 0 var(--border); }
+.file-body .numbered .ln {
+  position: sticky; left: 0;
+  display: inline-block; box-sizing: content-box;
+  width: calc(var(--ln-digits, 2) * 1ch); padding: 0 12px 0 14px; margin-right: 12px;
+  text-align: right; color: var(--muted); text-decoration: none;
+  background: var(--inset); border-right: 1px solid var(--line);
+  user-select: none; -webkit-user-select: none; cursor: pointer;
+}
+.file-body .numbered .ln::before { content: attr(data-line); }
+.file-body .numbered .ln:hover, .file-body .numbered .ln:focus-visible { color: var(--ink); }
+.file-body .numbered .line.selected .ln { background: var(--hover); color: var(--ink); font-weight: 700; }
+.selection-label { margin-right: auto; font: 12px var(--mono); }
 /* Shiki's css-variables theme reads these; light-dark() follows the theme picker */
 :root {
   --shiki-foreground: var(--ink);

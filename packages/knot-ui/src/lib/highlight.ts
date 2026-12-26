@@ -5,7 +5,13 @@
 // listed here, so the set is deliberately small: overlapping grammars (tsx,
 // scss, svelte) fall back to their nearest relative.
 
-import { createCssVariablesTheme, createHighlighterCore, type HighlighterCore, type LanguageInput } from "shiki/core";
+import {
+  createCssVariablesTheme,
+  createHighlighterCore,
+  type HighlighterCore,
+  type LanguageInput,
+  type ShikiTransformer,
+} from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 
 const grammars = {
@@ -79,12 +85,33 @@ const core = () =>
     engine: createJavaScriptRegexEngine({ forgiving: true }),
   }));
 
-/** Returns Shiki's `<pre class="shiki">` HTML, or null for unknown languages. */
-export async function highlight(source: string, language: Language | null): Promise<string | null> {
-  if (!language) return null;
+// Every line becomes a block-level `.line` with its number in `data-line` and a
+// leading `.ln` anchor. The number itself is drawn by CSS from the attribute, so
+// copying code never copies line numbers. The newline text nodes between lines
+// are dropped because block lines already break.
+const numbered: ShikiTransformer = {
+  name: "knot:line-numbers",
+  code(node) {
+    node.children = node.children.filter((child) => child.type === "element");
+  },
+  line(node, line) {
+    node.properties["data-line"] = line;
+    node.children.unshift({
+      type: "element",
+      tagName: "a",
+      properties: { class: "ln", "data-line": line, "aria-label": `Line ${line}` },
+      children: [],
+    });
+  },
+};
+
+/** Returns Shiki's `<pre class="shiki">` HTML with numbered lines; unknown languages render as plain text. */
+export async function highlight(source: string, language: Language | null): Promise<string> {
   const shiki = await core();
-  if (!shiki.getLoadedLanguages().includes(language)) {
+  if (language && !shiki.getLoadedLanguages().includes(language)) {
     await shiki.loadLanguage((await grammars[language]()).default);
   }
-  return shiki.codeToHtml(source, { lang: language, theme: "knot" });
+  // a trailing newline would otherwise show up as an extra, empty numbered line
+  const text = source.endsWith("\n") ? source.slice(0, -1) : source;
+  return shiki.codeToHtml(text, { lang: language ?? "text", theme: "knot", transformers: [numbered] });
 }

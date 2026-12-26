@@ -1,6 +1,6 @@
 <script lang="ts">
-  let { text, label }: { text: string; label: string } = $props();
-  let status = $state("Copy");
+  let { text, label, idle = "Copy" }: { text: string; label: string; idle?: string } = $props();
+  let status = $state<string | null>(null);
 
   // the clipboard api needs a secure context, which the plain-http LAN origin is not
   async function copy() {
@@ -18,8 +18,8 @@
     } catch {
       status = "Copy failed";
     }
-    setTimeout(() => (status = "Copy"), 1200);
+    setTimeout(() => (status = null), 1200);
   }
 </script>
 
-<button class="copy" type="button" aria-label="Copy {label}" onclick={copy}>{status}</button>
+<button class="copy" type="button" aria-label="Copy {label}" onclick={copy}>{status ?? idle}</button>
