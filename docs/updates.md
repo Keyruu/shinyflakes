@@ -9,7 +9,7 @@ CI builds it on push. Renovate keeps running during the transition.
 ## Branch model
 
 - Each group is regenerated from a fresh `origin/main` on every run and
-  committed as `chore(deps): …` by `shinyflakes-bot`.
+  committed as `chore(deps): …` by `ci-bot` (ci-bot.keyruu.de).
 - The branch is `update/<group>`, pushed with `--force-with-lease`. If its tree
   already matches the remote branch, nothing is pushed.
 - When a group finds nothing to update (it landed, or upstream moved back),

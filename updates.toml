@@ -2,8 +2,8 @@
 # Each group becomes one branch, `<branch_prefix><group>`. See docs/updates.md.
 
 [bot]
-name = "shinyflakes-bot"
-email = "shinyflakes-bot@keyruu.de"
+name = "ci-bot"
+email = "ci-bot@keyruu.de"
 base = "main"
 branch_prefix = "update/"
 

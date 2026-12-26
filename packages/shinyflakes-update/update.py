@@ -590,7 +590,7 @@ def main() -> int:
         return 0
 
     heads = remote_branches(repo, args.remote, prefix)
-    env_author = ["-c", f"user.name={bot.get('name', 'shinyflakes-bot')}",
+    env_author = ["-c", f"user.name={bot.get('name', 'ci-bot')}",
                   "-c", f"user.email={bot.get('email', 'bot@localhost')}"]
     failed, pushed, unchanged, empty = [], [], [], []
     for g in groups:
