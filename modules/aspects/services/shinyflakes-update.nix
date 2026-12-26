@@ -68,7 +68,7 @@
           # privateflakes); nixbot reads the same secret as root.
           ciBotKnotKey.owner = user;
           # GitHub API rate limits for tack and release lookups (no scopes needed).
-          shinyflakesUpdateGithubToken = { };
+          ciGithubToken = { };
         };
 
         systemd.services.shinyflakes-update = {
@@ -89,7 +89,7 @@
             Group = user;
             ExecStartPre = "+${knownHosts}";
             ExecStart = "${run}/bin/shinyflakes-update-run";
-            LoadCredential = [ "github:${config.sops.secrets.shinyflakesUpdateGithubToken.path}" ];
+            LoadCredential = [ "github:${config.sops.secrets.ciGithubToken.path}" ];
             StateDirectory = user;
             CacheDirectory = user;
             TimeoutStartSec = "3h";
