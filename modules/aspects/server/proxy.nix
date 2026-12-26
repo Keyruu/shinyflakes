@@ -153,15 +153,7 @@ in
           '';
         };
 
-        # tangled knot: git pack uploads and LFS blobs trip the CRS body
-        # rules, and coraza cannot handle the websocket upgrade, so no waf.
-        # The knot ratelimits per visitor off caddy's forwarded client ip.
-        "knot.keyruu.de" = {
-          extraConfig = ''
-            import cloudflare-only
-            reverse_proxy http://${glass}:5556
-          '';
-        };
+        # tangled knot: see proxy-knot.nix, which needs the knot-ui package
 
         # tack: the spindle nixbot builds Tangled pipelines through. Knots
         # fetch its did.json before each push delivery; no redirects allowed.
