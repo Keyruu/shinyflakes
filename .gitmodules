@@ -1,6 +1,7 @@
+# Relative to the superproject's remote: the knot (keyruu.de/<repo>) by default.
 [submodule "modules/aspects/private"]
 	path = modules/aspects/private
-	url = https://git.keyruu.de/lucas/privateflakes.git
+	url = ../privateflakes
 [submodule "modules/aspects/agents"]
 	path = modules/aspects/agents
-	url = https://git.keyruu.de/lucas/agents.git
+	url = ../agents

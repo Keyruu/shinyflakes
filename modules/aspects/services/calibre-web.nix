@@ -61,6 +61,7 @@
             containers = {
               calibre-web = {
                 containerConfig = {
+                  # update: tag_regex='^[vV](\d+)\.(\d+)\.(\d+)$'
                   image = "ghcr.io/crocodilestick/calibre-web-automated:v4.0.8";
                   publishPorts = [ "127.0.0.1:${toString my.port}:8083" ];
                   environments = {

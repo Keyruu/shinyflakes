@@ -1,0 +1,53 @@
+# shinyflakes-update: which updates exist and how they're picked.
+# Each group becomes one branch, `<branch_prefix><group>`. See docs/updates.md.
+
+[bot]
+name = "shinyflakes-bot"
+email = "shinyflakes-bot@keyruu.de"
+base = "main"
+branch_prefix = "update/"
+
+# One group per `[inputs.<group>]` table in .tack/pins.toml.
+[tack]
+enabled = true
+groups = "all"
+exclude = []
+
+# nixpkgs changes Caddy's plugin vendor hash.
+[tack.after.pkgs]
+commands = [["nix", "run", ".?submodules=1#update-hash", "--", "caddy"]]
+
+# Per-dependency metadata lives next to the value as `# update:` comments
+# (see docs/updates.md); this file only holds global defaults.
+
+# Files scanned for source (`datasource=…`) and `nix-update` annotations.
+[sources]
+enabled = true
+paths = ["packages"]
+
+# Literal `image = "repo:tag[@sha256:…]"` strings in Nix files. Per-image
+# overrides go in a `# update:` comment directly above the image line:
+#   enabled=false  allow_major=false  tag_regex='^v(\d+)\.(\d+)$'
+#   platforms=linux/amd64,linux/arm64
+# Default: only tags of the same shape as the current one (prefix, suffix,
+# number of components) and strictly newer; a digest-pinned ref is re-pinned to
+# the new tag's index digest. The new image must offer every linux platform the
+# old one did.
+[images]
+enabled = true
+paths = ["modules"]
+exclude_paths = ["modules/aspects/private", "modules/aspects/agents"]
+allow_major = true
+# regexes searched in the repository name; these move with their data.
+# An inline `enabled=true` overrides this.
+disabled = [
+  "redis",
+  "postgres",
+  "valkey",
+  "clickhouse",
+  "meilisearch",
+  "alpine-chrome",
+  "pgvector",
+  "mongo",
+  "mariadb",
+]

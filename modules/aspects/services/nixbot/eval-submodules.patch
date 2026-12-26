@@ -1,0 +1,40 @@
+--- a/nixbot/nix_eval.py
++++ b/nixbot/nix_eval.py
+@@ -162,6 +162,9 @@
+     if rev is None:
+         return branch_config.flake_dir
+     url = f"git+file://{worktree_path}?ref=HEAD&rev={rev}"
++    # Fetching by rev leaves submodules empty unless asked for.
++    if (worktree_path / ".gitmodules").is_file():
++        url += "&submodules=1"
+     if branch_config.flake_dir != ".":
+         url += f"&dir={branch_config.flake_dir}"
+     return url
+@@ -296,7 +299,16 @@
+         "--chdir",
+         str(worktree_path),
+     ]
+-    for path in (*map(Path, SANDBOX_ETC_PATHS), *settings.extra_ro_paths):
++    # Operator-provided fetch credentials (e.g. an SSH key and known_hosts
++    # for private submodules), colon-separated.
++    operator_paths = [
++        Path(p) for p in os.environ.get("NIXBOT_EVAL_RO_PATHS", "").split(":") if p
++    ]
++    for path in (
++        *map(Path, SANDBOX_ETC_PATHS),
++        *settings.extra_ro_paths,
++        *operator_paths,
++    ):
+         if path.exists():
+             cmd += ["--ro-bind", str(path), str(path)]
+     if settings.netrc_file is not None:
+@@ -645,6 +657,9 @@
+                 **passthrough_env(),
+                 "CLICOLOR_FORCE": "1",
+                 "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
++                # Environment-based git config (GIT_CONFIG_COUNT/KEY_n/VALUE_n),
++                # as for run_git: nix shells out to git to fetch submodules.
++                **{k: v for k, v in os.environ.items() if k.startswith("GIT_CONFIG_")},
+                 # Fallback to /tmp when no `bwrap`
+                 "HOME": os.environ.get("HOME", "/tmp"),  # noqa: S108
+             },

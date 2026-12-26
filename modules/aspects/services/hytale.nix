@@ -27,6 +27,7 @@
           containers = {
             hytale = {
               containerConfig = {
+                # update: tag_regex='^experimental-(\d+)\.(\d+)\.(\d+)$'
                 image = "docker.io/deinfreu/hytale-server:experimental-0.1.4";
                 publishPorts = [ "5520:5520/udp" ];
                 volumes = [

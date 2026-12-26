@@ -44,6 +44,7 @@
 
       virtualisation.quadlet.containers.scrutiny = {
         containerConfig = {
+          # update: tag_regex='^v(\d+)\.(\d+)\.(\d+)-omnibus$'
           image = "ghcr.io/analogj/scrutiny:v0.11.0-omnibus";
           addCapabilities = [
             "SYS_RAWIO"

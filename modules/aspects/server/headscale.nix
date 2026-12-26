@@ -424,7 +424,7 @@
             enable = true;
             server = "caddy";
             # the control connection and DERP are streaming/websocket paths the
-            # CRS breaks (same reason knot and spindle skip the waf)
+            # CRS breaks (same reason the knot skips the waf)
             waf = false;
           };
           oidc = {

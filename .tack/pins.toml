@@ -57,6 +57,11 @@ dux-lyrics  = { url = "gh:Keyruu/dux-lyrics" }
 # rust toolchain and cargo hashes are fixed against it, so following our
 # unstable would rebuild the knot from scratch on every bump.
 tangled = { url = "git+https://tangled.org/did:plc:j5hmlfdrwkvtxm7cjmu7j2is", exclude_follow = ["*"] }
+# nixbot CI experiment: Mitchell's tack spindle hands Tangled pipelines to
+# nixbot's Buildkite-compatible API. nixbot tracks the WIP Tangled branch
+# (Mic92/nixbot#307) until it lands.
+tangled-tack = { url = "git+https://tangled.org/mitchellh.com/tack" }
+nixbot       = { url = "git+https://github.com/Mic92/nixbot?ref=tangled" }
 
 [inputs.desktop]
 nixcord             = { url = "gh:4evy/nixcord", patches = ["https://github.com/4evy/nixcord/pull/273"] }

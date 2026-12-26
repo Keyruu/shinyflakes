@@ -20,6 +20,7 @@
             containers = {
               bazarr = {
                 containerConfig = {
+                  # update: tag_regex='^release-(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?$'
                   image = "ghcr.io/hotio/bazarr:release-1.6.3";
                   environments = {
                     PUID = "0";

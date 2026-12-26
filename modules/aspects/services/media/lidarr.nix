@@ -20,6 +20,7 @@
             containers = {
               lidarr = {
                 containerConfig = {
+                  # update: tag_regex='^release-(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?$'
                   image = "ghcr.io/hotio/lidarr:release-3.1.6.5079";
                   environments = {
                     PUID = "0";

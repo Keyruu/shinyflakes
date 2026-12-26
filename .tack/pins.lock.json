@@ -29,6 +29,7 @@
     "nix-index-database": "github:nix-community/nix-index-database",
     "nix-on-droid": "github:nix-community/nix-on-droid",
     "nix-wrapper-modules": "github:nix-community/nix-wrapper-modules",
+    "nixbot": "git+https://github.com/Mic92/nixbot?ref=tangled",
     "nixcord": "github:4evy/nixcord",
     "nixos-hardware": "github:nixos/nixos-hardware",
     "nixpkgs": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst",
@@ -43,6 +44,7 @@
     "sops-nix": "github:Mic92/sops-nix",
     "tack": "github:manic-systems/tack",
     "tangled": "git+https://tangled.org/did:plc:j5hmlfdrwkvtxm7cjmu7j2is",
+    "tangled-tack": "git+https://tangled.org/mitchellh.com/tack",
     "terranix": "github:terranix/terranix",
     "treefmt-nix": "github:numtide/treefmt-nix",
     "vicinae": "github:vicinaehq/vicinae",
@@ -338,6 +340,14 @@
     "lastModified": 1798166264,
     "public": true
   },
+  "nixbot": {
+    "type": "git",
+    "url": "https://github.com/Mic92/nixbot",
+    "ref": "refs/heads/tangled",
+    "rev": "048bf5cf06aece8aa0d6708b2558a76c2a06b271",
+    "narHash": "sha256-DKYoEk92RGBUN27Puut6BpzC5xMosh7wlf7JVrZMEp0=",
+    "lastModified": 1795638454
+  },
   "nixcord": {
     "type": "github",
     "owner": "4evy",
@@ -517,6 +527,14 @@
     "rev": "4d1fb87b42000396ce073d156833e16be0e3e1bf",
     "narHash": "sha256-yR86Mj7d6ndY9E2UjYOA8SzAlpI13b4zlc8tecAZ1/s=",
     "lastModified": 1798241309
+  },
+  "tangled-tack": {
+    "type": "git",
+    "url": "https://tangled.org/mitchellh.com/tack",
+    "ref": "HEAD",
+    "rev": "e8ce7d8e6982e1a77c237437aff7fe586bb641a3",
+    "narHash": "sha256-msC8+FpdFSI2sbOyiU2D44MtVntMQDTgPKUQeN4ukPs=",
+    "lastModified": 1793393797
   },
   "terranix": {
     "type": "github",

@@ -26,6 +26,7 @@
             containers = {
               qbittorrent = {
                 containerConfig = {
+                  # update: tag_regex='^release-(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?$'
                   image = "ghcr.io/hotio/qbittorrent:release-5.3.2";
                   environments = {
                     PUID = "0";

@@ -22,6 +22,7 @@
       den.aspects.services.glance
       den.aspects.services.harmonia
       den.aspects.services.renovate
+      den.aspects.services.shinyflakes-update
       den.aspects.services.print
       den.aspects.services.forgejo-notify
       den.aspects.services.forgejo-runner
@@ -44,6 +45,7 @@
       den.aspects.services.romm
       den.aspects.services.speedtest-tracker
       den.aspects.services.tangled
+      den.aspects.services.nixbot
       den.aspects.services.terraria
       den.aspects.services.immich
     ];
