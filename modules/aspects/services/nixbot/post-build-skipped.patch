@@ -1,0 +1,35 @@
+--- a/nixbot/build_run.py
++++ b/nixbot/build_run.py
+@@ -589,6 +589,32 @@
+         )
+         post_process_error = str(e)
+ 
++    # Post-build steps for skipped-as-local attributes too (push events
++    # only): an output built outside nixbot (a manual deploy, a remote
++    # build on this host) would otherwise never reach them. Steps must be
++    # idempotent; failures are logged, not reported.
++    if event.pr_number is None:
++        for result in schedule_result.results:
++            if result.status != AttributeStatus.skipped_local or not isinstance(
++                result.job, NixEvalJobSuccess
++            ):
++                continue
++            for step in await run_post_build_steps(
++                o.config.post_build_steps,
++                build_props(event, result.job),
++                worktree_path,
++            ):
++                logger.log(
++                    logging.ERROR if step.failed else logging.INFO,
++                    "post-build step for skipped attribute",
++                    extra={
++                        "attr": result.attr,
++                        "step": step.name,
++                        "success": step.success,
++                        "output": step.output[-2000:],
++                    },
++                )
++
+     status, generation = await db.aggregate_build(o.pool, build.id_)
+     if post_process_error is not None:
+         status = BuildStatus.FAILED

@@ -56,9 +56,10 @@
         runtimeInputs = [ self'.packages.publish-nixos-release ];
         text = ''
           attr=$1 project=$2 branch=$3 default_branch=$4 pr=$5 out=$6 revision=$7
+          # project is nixbot's owner/repo
           host=''${attr##*.}
           # Host toplevels are checks.<system>.<host> (see modules/checks.nix).
-          if [[ $project != shinyflakes || -n $pr || $branch != "$default_branch" ||
+          if [[ $project != keyruu.de/shinyflakes || -n $pr || $branch != "$default_branch" ||
             $attr != checks.* || $host == public-cache ]]; then
             exit 0
           fi
@@ -73,7 +74,7 @@
         runtimeInputs = [ config.services.niks3.package ];
         text = ''
           attr=$1 project=$2 branch=$3 default_branch=$4 pr=$5 out=$6
-          if [[ $project != shinyflakes || -n $pr || $branch != "$default_branch" || ''${attr##*.} != public-cache ]]; then
+          if [[ $project != keyruu.de/shinyflakes || -n $pr || $branch != "$default_branch" || ''${attr##*.} != public-cache ]]; then
             exit 0
           fi
           # niks3 attaches local build logs when it can read them; the cache is public
@@ -117,6 +118,7 @@
               patches = (old.patches or [ ]) ++ [
                 ./eval-submodules.patch
                 ./eval-iets.patch
+                ./post-build-skipped.patch
               ];
             });
 
