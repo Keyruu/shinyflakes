@@ -45,3 +45,20 @@ Nix runs the same check, tests and build:
   (`client_id=http://localhost?redirect_uri=…&scope=…`), so you can sign in
   locally without publishing metadata. Other origins, such as the plain HTTP
   LAN address, hide sign-in.
+
+## Routes
+
+The knot serves only `/`, so everything lives in the hash
+(`src/lib/route.ts`):
+
+| Route                          | Shows                                        |
+| ------------------------------ | -------------------------------------------- |
+| `#/r/<did>/<ref>/<path>`       | a folder or file                             |
+| `…/<file>?L10` or `?L10-L20`   | a file with those lines selected             |
+| `…/<file.md>?h=<heading>`      | rendered markdown, scrolled to that heading  |
+| `#/c/<did>/<rev>`              | a commit and its diff                        |
+| `#/p/<did>[/<rkey>]`           | pull requests                                |
+| `#/a/<did>`                    | collaborators                                |
+
+Markdown `#section` links become `?h=`, because the URL fragment belongs to
+the router.
