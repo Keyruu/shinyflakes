@@ -9,6 +9,7 @@
 import DOMPurify from "dompurify";
 import { Marked } from "marked";
 import { enc, pathSuffix } from "./format.ts";
+import { headingSuffix } from "./route.ts";
 
 const marked = new Marked({ gfm: true, breaks: false, async: false });
 
@@ -45,11 +46,13 @@ DOMPurify.addHook("afterSanitizeAttributes", (node) => {
   if (node.tagName === "A" && node.getAttribute("href")) {
     const href = node.getAttribute("href")!;
     if (base && !NOT_RELATIVE.test(href)) {
-      node.setAttribute("href", `#/r/${enc(base.repo)}/${enc(base.ref)}${pathSuffix(resolveRepoPath(base.dir, href))}`);
+      const fragment = new URL(href, "https://repo.invalid/").hash.slice(1);
+      const heading = fragment ? slug(decodeURIComponent(fragment)) : null;
+      node.setAttribute("href", `#/r/${enc(base.repo)}/${enc(base.ref)}${pathSuffix(resolveRepoPath(base.dir, href))}${headingSuffix(heading)}`);
       return;
     }
-    // in-page anchors would fight the hash router: Markdown.svelte scrolls to
-    // them instead, and the href keeps the link focusable
+    // in-page anchors would fight the hash router: Markdown.svelte points them
+    // at the page it shows them on and scrolls instead
     if (href.startsWith("#")) {
       node.setAttribute("data-anchor", slug(decodeURIComponent(href.slice(1))));
       node.setAttribute("href", base ? `#/r/${enc(base.repo)}/${enc(base.ref)}${pathSuffix(base.dir)}` : "#/");

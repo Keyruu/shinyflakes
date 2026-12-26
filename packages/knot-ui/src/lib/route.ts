@@ -29,6 +29,19 @@ export function splitLines(hash: string): { base: string; lines?: LineRange } {
   return { base, lines: { start: Math.min(a, b), end: Math.max(a, b) } };
 }
 
+// `?h=<slug>` after a markdown route scrolls to that heading: the URL's own
+// fragment is taken by the router
+const HEADING = /\?h=([^?]+)$/;
+
+/** The heading a markdown route points at, if any. */
+export function headingOf(hash: string): string | null {
+  const match = HEADING.exec(hash);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+/** `?h=<slug>`; empty without a heading. */
+export const headingSuffix = (slug: string | null): string => (slug ? `?h=${encodeURIComponent(slug)}` : "");
+
 /** `?L10` or `?L10-L20`; empty without a range. */
 export const lineSuffix = (lines?: LineRange | null): string =>
   !lines ? "" : lines.start === lines.end ? `?L${lines.start}` : `?L${lines.start}-L${lines.end}`;

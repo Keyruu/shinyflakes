@@ -1,5 +1,6 @@
 <script lang="ts">
   import CopyButton from "./CopyButton.svelte";
+  import Markdown from "./Markdown.svelte";
   import { bytes, enc, pathSuffix } from "../lib/format.ts";
   import { highlight } from "../lib/highlight.ts";
   import { lineSuffix, splitLines, type LineRange } from "../lib/route.ts";
@@ -8,11 +9,13 @@
   let {
     file,
     repo,
+    ref,
     path,
     permalinkRef,
   }: {
     file: FileView;
     repo: string;
+    ref: string;
     path: string;
     /** an immutable ref (the last commit touching this file) for permalinks */
     permalinkRef: string;
@@ -24,6 +27,18 @@
   let selection = $state<LineRange | null>(splitLines(location.hash).lines ?? null);
   // where a shift-click extends from
   let anchor = $state<number | null>(splitLines(location.hash).lines?.start ?? null);
+
+  // markdown renders and images show by default; a line selection needs the source
+  const markdown = $derived(file.language === "markdown" && file.text !== null);
+  const hasPreview = $derived(markdown || file.image !== null);
+  const hasSource = $derived(file.text !== null);
+  let chosen = $state<"preview" | "source" | null>(null);
+  const mode = $derived(chosen ?? (hasPreview && !selection ? "preview" : "source"));
+  $effect(() => {
+    void file;
+    chosen = null;
+  });
+  const dir = $derived(path.split("/").slice(0, -1).join("/"));
 
   const permalink = $derived(
     `${location.origin}${location.pathname}#/r/${enc(repo)}/${enc(permalinkRef)}${pathSuffix(path)}${lineSuffix(selection)}`,
@@ -44,9 +59,10 @@
 
   // object URLs for private blobs live only as long as the page shows them
   $effect(() => {
-    const url = file.url;
+    const { url, image } = file;
     return () => {
       if (url.startsWith("blob:")) URL.revokeObjectURL(url);
+      if (image) URL.revokeObjectURL(image);
     };
   });
 
@@ -112,7 +128,13 @@
 </script>
 
 <div class="file-actions">
-  {#if selection}
+  {#if hasPreview && hasSource}
+    <div class="segmented" role="group" aria-label="View">
+      <button class="action-button label" type="button" aria-pressed={mode === "preview"} onclick={() => (chosen = "preview")}>Preview</button>
+      <button class="action-button label" type="button" aria-pressed={mode === "source"} onclick={() => (chosen = "source")}>Source</button>
+    </div>
+  {/if}
+  {#if selection && mode === "source"}
     <span class="muted selection-label">{rangeLabel(selection)}</span>
     <CopyButton text={permalink} label="permalink to {rangeLabel(selection)}" idle="Copy permalink" />
     <button class="action-button label" type="button" onclick={() => select(null)}>Clear</button>
@@ -122,7 +144,11 @@
   <a class="action-button label" href={file.url} download={file.filename}>Download <span aria-hidden="true">↓</span></a>
   <a class="action-button label" href={file.url} target="_blank" rel="noreferrer">Raw <span aria-hidden="true">↗</span></a>
 </div>
-{#if file.tooLarge}
+{#if mode === "preview" && file.image}
+  <div class="image-preview"><img src={file.image} alt={file.filename} /></div>
+{:else if mode === "preview" && markdown}
+  <div class="file-markdown"><Markdown source={file.text!} base={{ repo, ref, dir }} /></div>
+{:else if file.tooLarge}
   <p class="muted file-note">{bytes(file.size)} — too large to display inline</p>
 {:else if file.text === null}
   <p class="muted file-note">binary file, {bytes(file.size)}</p>

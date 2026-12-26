@@ -31,6 +31,8 @@ export interface FileView {
   language: Language | null;
   /** where Raw/Download point: the knot for public repos, an object URL for private ones */
   url: string;
+  /** an object URL typed for <img>, for files with an image extension */
+  image: string | null;
   filename: string;
 }
 
@@ -75,15 +77,20 @@ async function fileView(repo: string, ref: string, path: string): Promise<FileVi
     ? URL.createObjectURL(new Blob([raw], { type }))
     : xrpcUrl("org.tangled.git.getBlob", { repo, ref, path });
   const tooLarge = raw.byteLength > MAX_INLINE;
+  // the knot serves octet-stream with nosniff, so even public images need a typed object URL
+  const imageType = IMAGE_TYPES[extOf(path)];
   return {
     size: raw.byteLength,
     text: tooLarge ? null : decode(raw),
     tooLarge,
     language: languageFor(path),
     url,
+    image: imageType ? URL.createObjectURL(new Blob([raw], { type: imageType })) : null,
     filename,
   };
 }
+
+const extOf = (path: string): string => path.slice(path.lastIndexOf(".") + 1).toLowerCase();
 
 const IMAGE_TYPES: Record<string, string> = {
   png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp",
@@ -93,8 +100,7 @@ const IMAGE_TYPES: Record<string, string> = {
 /** An object URL for a blob, typed by its extension so images (SVG too) render. */
 export async function blobObjectUrl(repo: string, ref: string, path: string): Promise<string> {
   const { raw, type } = await readBlob(repo, ref, path);
-  const ext = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
-  return URL.createObjectURL(new Blob([raw], { type: IMAGE_TYPES[ext] ?? type }));
+  return URL.createObjectURL(new Blob([raw], { type: IMAGE_TYPES[extOf(path)] ?? type }));
 }
 
 /** A blob as text, or null when it's binary or too large to show inline. */
