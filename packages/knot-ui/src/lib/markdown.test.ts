@@ -4,7 +4,7 @@ import { renderMarkdown, resolveRepoPath } from "./markdown.ts";
 describe("renderMarkdown", () => {
   it("renders gfm and strips script", () => {
     const html = renderMarkdown('# Hi\n\n<img src=x onerror="alert(1)"><script>alert(1)</script>\n\n[a](javascript:alert(1)) [b](https://x.test)');
-    expect(html).toContain("<h1>Hi</h1>");
+    expect(html).toContain('<h1 id="user-content-hi">Hi</h1>');
     expect(html).not.toMatch(/onerror|<script|javascript:/);
     expect(html).toContain('href="https://x.test"');
     expect(html).toContain('rel="noopener noreferrer"');
@@ -36,6 +36,15 @@ describe("repo-relative URLs", () => {
     expect(html).toContain('href="#/r/did%3Aplc%3Aabc/main/docs/guide.md"');
     expect(html).not.toMatch(/guide\.md"[^>]*target/);
     expect(html).toMatch(/href="https:\/\/example\.com"[^>]*target="_blank"/);
+  });
+
+  it("gives headings GitHub-style ids and turns fragment links into anchors", () => {
+    const html = renderMarkdown("[go](#build-and-deploy)\n\n## Build and deploy\n\n## Nix-on-Droid!\n\n## Build and deploy", base);
+    expect(html).toContain('id="user-content-build-and-deploy"');
+    expect(html).toContain('id="user-content-build-and-deploy-1"');
+    expect(html).toContain('id="user-content-nix-on-droid"');
+    expect(html).toContain('data-anchor="build-and-deploy"');
+    expect(html).toContain('href="#/r/did%3Aplc%3Aabc/main/docs"');
   });
 
   it("leaves URLs alone without a base, as in untrusted pull bodies before a head exists", () => {
