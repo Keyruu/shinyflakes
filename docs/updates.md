@@ -97,7 +97,7 @@ key file. Secrets:
 - `ciBotKnotKey`: SSH private key of the `ci-bot.keyruu.de` Tangled account,
   shared with nixbot. The bot needs push on `shinyflakes` and read on
   `privateflakes`.
-- `shinyflakesUpdateGithubToken`: GitHub token without scopes, for rate limits.
+- `ciGithubToken`: GitHub token without scopes, for rate limits.
 
 Run it now with `sudo systemctl start shinyflakes-update` and follow
 `journalctl -u shinyflakes-update -f`.
