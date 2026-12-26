@@ -15,6 +15,7 @@ describe("parseRoute", () => {
     expect(parseRoute("#/p/did%3Aplc%3Aabc")).toEqual({ kind: "pulls", repo: "did:plc:abc" });
     expect(parseRoute("#/p/did%3Aplc%3Aabc/3kx")).toEqual({ kind: "pull", repo: "did:plc:abc", rkey: "3kx" });
     expect(parseRoute("#/a/did%3Aplc%3Aabc")).toEqual({ kind: "access", repo: "did:plc:abc" });
+    expect(parseRoute("#/c/did%3Aplc%3Aabc/1f3df93")).toEqual({ kind: "commit", repo: "did:plc:abc", rev: "1f3df93" });
   });
 });
 

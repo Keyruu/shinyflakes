@@ -115,3 +115,35 @@ export async function highlight(source: string, language: Language | null): Prom
   const text = source.endsWith("\n") ? source.slice(0, -1) : source;
   return shiki.codeToHtml(text, { lang: language ?? "text", theme: "knot", transformers: [numbered] });
 }
+
+const escapeHtml = (value: string): string =>
+  value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+/**
+ * Highlights a whole file and returns the HTML of each line on its own, so a
+ * diff can interleave lines from two versions while keeping multi-line tokens
+ * (strings, comments) coloured correctly.
+ */
+export async function highlightLines(source: string, language: Language | null): Promise<string[]> {
+  const shiki = await core();
+  if (language && !shiki.getLoadedLanguages().includes(language)) {
+    await shiki.loadLanguage((await grammars[language]()).default);
+  }
+  const text = source.endsWith("\n") ? source.slice(0, -1) : source;
+  const { tokens } = shiki.codeToTokens(text, { lang: language ?? "text", theme: "knot" });
+  return tokens.map((line) =>
+    line
+      .map((token) => {
+        const style = [
+          token.color ? `color:${token.color}` : "",
+          token.fontStyle && token.fontStyle & 1 ? "font-style:italic" : "",
+          token.fontStyle && token.fontStyle & 2 ? "font-weight:bold" : "",
+        ]
+          .filter(Boolean)
+          .join(";");
+        const content = escapeHtml(token.content);
+        return style ? `<span style="${style}">${content}</span>` : content;
+      })
+      .join(""),
+  );
+}

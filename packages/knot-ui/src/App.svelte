@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import AccessPanel from "./components/AccessPanel.svelte";
+  import CommitView from "./components/CommitView.svelte";
   import Header from "./components/Header.svelte";
   import PullList from "./components/PullList.svelte";
   import PullView from "./components/PullView.svelte";
@@ -10,13 +11,14 @@
   import { auth, initAuth } from "./lib/auth.svelte.ts";
   import { forgetSpaces, loadMore, loadProfilePins, loadSpaces, manifestOf, repos } from "./lib/repos.svelte.ts";
   import { parseRoute } from "./lib/route.ts";
-  import { loadPull, loadPulls, loadRepo } from "./lib/views.ts";
+  import { loadCommit, loadPull, loadPulls, loadRepo } from "./lib/views.ts";
 
   type View =
     | { kind: "loading" }
     | { kind: "error"; message: string }
     | { kind: "repos"; pins: string[] }
     | { kind: "repo"; page: Awaited<ReturnType<typeof loadRepo>> }
+    | { kind: "commit"; page: Awaited<ReturnType<typeof loadCommit>> }
     | { kind: "pulls"; data: Awaited<ReturnType<typeof loadPulls>> }
     | { kind: "pull"; data: Awaited<ReturnType<typeof loadPull>> }
     | { kind: "access"; repo: string; manifest: Awaited<ReturnType<typeof manifestOf>>; collaborators: Awaited<ReturnType<typeof listCollaborators>> };
@@ -29,6 +31,8 @@
     switch (route.kind) {
       case "repo":
         return { kind: "repo", page: await loadRepo(route.repo, route.ref, route.path) };
+      case "commit":
+        return { kind: "commit", page: await loadCommit(route.repo, route.rev) };
       case "pulls":
         return { kind: "pulls", data: await loadPulls(route.repo) };
       case "pull":
@@ -105,6 +109,8 @@
         <PullList {...view.data} />
       {:else if view.kind === "pull"}
         <PullView {...view.data} />
+      {:else if view.kind === "commit"}
+        <CommitView page={view.page} />
       {:else if view.kind === "access"}
         <AccessPanel repo={view.repo} manifest={view.manifest} initial={view.collaborators} />
       {/if}

@@ -63,5 +63,5 @@
 {/if}
 <section class="repo-section" aria-labelledby="commits-heading">
   <div class="section-bar"><h2 id="commits-heading">Recent commits</h2></div>
-  <CommitList commits={page.commits} />
+  <CommitList repo={page.repo} commits={page.commits} />
 </section>

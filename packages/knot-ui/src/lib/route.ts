@@ -11,7 +11,8 @@ export type Route =
   | { kind: "repo"; repo: string; ref?: string; path: string; lines?: LineRange }
   | { kind: "pulls"; repo: string }
   | { kind: "pull"; repo: string; rkey: string }
-  | { kind: "access"; repo: string };
+  | { kind: "access"; repo: string }
+  | { kind: "commit"; repo: string; rev: string };
 
 // `?L10` or `?L10-L20` after a file route, as on GitHub; `?` never appears raw
 // in a route because every segment is percent-encoded
@@ -32,13 +33,14 @@ export function splitLines(hash: string): { base: string; lines?: LineRange } {
 export const lineSuffix = (lines?: LineRange | null): string =>
   !lines ? "" : lines.start === lines.end ? `?L${lines.start}` : `?L${lines.start}-L${lines.end}`;
 
-/** `#/r/<did>[/<ref>[/<path…>]][?L<a>[-L<b>]]`, `#/p/<did>[/<rkey>]`, `#/a/<did>`, anything else lists repos. */
+/** `#/r/<did>[/<ref>[/<path…>]][?L<a>[-L<b>]]`, `#/c/<did>/<rev>`, `#/p/<did>[/<rkey>]`, `#/a/<did>`, anything else lists repos. */
 export function parseRoute(hash: string): Route {
   const { base, lines } = splitLines(hash);
   const parts = base.replace(/^#\/?/, "").split("/").filter(Boolean);
   if (parts[0] === "p" && parts.length > 2) return { kind: "pull", repo: dec(parts[1]), rkey: dec(parts[2]) };
   if (parts[0] === "p" && parts.length > 1) return { kind: "pulls", repo: dec(parts[1]) };
   if (parts[0] === "a" && parts.length > 1) return { kind: "access", repo: dec(parts[1]) };
+  if (parts[0] === "c" && parts.length > 2) return { kind: "commit", repo: dec(parts[1]), rev: dec(parts[2]) };
   if (parts[0] === "r" && parts.length > 1) {
     return {
       kind: "repo",
