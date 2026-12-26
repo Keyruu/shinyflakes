@@ -157,7 +157,6 @@
           sqlite
           starship
           btop
-          devenv
           yt-dlp
           colmena
           # FIXME: harlequin broken on unstable
