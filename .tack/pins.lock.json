@@ -345,7 +345,22 @@
     "rev": "b45fe2e0d88a8726a93ae5538351db7e775fe800",
     "narHash": "sha256-fAg/3owwBrY6nc8Zumdo+bpRimdcXQ5d+Zc58TGK0X4=",
     "lastModified": 1798278232,
-    "public": true
+    "public": true,
+    "patched": {
+      "path": "/nix/store/lnrk81vssgrx0kwcx6wjpn7wvz1q7pl6-source",
+      "narHash": "sha256-fbNaQRadrPTdvQqDqdlmcKxKAL8HM5JwvlG1lZIGxQ8=",
+      "lastModified": 1798278232,
+      "patches": [
+        {
+          "source": "https://github.com/4evy/nixcord/pull/273",
+          "url": "https://github.com/4evy/nixcord/pull/273",
+          "file": "patches/nixcord/pr-273.patch",
+          "sha256": "05d0fdb86cebd18c19c313d459fe3f5b250d59921450d42faabec3b5d1029bd7",
+          "head": "cf0f58557d7200f084638e9fba08677991c3431c"
+        }
+      ],
+      "diff": "116970e8a297de45ae383d148c01bde7b86f75698b14f27760b212ced1cde237"
+    }
   },
   "nixos-hardware": {
     "type": "github",
@@ -361,7 +376,29 @@
     "url": "https://releases.nixos.org/nixos/unstable/nixos-27.05pre1151249.cdaea047fcab/nixexprs.tar.zst?lastModified=1798133650&rev=cdaea047fcab9e534ffff5011e32872ec500665d",
     "rev": "cdaea047fcab9e534ffff5011e32872ec500665d",
     "narHash": "sha256-ejmD5mC0S2N2E7mJDaY4AW9CZSJ1CThjysHPc/swVrg=",
-    "lastModified": 1798133650
+    "lastModified": 1798133650,
+    "patched": {
+      "path": "/nix/store/app990f14iicwbz1av7hf75gffxrw7kj-source",
+      "narHash": "sha256-Y002t6CUz0Dhe0T+cac3wummT6reTjSGy8ebs51WZa8=",
+      "lastModified": 1798133650,
+      "patches": [
+        {
+          "source": "https://github.com/NixOS/nixpkgs/pull/607607",
+          "url": "https://github.com/NixOS/nixpkgs/pull/607607",
+          "file": "patches/nixpkgs/pr-607607.patch",
+          "sha256": "0193af000fa9f59e914b192f4579f6c3f86559c3945a655b768187734a77716f",
+          "head": "269d1c39de16af0603baae3c5d415ec93883a1c3"
+        },
+        {
+          "source": "https://github.com/NixOS/nixpkgs/pull/607213",
+          "url": "https://github.com/NixOS/nixpkgs/pull/607213",
+          "file": "patches/nixpkgs/pr-607213.patch",
+          "sha256": "47399141d6c50c1f71d1f4dd8415552be350b0c430e8d47bc08c6d1345a1cb44",
+          "head": "b1ab9bf0521140d7c66f0687cbfe4ca337c333cd"
+        }
+      ],
+      "diff": "4d597361638473f448bb39bff35b7f6369ed908a7e34f2ab12fb1b1d45c291ed"
+    }
   },
   "nixpkgs-cockpit-zfs": {
     "type": "github",

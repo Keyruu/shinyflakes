@@ -1,0 +1,13 @@
+diff --git a/pkgs/by-name/te/television/package.nix b/pkgs/by-name/te/television/package.nix
+index 18f26378ceb215..82bedd04728264 100644
+--- a/pkgs/by-name/te/television/package.nix
++++ b/pkgs/by-name/te/television/package.nix
+@@ -43,7 +43,7 @@ let
+     doCheck = false;
+ 
+     postInstall = ''
+-      installManPage target/${stdenv.hostPlatform.rust.cargoShortTarget}/assets/tv.1
++      installManPage target/${stdenv.hostPlatform.rust.cargoShortTarget}/release/assets/tv.1
+ 
+       mkdir -p $out/share
+       cp -r cable $out/share/cable

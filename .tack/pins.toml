@@ -16,7 +16,7 @@ flake-utils  = ["utils"]
 rust-overlay = "rust-overlay"
 
 [inputs.pkgs]
-nixpkgs        = { url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst" }
+nixpkgs        = { url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst", patches = ["https://github.com/NixOS/nixpkgs/pull/607607", "https://github.com/NixOS/nixpkgs/pull/607213"] }
 nixpkgs-small  = { url = "https://channels.nixos.org/nixos-unstable-small/nixexprs.tar.zst" }
 nixpkgs-stable = { url = "https://channels.nixos.org/nixos-26.05/nixexprs.tar.zst" }
 # a set of nixpkgs revisions by design; keeps its own pins
@@ -59,7 +59,7 @@ dux-lyrics  = { url = "gh:Keyruu/dux-lyrics" }
 tangled = { url = "git+https://tangled.org/did:plc:j5hmlfdrwkvtxm7cjmu7j2is", exclude_follow = ["*"] }
 
 [inputs.desktop]
-nixcord             = { url = "gh:4evy/nixcord" }
+nixcord             = { url = "gh:4evy/nixcord", patches = ["https://github.com/4evy/nixcord/pull/273"] }
 high-tide           = { url = "gh:Nokse22/high-tide", tag = "v{version}" }
 nix-gaming          = { url = "gh:fufexan/nix-gaming" }
 nvf                 = { url = "gh:NotAShelf/nvf" }
