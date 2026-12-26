@@ -21,9 +21,6 @@ nixpkgs-small  = { url = "https://channels.nixos.org/nixos-unstable-small/nixexp
 nixpkgs-stable = { url = "https://channels.nixos.org/nixos-26.05/nixexprs.tar.zst" }
 # a set of nixpkgs revisions by design; keeps its own pins
 nixpkgs-multiverse = { url = "gh:fzakaria/nixpkgs-multiverse", exclude_follow = ["*"] }
-# FIXME: remove once cockpit-zfs builds again on nixos-unstable
-# last Hydra-green rev for cockpit-zfs-1.2.27-3
-nixpkgs-cockpit-zfs = { url = "gh:NixOS/nixpkgs/15de5069c4519a4fda6642462cae6a3f36795476" }
 
 [inputs.framework]
 den                          = { url = "gh:denful/den" }

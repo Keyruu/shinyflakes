@@ -21,7 +21,6 @@ in
     calibre-web = icon "svg/calibre-web.svg" "sha256-Ve/aG9bqHTJkRM549mq+Ke9z7AAp68xmnsknevyavmw=";
     changedetection = icon "svg/changedetection.svg" "sha256-3Pgm/xelBcAP6MJWpXgWeciyK3YdbsyFro/CRK33dWE=";
     cloudflare = icon "svg/cloudflare.svg" "sha256-jRiABG7SI/+0ymYNT1LP+YbW2zEOJdh82C7M0CS0YfU=";
-    cockpit = icon "svg/cockpit.svg" "sha256-cgfa2ygMoTo34W6NFeBigyexvGFnODD2Qax2QbwnCMo=";
     copyparty = icon "svg/copyparty.svg" "sha256-3gXFpBW2y1FIdTwSYRePrDdsWiWy7QeYdJKOGDHfV5g=";
     dispatcharr = icon "svg/dispatcharr.svg" "sha256-0IjWhZZFcpE0lsMnuEuSCKly+BtnPSz94xy63CRNT3A=";
     esphome = icon "svg/esphome.svg" "sha256-/HkTZbv65Fo/FWyUf0LlhwVoTPrfc8/7zcLCSUGByLA=";

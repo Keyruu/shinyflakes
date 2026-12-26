@@ -33,7 +33,6 @@
     "nixcord": "github:4evy/nixcord",
     "nixos-hardware": "github:nixos/nixos-hardware",
     "nixpkgs": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst",
-    "nixpkgs-cockpit-zfs": "github:NixOS/nixpkgs/15de5069c4519a4fda6642462cae6a3f36795476",
     "nixpkgs-multiverse": "github:fzakaria/nixpkgs-multiverse",
     "nixpkgs-small": "https://channels.nixos.org/nixos-unstable-small/nixexprs.tar.zst",
     "nixpkgs-stable": "https://channels.nixos.org/nixos-26.05/nixexprs.tar.zst",
@@ -409,15 +408,6 @@
       ],
       "diff": "4d597361638473f448bb39bff35b7f6369ed908a7e34f2ab12fb1b1d45c291ed"
     }
-  },
-  "nixpkgs-cockpit-zfs": {
-    "type": "github",
-    "owner": "NixOS",
-    "repo": "nixpkgs",
-    "rev": "15de5069c4519a4fda6642462cae6a3f36795476",
-    "narHash": "sha256-GpDTemNQGBj23YLdx9O/OKmWjvRFMrXBMUdo8SELTwc=",
-    "lastModified": 1779228623,
-    "public": true
   },
   "nixpkgs-lib": {
     "type": "github",
