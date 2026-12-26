@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="darkreader-lock" />
+    <title>Keyruu · Repos</title>
+    <script>
+      // Apply a saved override before the first paint. With no override, CSS follows the system.
+      try {
+        const mode = localStorage.getItem("knot-color-mode");
+        if (mode === "light" || mode === "dark") document.documentElement.dataset.colorMode = mode;
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

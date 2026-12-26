@@ -2,7 +2,7 @@
 {
   den.aspects.services.tangled.knot = {
     nixos =
-      { config, ... }:
+      { config, self', ... }:
       let
         my = config.services.my.tangled-knot;
         domain = "knot.keyruu.de";
@@ -46,8 +46,10 @@
             contact.email = "me@keyruu.de";
             # Upstream defaults to Tangled's mirror for new private repos.
             sync.indexers = [ ];
-            # The anonymous browser at / can only read public repositories.
-            homepage.path = "${./homepage.html}";
+            # Repo browser at / (packages/knot-ui): public repos anonymously,
+            # plus private ones and collaborator management after atproto
+            # OAuth sign-in. Its client metadata is served by shard's Caddy.
+            homepage.path = "${self'.packages.knot-ui}/index.html";
             xrpc = {
               # shard's caddy is the only hop in front of the knot
               trusted_proxy_header = "x-forwarded-for";
