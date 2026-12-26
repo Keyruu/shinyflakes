@@ -34,6 +34,8 @@ for Den's evaluation model and local examples.
 
 ## Git, submodules, and pins
 
+- Write plain commit messages and PR descriptions: no `Co-Authored-By`
+  trailers or other agent attribution.
 - Track new module files before evaluating; untracked files are not in Nix's
   Git source snapshot. Changes to tracked files need not be committed first.
 - Initialize `modules/aspects/private/` and `modules/aspects/agents/`. Use
