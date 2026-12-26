@@ -1,9 +1,26 @@
 { ... }:
 {
   den.aspects.tools.television = {
-    homeManager = {
+    homeManager = { pkgs, ... }: {
       programs.television = {
         enable = true;
+        # Newer cargo puts build.rs output under target/<triple>/release, so the
+        # nixpkgs postInstall can't find the man page. Fixed upstream by
+        # https://github.com/NixOS/nixpkgs/pull/607607; warns once that lands.
+        package = pkgs.television.overrideAttrs (
+          old:
+          let
+            triple = pkgs.stdenv.hostPlatform.rust.cargoShortTarget;
+            broken = "target/${triple}/assets/tv.1";
+          in
+          pkgs.lib.warnIfNot (pkgs.lib.hasInfix broken old.postInstall)
+            "television man page path is fixed in nixpkgs; drop the override in modules/aspects/tools/television.nix"
+            {
+              postInstall =
+                builtins.replaceStrings [ broken ] [ "target/${triple}/release/assets/tv.1" ]
+                  old.postInstall;
+            }
+        );
         enableFishIntegration = false;
 
         settings = {
