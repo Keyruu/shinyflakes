@@ -142,18 +142,18 @@
     "type": "github",
     "owner": "duxlabs-dev",
     "repo": "dux-calendar",
-    "rev": "2fc58d6c32f6d851968a01a7840aabfdc959e2ba",
-    "narHash": "sha256-lOF9F79CoS1rgcMpiMo9sRvQvpGU0fwzj3cse4eJk6I=",
-    "lastModified": 1798062934,
+    "rev": "5f8f008d3b1a71f3b9525440d363f812c18868f1",
+    "narHash": "sha256-KCiWuBJExAgNX4Wr7sdVoB6KnXljVu2YFhDi+dh3lzY=",
+    "lastModified": 1798368268,
     "public": true
   },
   "dux-files": {
     "type": "github",
     "owner": "duxlabs-dev",
     "repo": "dux-files",
-    "rev": "cc5f8ec6cfcad07f3ccf40c909a5b4aa92f1a647",
-    "narHash": "sha256-So16b+MPPeUSQnuJicWrWYl2zLVRmgk12MG5zvHRevQ=",
-    "lastModified": 1798122577,
+    "rev": "8049f30537a13d7268ff2766981db17766c0d67b",
+    "narHash": "sha256-TsjPuEd4WIekGtI+SmOfziG6Qi4N6/E427xyGPFVD3o=",
+    "lastModified": 1798368271,
     "public": true
   },
   "dux-lyrics": {
@@ -169,9 +169,9 @@
     "type": "github",
     "owner": "duxlabs-dev",
     "repo": "dux-shell",
-    "rev": "b85a16b8de7610ca1c3cbda55cf02d25968b96d9",
-    "narHash": "sha256-x1PeiJf+PXU3J3qHzxOD0sm9LOyCXR9qAN3clJXoG4A=",
-    "lastModified": 1798253824,
+    "rev": "4beeb5ed02ad5bda0b0bce01298539684dbc72b4",
+    "narHash": "sha256-vMye5sdWSZBdTIugkYWiS841m5EIep3P7ks5wsf4aGg=",
+    "lastModified": 1798368266,
     "public": true
   },
   "flake-compat": {
@@ -298,18 +298,18 @@
     "type": "github",
     "owner": "epireyn",
     "repo": "niri-flake",
-    "rev": "8505d426a9bd068ae33c158e55fffc853736a76f",
-    "narHash": "sha256-JXlLXpzx0U/twjRJq3peRWEBgwO7F2wVtkBUBivsqEY=",
-    "lastModified": 1798206656,
+    "rev": "729d601663ad789c4974c2f9bce679996009d370",
+    "narHash": "sha256-XtWER7wvS1fVS0Khivs7BFlhiXCjTj1GRgGqwJoTUw4=",
+    "lastModified": 1798308746,
     "public": true
   },
   "nix-gaming": {
     "type": "github",
     "owner": "fufexan",
     "repo": "nix-gaming",
-    "rev": "9cef72bf38c0c8548e8073a1a3e9a80067b4bd37",
-    "narHash": "sha256-g3ackPKh1mr9ImFma5Z4j2g69xRijgNKUSVYC0feCOE=",
-    "lastModified": 1798090470,
+    "rev": "67791a6051b1a490ef4d1d8fbe15e4afa94f8621",
+    "narHash": "sha256-5uidjFEhWmoK/pi0Fy7kvBDGXDARggXzy4/8qxVHYOk=",
+    "lastModified": 1798347360,
     "public": true
   },
   "nix-index-database": {
@@ -393,25 +393,9 @@
     "type": "github",
     "owner": "4evy",
     "repo": "nixcord",
-    "rev": "b45fe2e0d88a8726a93ae5538351db7e775fe800",
-    "narHash": "sha256-fAg/3owwBrY6nc8Zumdo+bpRimdcXQ5d+Zc58TGK0X4=",
-    "lastModified": 1798278232,
-    "public": true,
-    "patched": {
-      "path": "/nix/store/lnrk81vssgrx0kwcx6wjpn7wvz1q7pl6-source",
-      "narHash": "sha256-fbNaQRadrPTdvQqDqdlmcKxKAL8HM5JwvlG1lZIGxQ8=",
-      "lastModified": 1798278232,
-      "patches": [
-        {
-          "source": "https://github.com/4evy/nixcord/pull/273",
-          "url": "https://github.com/4evy/nixcord/pull/273",
-          "file": "patches/nixcord/pr-273.patch",
-          "sha256": "05d0fdb86cebd18c19c313d459fe3f5b250d59921450d42faabec3b5d1029bd7",
-          "head": "cf0f58557d7200f084638e9fba08677991c3431c"
-        }
-      ],
-      "diff": "116970e8a297de45ae383d148c01bde7b86f75698b14f27760b212ced1cde237"
-    }
+    "rev": "48f847fcffa6466609cc4d9c4b1cacaa388488ce",
+    "narHash": "sha256-gE08N9h802F19ZqMXDLEYRjOdeBUn/8IDhuX81pjjmU=",
+    "lastModified": 1798369645
   },
   "nixos-hardware": {
     "type": "github",
@@ -486,9 +470,9 @@
     "type": "github",
     "owner": "NotAShelf",
     "repo": "nvf",
-    "rev": "eddbe3036b445226e258c069a79312fe4635b6f6",
-    "narHash": "sha256-/PgaLvJ+pQE1vzpFeGuCKaWp3Q4vJSiclBrtifpPiHc=",
-    "lastModified": 1798203465,
+    "rev": "56c37bd32c98809fbb5580228db74858cbb02c45",
+    "narHash": "sha256-YZUxO/X+4Vwnpq3ppE1OMH5Te619LGKbwM8I1ihsQhc=",
+    "lastModified": 1798373203,
     "public": true
   },
   "pkgs-by-name-for-flake-parts": {
