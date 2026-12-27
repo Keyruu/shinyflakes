@@ -70,11 +70,6 @@
           '';
         };
 
-        # C+ copy instead of ro mount — jellyfin rewrites the plugin's meta.json on load
-        systemd.tmpfiles.rules = [
-          "C+ ${my.stack.path}/config/plugins/sso-authentication - - - - ${self'.packages.jellyfin-sso-plugin}"
-        ];
-
         services.my.jellyfin = {
           zfs = true;
           port = 8096;
@@ -146,9 +141,14 @@
                   "${pkgs.coreutils}/bin/install -Dm600 ${
                     config.sops.templates."jellyfin-sso.xml".path
                   } ${my.stack.path}/config/plugins/configurations/SSO-Auth.xml"
-                  # C+ keeps the store's read-only modes; without DAC_OVERRIDE jellyfin
-                  # aborts at startup when it can't rewrite the plugin's meta.json
-                  "${pkgs.coreutils}/bin/chmod -R u+w ${my.stack.path}/config/plugins/sso-authentication"
+                  # Copy the plugin on every start, so updates replace the old files.
+                  # jellyfin rewrites meta.json and aborts if it can't.
+                  "${pkgs.writeShellScript "jellyfin-sso-plugin" ''
+                    set -eu
+                    dir=${my.stack.path}/config/plugins/sso-authentication
+                    ${pkgs.coreutils}/bin/rm -rf "$dir"
+                    ${pkgs.coreutils}/bin/cp -rT --no-preserve=mode,ownership ${self'.packages.jellyfin-sso-plugin} "$dir"
+                  ''}"
                 ];
               };
             };
