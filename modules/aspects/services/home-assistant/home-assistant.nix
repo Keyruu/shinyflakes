@@ -65,6 +65,8 @@
                 # DHCP discovery and the Nmap tracker open raw sockets.
                 addCapabilities = [ "NET_RAW" ];
                 devices = [ ];
+                # the default kills it after 10s, before the database is closed
+                stopTimeout = 60;
                 volumes = [
                   "${my.stack.path}/config:/config"
                   "/etc/localtime:/etc/localtime:ro"
