@@ -23,6 +23,33 @@
           '';
         };
 
+        # Visitors control what this container downloads, so it only gets the
+        # internet and DNS. The chains run before the main firewall, which trusts
+        # container networks.
+        networking.nftables.tables.karaoke = {
+          family = "inet";
+          content = ''
+            chain input {
+              type filter hook input priority filter - 1; policy accept;
+              iifname != "karaoke" accept
+              ct state established,related accept
+              meta l4proto { tcp, udp } th dport 53 accept
+              drop
+            }
+
+            chain forward {
+              type filter hook forward priority filter - 1; policy accept;
+              iifname != "karaoke" accept
+              ct state established,related accept
+              meta nfproto ipv6 drop
+              ip daddr {
+                0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16,
+                172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/3
+              } drop
+            }
+          '';
+        };
+
         services.my.karaoke = {
         monitor = { enable = false; };
           stack = {
@@ -35,6 +62,7 @@
                 group = "1000";
               }
             ];
+            network.enable = true;
             security = {
               enable = true;
               # /tmp counts towards this
