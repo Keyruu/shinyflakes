@@ -44,7 +44,13 @@
           stack = {
             enable = true;
             directories = [ "config" ];
-            security.enable = false;
+            security = {
+              enable = true;
+              # Home Assistant installs packages for custom integrations into the
+              # image's site-packages on every start.
+              readOnlyRootFilesystem = false;
+              pidsLimit = 1024;
+            };
             containers.home-assistant = {
               containerConfig = {
                 image = "ghcr.io/home-assistant/home-assistant:2026.12.3";
@@ -56,16 +62,12 @@
                   "8123"
                   "5353"
                 ];
-                addCapabilities = [
-                  "CAP_NET_RAW"
-                  "NET_ADMIN"
-                  "NET_RAW"
-                ];
+                # DHCP discovery and the Nmap tracker open raw sockets.
+                addCapabilities = [ "NET_RAW" ];
                 devices = [ ];
                 volumes = [
                   "${my.stack.path}/config:/config"
                   "${my.stack.path}/config/configuration.yaml:/config/configuration.yaml:ro"
-                  "/run/dbus:/run/dbus:ro"
                   "/etc/localtime:/etc/localtime:ro"
                 ];
                 networks = [
