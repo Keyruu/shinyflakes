@@ -22,6 +22,13 @@
           text = ''
             # first boot: seerr creates settings.json during setup, merge applies on next restart
             [ -f ${settings} ] || exit 0
+            # root writes in a directory the container controls: a symlink planted here
+            # would let it read, overwrite and take ownership of host files
+            if [ -L ${settings} ]; then
+              echo "${settings} is a symlink, refusing to merge" >&2
+              exit 1
+            fi
+            rm -f ${settings}.new
             jq -s '.[0] * .[1]' ${settings} ${
               config.sops.templates."seerr-settings.json".path
             } > ${settings}.new
@@ -168,11 +175,17 @@
               directories = [
                 {
                   path = "config";
+                  # settings.json holds API keys and is written world-readable
+                  mode = "0700";
                   owner = "1000";
                   group = "1000";
                 }
               ];
-              security.enable = false;
+              security = {
+                enable = true;
+                memoryLimit = "1g";
+                pidsLimit = 128;
+              };
 
               containers.seerr = {
                 containerConfig = {
@@ -183,6 +196,8 @@
                     TZ = "Europe/Berlin";
                   };
                   volumes = [ "${my.stack.path}/config:/app/config" ];
+                  # read-only root: Next.js caches optimized images here; the rest goes to config or /tmp
+                  tmpfses = [ "/app/.next/cache:rw,size=256m,mode=0700,U" ];
                   networks = [ "media-gluetun.container" ];
                   healthCmd = "wget --no-verbose --tries=1 --spider http://localhost:5055/api/v1/settings/public || exit 1";
                   healthStartPeriod = "20s";
