@@ -34,7 +34,7 @@
       ];
 
       # iets keeps its evaluation cache here between runs; the eval sandbox's
-      # HOME is a tmpfs (eval-iets.patch binds this directory in)
+      # HOME is a tmpfs, so it's bound in writable (evalWritablePaths)
       ietsCache = "/var/cache/nixbot-iets";
 
       # iets answers to `nix-eval-jobs` with the same flags and JSON lines,
@@ -107,20 +107,18 @@
         useHTTPS = true;
         nginx.enable = false;
 
+        # The nixbot input carries open upstream PRs as tack patches
+        # (.tack/pins.toml), so the package needs no overrides here.
         packages.nix-eval-jobs = nixEvalJobs;
-        # nixbot pins the worktree by rev, which drops submodules; iets takes
-        # them only from the checked-out worktree path (eval-submodules.patch).
-        packages.nixbot =
-          (config.services.nixbot.packages.python.pkgs.callPackage "${inputs.nixbot}/packages/nixbot.nix" {
-            inherit (config.services.nixbot.packages) nix-eval-jobs;
-          }).overridePythonAttrs
-            (old: {
-              patches = (old.patches or [ ]) ++ [
-                ./eval-submodules.patch
-                ./eval-iets.patch
-                ./post-build-skipped.patch
-              ];
-            });
+        evalCommand = [
+          (lib.getExe nixEvalJobs)
+          "--cache-dir"
+          ietsCache
+        ];
+        evalWritablePaths = [ ietsCache ];
+        # iets never applies a flake's nixConfig and warns about the option;
+        # glass's nix.conf has the substituters
+        acceptFlakeConfig = false;
 
         database.createLocally = true;
         buildSystems = [ "x86_64-linux" ];
@@ -149,6 +147,15 @@
           webhookUrl = "http://${config.services.mesh.ip}:${toString tack.port}/webhooks/buildkite";
           repositories.shinyflakes.url = "https://${knot.hostname}/keyruu.de/shinyflakes";
         };
+        # The knot UI (packages/knot-ui) routes by repo DID in the hash.
+        webLinks."tangled/keyruu.de/shinyflakes" =
+          let
+            did = "did:plc:lk54ifbmmdfkz6tyr7khjwqe";
+          in
+          {
+            branch = "https://${knot.hostname}/#/r/${did}/{branch}";
+            commit = "https://${knot.hostname}/#/c/${did}/{rev}";
+          };
 
         # Comin releases: after a host toplevel builds on main, the publisher
         # roots nixbot's out path and replaces the host's manifest when it
@@ -165,13 +172,17 @@
             ];
           in
           [
+            # Both also run for hosts already in glass's store (a manual
+            # deploy builds there first); both skip when nothing changed.
             {
               name = "publish-release";
               command = [ (lib.getExe publish) ] ++ buildProps ++ map prop [ "out_path" "revision" ];
+              runOnSkipped = true;
             }
             {
               name = "publish-packages";
               command = [ (lib.getExe publishPackages) ] ++ buildProps ++ [ (prop "out_path") ];
+              runOnSkipped = true;
             }
           ];
       };
@@ -185,9 +196,6 @@
           GIT_CONFIG_VALUE_0 = "https://${knot.hostname}/";
           GIT_CONFIG_KEY_1 = "core.sshCommand";
           GIT_CONFIG_VALUE_1 = sshCommand;
-          # bound writable, and the IETS_* variables passed, by eval-iets.patch
-          NIXBOT_EVAL_RW_PATHS = ietsCache;
-          IETS_CACHE_DIR = ietsCache;
           # nixbot roots what it builds in --gc-roots-dir itself
           IETS_CONFIG = "build-gc-root = false";
         };

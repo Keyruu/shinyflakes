@@ -29,7 +29,7 @@
     "nix-index-database": "github:nix-community/nix-index-database",
     "nix-on-droid": "github:nix-community/nix-on-droid",
     "nix-wrapper-modules": "github:nix-community/nix-wrapper-modules",
-    "nixbot": "git+https://github.com/Mic92/nixbot?ref=tangled",
+    "nixbot": "github:Mic92/nixbot",
     "nixcord": "github:4evy/nixcord",
     "nixos-hardware": "github:nixos/nixos-hardware",
     "nixpkgs": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst",
@@ -340,12 +340,54 @@
     "public": true
   },
   "nixbot": {
-    "type": "git",
-    "url": "https://github.com/Mic92/nixbot",
-    "ref": "refs/heads/tangled",
-    "rev": "048bf5cf06aece8aa0d6708b2558a76c2a06b271",
-    "narHash": "sha256-DKYoEk92RGBUN27Puut6BpzC5xMosh7wlf7JVrZMEp0=",
-    "lastModified": 1795638454
+    "type": "github",
+    "owner": "Mic92",
+    "repo": "nixbot",
+    "rev": "21b4bfd2c669e576d98c4ebe7587671d1c4c59fc",
+    "narHash": "sha256-KapD+CB0ot7jPfP1W6IwdEYjGKacsDql4JA1KuJmvWQ=",
+    "lastModified": 1796279545,
+    "public": true,
+    "patched": {
+      "path": "/nix/store/hlscmngs4hfd9gk56ffmawp89q6rdkcf-source",
+      "narHash": "sha256-E/OLO0MmGi2CbULHSjAPNz/FMJ4s4Wy/s6TJRgP5rBM=",
+      "lastModified": 1796279545,
+      "patches": [
+        {
+          "source": "https://github.com/Mic92/nixbot/pull/307",
+          "url": "https://github.com/Mic92/nixbot/pull/307",
+          "file": "patches/nixbot/pr-307.patch",
+          "sha256": "3e3bfd0fd491f6e323746b763937b804a001c9afd50200466f8c8962a94ad36e",
+          "head": "048bf5cf06aece8aa0d6708b2558a76c2a06b271"
+        },
+        {
+          "source": "https://github.com/Mic92/nixbot/pull/338",
+          "url": "https://github.com/Mic92/nixbot/pull/338",
+          "file": "patches/nixbot/pr-338.patch",
+          "sha256": "248fc0d2719018baf426112db34848a9e279272152370a60dc15a7eb16b81945",
+          "head": "8810ced41a1d9d1bc72b0bbc358e64996f3da5f7"
+        },
+        {
+          "source": "https://github.com/Mic92/nixbot/pull/339",
+          "url": "https://github.com/Mic92/nixbot/pull/339",
+          "file": "patches/nixbot/pr-339.patch",
+          "sha256": "56b9491659630049789f0f4ebc1717c7747a8e2d6ce58c5212c1ff3f6b2632e8",
+          "head": "e51bc1bd5d3955f1e8ee385c99f78cf0b210c2b8"
+        },
+        {
+          "source": "https://github.com/Mic92/nixbot/pull/340",
+          "url": "https://github.com/Mic92/nixbot/pull/340",
+          "file": "patches/nixbot/pr-340.patch",
+          "sha256": "977a79f2bd351ef3118fcd2360760b224b1d59bf1ec8201b4ebd4d928e2e425d",
+          "head": "c0ac9af57f8ef6e7daba9135ab6b6d67790845fd"
+        },
+        {
+          "source": "patches/nixbot/iets-submodules.patch",
+          "file": "patches/nixbot/iets-submodules.patch",
+          "sha256": "44dce083f83007f748a3677675bf9329bff72a44044d7cb221a09d0aca99afd8"
+        }
+      ],
+      "diff": "8b2d25b9fd207fe605d8d75664968766f211e3dd9c50d9464838b3f795787d40"
+    }
   },
   "nixcord": {
     "type": "github",

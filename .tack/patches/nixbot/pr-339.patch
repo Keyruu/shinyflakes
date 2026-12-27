@@ -1,0 +1,288 @@
+diff --git a/nixbot/nixbot/bootstrap.py b/nixbot/nixbot/bootstrap.py
+index 14b710b1..3043e0e8 100644
+--- a/nixbot/nixbot/bootstrap.py
++++ b/nixbot/nixbot/bootstrap.py
+@@ -331,6 +331,7 @@ async def build_service(config: Config) -> tuple[CIService, FastAPI]:
+         orchestrator.log_registry,
+         orchestrator.task_tokens,
+         identity_issuer=identity_issuer,
++        web_links=config.web_links,
+     )
+     ctx = app.state.web_context
+     authz = AuthzConfig(
+diff --git a/nixbot/nixbot/config.py b/nixbot/nixbot/config.py
+index 521c23c3..e30a130a 100644
+--- a/nixbot/nixbot/config.py
++++ b/nixbot/nixbot/config.py
+@@ -277,6 +277,17 @@ def glob_to_regex(glob: str) -> re.Pattern:
+     return re.compile(glob.replace("*", ".*").replace("?", "."))
+ 
+ 
++class WebLinksConfig(BaseModel):
++    """URL templates replacing a repository's forge links in the web UI,
++    for a web frontend whose URLs don't follow its forge's scheme.
++    `{branch}` is the URL-quoted branch, `{rev}` the commit."""
++
++    model_config = ConfigDict(extra="forbid")
++
++    branch: str | None = None
++    commit: str | None = None
++
++
+ class BranchConfig(BaseModel):
+     model_config = ConfigDict(populate_by_name=True)
+ 
+@@ -415,6 +426,8 @@ def _strip_trailing_slash(cls, value: str | None) -> str | None:
+     # Commit status context prefix. Buildbot-nix migrations can set
+     # "buildbot" to keep existing branch protection rules working.
+     status_context_prefix: str = "nixbot"
++    # Keyed by "<forge>/<owner>/<repo>", as on the repository's page.
++    web_links: dict[str, WebLinksConfig] = {}
+     branches: BranchConfigDict = BranchConfigDict({})
+     # Outside /nix/var/nix/gcroots (e.g. dev setups) nix-store
+     # --add-root registers indirect roots, so any writable dir works.
+diff --git a/nixbot/nixbot/tests/test_web.py b/nixbot/nixbot/tests/test_web.py
+index fb305cc8..571e87ec 100644
+--- a/nixbot/nixbot/tests/test_web.py
++++ b/nixbot/nixbot/tests/test_web.py
+@@ -24,6 +24,7 @@
+ 
+ from nixbot.auth import User
+ from nixbot.build_scheduler import AttributeStatus
++from nixbot.config import WebLinksConfig
+ from nixbot.db import BuildStatus
+ from nixbot.db_gen import builds as builds_gen
+ from nixbot.effects_state import TaskTokens
+@@ -49,6 +50,7 @@
+ from nixbot.web.state_routes import create_state_router
+ from nixbot.web.task_routes import create_task_router
+ from nixbot.web.templating import (
++    bind_web_links,
+     branch_url,
+     commit_url,
+     make_env,
+@@ -68,7 +70,7 @@
+ )
+ 
+ if TYPE_CHECKING:
+-    from collections.abc import Iterator
++    from collections.abc import Callable, Iterator
+ 
+     from fastapi import FastAPI
+ 
+@@ -735,6 +737,45 @@ def test_forge_urls() -> None:
+     assert commit_url(http, "abc") == "https://host.example.com/acme/widget/commit/abc"
+ 
+ 
++def test_web_links_override_forge_urls() -> None:
++    """A repository's configured link templates replace its forge
++    links; other repositories keep the forge scheme."""
++    links = {
++        "gitea/acme/widget": WebLinksConfig(
++            branch="https://code.example.com/#/r/widget/{branch}",
++            commit="https://code.example.com/#/c/widget/{rev}",
++        ),
++        "gitea/acme/half": WebLinksConfig(commit="https://code.example.com/{rev}"),
++    }
++    env = make_env()
++    bind_web_links(env, links)
++    commit = cast("Callable[..., str]", env.globals["commit_url"])
++    branch = cast("Callable[..., str]", env.globals["branch_url"])
++    widget = {
++        "forge": "gitea",
++        "owner": "acme",
++        "name": "widget",
++        "url": "https://gitea.example.com/acme/widget.git",
++    }
++    assert (
++        branch(widget, "update/a b")
++        == "https://code.example.com/#/r/widget/update%2Fa%20b"
++    )
++    assert commit(widget, "abc") == "https://code.example.com/#/c/widget/abc"
++    # Build rows carry the repository name as project_name.
++    row = {**widget, "name": None, "project_name": "widget"}
++    assert commit(row, "abc") == "https://code.example.com/#/c/widget/abc"
++    half = {**widget, "name": "half", "url": "https://gitea.example.com/acme/half.git"}
++    assert commit(half, "abc") == "https://code.example.com/abc"
++    assert branch(half, "main") == "https://gitea.example.com/acme/half/src/branch/main"
++    other = {**widget, "name": "other", "url": "https://gitea.example.com/acme/o.git"}
++    assert commit(other, "abc") == "https://gitea.example.com/acme/o/commit/abc"
++    # Without links the forge helpers stay in place.
++    plain = make_env()
++    bind_web_links(plain, {})
++    assert plain.globals["commit_url"] is commit_url
++
++
+ def test_link_macros_plain_for_ssh_pull_based() -> None:
+     """SSH clone URLs of pull_based projects must not leak into hrefs;
+     the macros fall back to plain text."""
+diff --git a/nixbot/nixbot/web/app.py b/nixbot/nixbot/web/app.py
+index 4341b507..fe3f79db 100644
+--- a/nixbot/nixbot/web/app.py
++++ b/nixbot/nixbot/web/app.py
+@@ -22,7 +22,7 @@
+ from uuid import UUID  # noqa: TC003 (FastAPI needs the runtime type)
+ 
+ if TYPE_CHECKING:
+-    from collections.abc import AsyncIterator, Callable
++    from collections.abc import AsyncIterator, Callable, Mapping
+ 
+ from http import HTTPStatus
+ 
+@@ -61,12 +61,19 @@
+ from .routing import register_owner_convertor
+ from .state_routes import create_state_router
+ from .task_routes import create_task_router
+-from .templating import STATIC_DIR, CachedStaticFiles, make_env, repo_path
++from .templating import (
++    STATIC_DIR,
++    CachedStaticFiles,
++    bind_web_links,
++    make_env,
++    repo_path,
++)
+ from .workload_routes import create_workload_identity_router
+ 
+ if TYPE_CHECKING:
+     from ..api_tokens import ApiTokenStore  # noqa: TID252
+     from ..auth import AuthzConfig, SessionSigner  # noqa: TID252
++    from ..config import WebLinksConfig  # noqa: TID252
+     from ..forge_pr import ForgePrClient  # noqa: TID252
+     from ..forge_tokens import SessionRevocations  # noqa: TID252
+     from ..visibility import VisibilityService  # noqa: TID252
+@@ -888,12 +895,13 @@ def create_router(ctx: WebContext) -> APIRouter:
+ """
+ 
+ 
+-def create_app(
++def create_app(  # noqa: PLR0913
+     pool: asyncpg.Pool,
+     state_dir: Path | None = None,
+     log_registry: LogRegistry | None = None,
+     task_tokens: TaskTokens | None = None,
+     identity_issuer: IdentityIssuer | None = None,
++    web_links: Mapping[str, WebLinksConfig] | None = None,
+ ) -> FastAPI:
+     broker = EventBroker(pool)
+ 
+@@ -907,6 +915,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+ 
+     app = FastAPI(title="nixbot", openapi_url="/api/openapi.json", lifespan=lifespan)
+     ctx = WebContext(pool, state_dir)
++    bind_web_links(ctx.env, web_links or {})
+     app.state.web_context = ctx
+     # Exposed so tests can inject NOTIFY payloads.
+     app.state.event_broker = broker
+diff --git a/nixbot/nixbot/web/templating.py b/nixbot/nixbot/web/templating.py
+index d13dfc76..395eb6d5 100644
+--- a/nixbot/nixbot/web/templating.py
++++ b/nixbot/nixbot/web/templating.py
+@@ -19,8 +19,12 @@
+ from .logs import ansi_to_html
+ 
+ if TYPE_CHECKING:
++    from collections.abc import Mapping
++
+     from fastapi.responses import Response
+ 
++    from ..config import WebLinksConfig  # noqa: TID252
++
+ TEMPLATES_DIR = Path(__file__).parent / "templates"
+ STATIC_DIR = Path(__file__).parent / "static"
+ 
+@@ -152,6 +156,41 @@ def repo_name(owner: str, name: str) -> str:
+     return name if owner == "pull_based" else f"{owner}/{name}"
+ 
+ 
++def _web_link(
++    project: dict[str, Any],
++    links: Mapping[str, WebLinksConfig],
++    kind: str,
++    **values: str,
++) -> str | None:
++    """This repository's configured link template, filled in."""
++    name = project.get("name") or project.get("project_name")
++    entry = links.get(f"{project['forge']}/{project.get('owner')}/{name}")
++    template = getattr(entry, kind, None) if entry is not None else None
++    if template is None:
++        return None
++    for key, value in values.items():
++        template = template.replace(f"{{{key}}}", value)
++    return template
++
++
++def bind_web_links(env: Environment, links: Mapping[str, WebLinksConfig]) -> None:
++    """Point the templates' branch and commit links at `web_links`,
++    falling back to the forge's links."""
++    if not links:
++        return
++
++    def custom_commit_url(project: dict[str, Any], sha: str) -> str:
++        url = _web_link(project, links, "commit", rev=sha)
++        return commit_url(project, sha) if url is None else url
++
++    def custom_branch_url(project: dict[str, Any], branch: str) -> str:
++        url = _web_link(project, links, "branch", branch=quote(branch, safe=""))
++        return branch_url(project, branch) if url is None else url
++
++    env.globals["commit_url"] = custom_commit_url
++    env.globals["branch_url"] = custom_branch_url
++
++
+ def make_env() -> Environment:
+     env = Environment(
+         loader=FileSystemLoader(TEMPLATES_DIR),
+diff --git a/nixosModules/nixbot.nix b/nixosModules/nixbot.nix
+index e5e55a7d..f272c761 100644
+--- a/nixosModules/nixbot.nix
++++ b/nixosModules/nixbot.nix
+@@ -163,6 +163,7 @@ let
+       }) cfg.uploaders;
+       failed_build_report_limit = cfg.failedBuildReportLimit;
+       status_context_prefix = cfg.statusContextPrefix;
++      web_links = cfg.webLinks;
+       branches = cfg.branches;
+       gcroots_dir = "/nix/var/nix/gcroots/per-user/nixbot";
+       effects_per_repo_secrets = lib.mapAttrs' (name: _path: {
+@@ -485,6 +486,41 @@ in
+       example = "X-Remote-User";
+     };
+ 
++    webLinks = lib.mkOption {
++      default = { };
++      example = lib.literalExpression ''
++        {
++          "tangled/example.com/repo" = {
++            branch = "https://code.example.com/#/r/repo/{branch}";
++            commit = "https://code.example.com/#/c/repo/{rev}";
++          };
++        }
++      '';
++      description = ''
++        Link templates replacing a repository's branch and commit links
++        in the web UI, keyed by `<forge>/<owner>/<repo>` as in the
++        repository's nixbot URL. For a web frontend whose URLs don't
++        follow its forge's scheme. `{branch}` is the URL-quoted branch,
++        `{rev}` the commit.
++      '';
++      type = lib.types.attrsOf (
++        lib.types.submodule {
++          options = {
++            branch = lib.mkOption {
++              type = lib.types.nullOr lib.types.str;
++              default = null;
++              description = "Branch link template; null keeps the forge's.";
++            };
++            commit = lib.mkOption {
++              type = lib.types.nullOr lib.types.str;
++              default = null;
++              description = "Commit link template; null keeps the forge's.";
++            };
++          };
++        }
++      );
++    };
++
+     statusContextPrefix = lib.mkOption {
+       type = lib.types.str;
+       default = "nixbot";

@@ -55,10 +55,11 @@ dux-lyrics  = { url = "gh:Keyruu/dux-lyrics" }
 # unstable would rebuild the knot from scratch on every bump.
 tangled = { url = "git+https://tangled.org/did:plc:j5hmlfdrwkvtxm7cjmu7j2is", exclude_follow = ["*"] }
 # nixbot CI experiment: Mitchell's tack spindle hands Tangled pipelines to
-# nixbot's Buildkite-compatible API. nixbot tracks the WIP Tangled branch
-# (Mic92/nixbot#307) until it lands.
+# nixbot's Buildkite-compatible API. nixbot is main plus open PRs: the WIP
+# Tangled support (#307), post-build steps for skipped attributes (#338),
+# knot UI links (#339), and no accept-flake-config for iets (#340).
 tangled-tack = { url = "git+https://tangled.org/mitchellh.com/tack" }
-nixbot       = { url = "git+https://github.com/Mic92/nixbot?ref=tangled" }
+nixbot       = { url = "gh:Mic92/nixbot", patches = ["https://github.com/Mic92/nixbot/pull/307", "https://github.com/Mic92/nixbot/pull/338", "https://github.com/Mic92/nixbot/pull/339", "https://github.com/Mic92/nixbot/pull/340", "patches/nixbot/iets-submodules.patch"] }
 
 [inputs.desktop]
 nixcord             = { url = "gh:4evy/nixcord", patches = ["https://github.com/4evy/nixcord/pull/273"] }

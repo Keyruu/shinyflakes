@@ -1,5 +1,5 @@
---- a/nixbot/nix_eval.py
-+++ b/nixbot/nix_eval.py
+--- a/nixbot/nixbot/nix_eval.py
++++ b/nixbot/nixbot/nix_eval.py
 @@ -158,6 +158,13 @@
      narHash check (nix >= 2.36). ref=HEAD silences nix's "could not
      read HEAD ref" warning on the detached worktree; the ref is never

@@ -1,0 +1,157 @@
+diff --git a/nixbot/nixbot/build_run.py b/nixbot/nixbot/build_run.py
+index 9bc9bec3..643c8a48 100644
+--- a/nixbot/nixbot/build_run.py
++++ b/nixbot/nixbot/build_run.py
+@@ -222,6 +222,42 @@ def _eval_settings(
+     )
+ 
+ 
++async def _post_build_skipped(
++    o: Orchestrator,
++    event: ChangeEvent,
++    results: list[AttributeResult],
++    worktree_path: Path,
++) -> None:
++    """Steps with run_on_skipped for skipped-as-local attributes.
++
++    An output built outside nixbot (a manual deploy, another branch) is
++    skipped, yet a release or upload step still has to see it. Skipped
++    attributes have no log, so the output goes to the service log, and a
++    failure doesn't change the build's status.
++    """
++    steps = [s for s in o.config.post_build_steps if s.run_on_skipped]
++    if not steps:
++        return
++    for result in results:
++        if result.status != AttributeStatus.skipped_local or not isinstance(
++            result.job, NixEvalJobSuccess
++        ):
++            continue
++        for step in await run_post_build_steps(
++            steps, build_props(event, result.job), worktree_path
++        ):
++            logger.log(
++                logging.ERROR if step.failed else logging.INFO,
++                "post-build step for skipped attribute",
++                extra={
++                    "attr": result.attr,
++                    "step": step.name,
++                    "success": step.success,
++                    "output": step.output[-2000:],
++                },
++            )
++
++
+ async def _settle_aborted(
+     o: Orchestrator,
+     event: ChangeEvent,
+@@ -591,6 +627,9 @@ async def record_early(result: AttributeResult) -> None:
+         )
+         post_process_error = str(e)
+ 
++    if event.pr_number is None:
++        await _post_build_skipped(o, event, schedule_result.results, worktree_path)
++
+     status, generation = await db.aggregate_build(o.pool, build.id_)
+     if post_process_error is not None:
+         status = BuildStatus.FAILED
+diff --git a/nixbot/nixbot/config.py b/nixbot/nixbot/config.py
+index 521c23c3..630cfe9a 100644
+--- a/nixbot/nixbot/config.py
++++ b/nixbot/nixbot/config.py
+@@ -259,6 +259,9 @@ class PostBuildStep(BaseModel):
+     environment: Mapping[str, str | Interpolate]
+     command: list[str | Interpolate]
+     warn_only: bool = False
++    # Also run for attributes skipped because their output is already in
++    # the local store (push events only). The step must be idempotent.
++    run_on_skipped: bool = False
+ 
+ 
+ class UploaderConfig(BaseModel):
+diff --git a/nixbot/nixbot/tests/test_orchestrator.py b/nixbot/nixbot/tests/test_orchestrator.py
+index b71c12ba..5489d738 100644
+--- a/nixbot/nixbot/tests/test_orchestrator.py
++++ b/nixbot/nixbot/tests/test_orchestrator.py
+@@ -22,7 +22,7 @@
+     AttributeStatus,
+     BuildOutcome,
+ )
+-from nixbot.config import BuildStoreConfig, Config
++from nixbot.config import BuildStoreConfig, Config, Interpolate, PostBuildStep
+ from nixbot.db import BuildStatus
+ from nixbot.db_gen import builds as builds_q
+ from nixbot.effects import EffectMeta, EffectsContext
+@@ -2836,6 +2836,40 @@ def capture_output(*args: object) -> Path:
+     assert "github" in output_calls[0]
+ 
+ 
++async def test_post_build_steps_run_on_skipped_opt_in(
++    make_env: EnvFactory, tmp_path: Path, upstream: Path
++) -> None:
++    """A skipped-as-local attribute runs only the steps that opt in."""
++
++    add_commit(upstream, "skipped-steps")
++    orchestrator, _, project = await make_env(
++        FakeEvalRunner(
++            [mk_job("a", cache_status=CacheStatus.local, out="/nix/store/a-out")]
++        ),
++        FakeExecutor(),
++        name="skipped-steps",
++    )
++    seen = tmp_path / "seen"
++    orchestrator.config.post_build_steps = [
++        PostBuildStep(
++            name=name,
++            environment={"OUT": Interpolate("%(prop:out_path)s")},
++            command=["sh", "-c", f'echo "{name} $OUT" >> {seen}'],
++            run_on_skipped=opt_in,
++        )
++        for name, opt_in in (("release", True), ("notify", False))
++    ]
++    build = await orchestrator.handle_change_event(
++        ChangeEvent(
++            repo=project,
++            branch="main",
++            commit_sha=git(upstream, "rev-parse", "HEAD"),
++        )
++    )
++    assert build is not None
++    assert seen.read_text().splitlines() == ["release /nix/store/a-out"]
++
++
+ async def test_effects_phase_error_keeps_succeeded_build(
+     pool: asyncpg.Pool,
+     make_env: EnvFactory,
+diff --git a/nixosModules/nixbot.nix b/nixosModules/nixbot.nix
+index e5e55a7d..0a0c069d 100644
+--- a/nixosModules/nixbot.nix
++++ b/nixosModules/nixbot.nix
+@@ -156,6 +156,7 @@ let
+         environment = step.environment;
+         command = step.command;
+         warn_only = step.warnOnly;
++        run_on_skipped = step.runOnSkipped;
+       }) cfg.postBuildSteps;
+       uploaders = map (u: {
+         inherit (u) name environment command;
+@@ -930,6 +931,19 @@ in
+               default = false;
+               description = "Failures only warn instead of failing the build.";
+             };
++
++            runOnSkipped = lib.mkOption {
++              type = lib.types.bool;
++              default = false;
++              description = ''
++                Also run for attributes skipped because their output is
++                already in the local store, on pushes only: an output
++                built outside nixbot (a manual deploy, another branch)
++                then still reaches the step. The step must be idempotent.
++                Its output goes to the service log; a failure is logged
++                and doesn't fail the build.
++              '';
++            };
+           };
+         }
+       );

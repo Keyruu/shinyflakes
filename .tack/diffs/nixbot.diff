@@ -1,0 +1,3027 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -123,6 +123,14 @@
+ 
+ See the [GitLab documentation](./docs/GITLAB.md) for setup instructions.
+ 
++##### Tangled Integration
++
++Builds [Tangled](https://tangled.org) repositories through a
++[tack](https://github.com/mitchellh/tack) spindle, with per-attribute steps and
++logs in the Tangled UI.
++
++See the [Tangled documentation](./docs/TANGLED.md) for setup instructions.
++
+ ##### Generic OIDC Authentication
+ 
+ Nixbot supports generic OpenID Connect (OIDC) authentication, allowing you to
+diff --git a/docs/TANGLED.md b/docs/TANGLED.md
+new file mode 100644
+--- /dev/null
++++ b/docs/TANGLED.md
+@@ -0,0 +1,102 @@
++# Tangled Integration
++
++[Tangled](https://tangled.org) has no API to post commit statuses to. CI results
++come from a _spindle_ that the repository names and that the Tangled web app
++queries. nixbot does not implement a spindle itself. It is driven by
++[tack](https://github.com/mitchellh/tack), a spindle that hands Tangled
++pipelines to an existing CI system, and serves the part of the Buildkite REST
++API that tack uses:
++
++```
++Tangled knot ──trigger──▶ tack ──POST …/builds──▶ nixbot
++Tangled UI  ◀──status──── tack ◀──webhook──────── nixbot
++                           └────GET jobs, logs──▶ nixbot
++```
++
++## Requirements
++
++- A running tack that is registered as a spindle on Tangled, see the tack
++  documentation.
++- tack must support `TACK_BUILDKITE_API_URL`.
++- The repositories must be fetchable by nixbot without credentials.
++- The repositories must use SHA-1 object names. Nix cannot open SHA-256
++  repositories, which new knots create by default; set
++  `git.object_format = "sha1"` on a self-hosted knot.
++
++## Step 1: Configure nixbot
++
++```nix
++services.nixbot = {
++  tangled = {
++    enable = true;
++    # Shared with tack as TACK_BUILDKITE_TOKEN.
++    apiTokenFile = "/path/to/tangled-api-token";
++    webhookUrl = "https://tack.example.org/webhooks/buildkite";
++    # Shared with tack as TACK_BUILDKITE_WEBHOOK_SECRET.
++    webhookSecretFile = "/path/to/tangled-webhook-secret";
++
++    # Keyed by the pipeline slug the workflow names.
++    repositories.widget = {
++      url = "https://knot.example.org/alice.example.org/widget";
++      # defaultBranch = "main";
++    };
++  };
++};
++```
++
++Both secrets are arbitrary high-entropy strings, e.g. `openssl rand -hex 32`.
++
++Listing a repository enables it. There is no discovery: tack only tells nixbot a
++pipeline slug, so nixbot has to know the clone URL in advance.
++
++## Step 2: Configure tack
++
++| Env var                         | Value                                  |
++| ------------------------------- | -------------------------------------- |
++| `TACK_BUILDKITE_API_URL`        | `https://nixbot.example.org/buildkite` |
++| `TACK_BUILDKITE_TOKEN`          | content of `apiTokenFile`              |
++| `TACK_BUILDKITE_ORG`            | `nixbot` (`tangled.organization`)      |
++| `TACK_BUILDKITE_WEBHOOK_SECRET` | content of `webhookSecretFile`         |
++| `TACK_BUILDKITE_WEBHOOK_MODE`   | `signature`                            |
++
++## Step 3: Add a workflow to the repository
++
++Select the spindle in the repository settings on Tangled, then commit
++`.tangled/workflows/nixbot.yml`:
++
++```yaml
++engine: tack
++
++when:
++  - event: ["push", "pull_request"]
++    branch: ["main"]
++
++tack:
++  buildkite:
++    pipeline: widget
++```
++
++`when:` decides what is built. nixbot's own branch filter does not apply to
++Tangled repositories.
++
++## What Tangled shows
++
++A pipeline has one step per evaluated attribute that was built (cached
++attributes are left out), one per effect, and a `nix-eval` step with the
++summary. Each step carries its build log. The pipeline finishes when the build
++and its effects have finished.
++
++Retrying a pipeline in Tangled restarts the failed attributes of the nixbot
++build.
++
++## Limitations
++
++- Pull requests are built as the merge of the source branch into the target
++  branch. Tack does not pass the pull request's number on, so nixbot counts pull
++  requests per repository itself and the number in the nixbot UI differs from
++  the one on Tangled.
++- Pull requests from forks are not supported: tack only names the source branch,
++  which nixbot looks for in the configured repository.
++- There is no approval gate. Whoever may trigger the spindle may run a build.
++- Cancelling a pipeline in Tangled does not cancel the nixbot build, tack has no
++  such call for Buildkite.
+diff --git a/nixbot/nixbot/bootstrap.py b/nixbot/nixbot/bootstrap.py
+--- a/nixbot/nixbot/bootstrap.py
++++ b/nixbot/nixbot/bootstrap.py
+@@ -35,6 +35,7 @@
+     read_secret_file,
+     resolve_credential_path,
+ )
++from .events import NullStatusReporter, StatusReporter
+ from .executor import BuildSettings, FairScheduler, NixBuildExecutor
+ from .failed_builds import PostgresFailedBuildCache
+ from .forge import (
+@@ -63,11 +64,13 @@
+     GitHubCheckRunPoster,
+     GitlabStatusPoster,
+ )
++from .tangled import TangledForge, TangledReporter
+ from .upload import Uploader, start_uploaders
+ from .visibility import AccessCache, BotRepoAccessFetcher, VisibilityService
+ from .web.app import create_app
+ from .web.auth_routes import create_auth_router
+ from .web.control_routes import create_control_api_router, create_control_router
++from .web.tangled_routes import create_tangled_router
+ from .web.token_routes import create_token_router
+ from .webhooks import (
+     ChangeRequest,
+@@ -243,6 +246,31 @@
+     return clients
+ 
+ 
++def _tangled(
++    config: Config, pool: asyncpg.Pool, forge_reporter: StatusReporter | None
++) -> tuple[TangledForge | None, StatusReporter | None]:
++    """Tangled events take their own way out, the rest still goes to
++    the forge reporter."""
++    if config.tangled is None:
++        return None, forge_reporter
++    forge = TangledForge(pool, config.tangled, config.url)
++    return forge, TangledReporter(forge, forge_reporter or NullStatusReporter())
++
++
++def _mount_tangled(app: FastAPI, service: CIService) -> None:
++    if service.tangled is None:
++        return
++    app.include_router(
++        create_tangled_router(
++            service.tangled,
++            service,
++            service.orchestrator.log_registry,
++            service.config.state_dir,
++        ),
++        include_in_schema=False,
++    )
++
++
+ async def build_service(config: Config) -> tuple[CIService, FastAPI]:
+     """Create the composed service and its ASGI app."""
+     # Normalize SQLAlchemy/asyncpg-style URLs before *both* consumers;
+@@ -260,9 +288,9 @@
+             _polled_repositories(config)
+         )
+ 
+-    reporter = None
++    forge_reporter = None
+     if posters:
+-        reporter = ForgeStatusReporter(
++        forge_reporter = ForgeStatusReporter(
+             posters,
+             CommitStatusStore(pool),
+             config.url,
+@@ -269,6 +297,7 @@
+             config.failed_build_report_limit,
+             context_prefix=config.status_context_prefix,
+         )
++    tangled, reporter = _tangled(config, pool, forge_reporter)
+ 
+     identity_issuer = None
+     if config.workload_identity.enable:
+@@ -293,6 +322,7 @@
+             log_size_limit=config.log_size_limit,
+             store=config.build_store,
+             issuer=identity_issuer,
++            accept_flake_config=config.accept_flake_config,
+         ),
+     )
+     orchestrator = Orchestrator(
+@@ -316,7 +346,8 @@
+         gitea=gitea,
+         gitlab=gitlab,
+         credentials_providers=credentials_providers,
+-        gate_poster=reporter if github is not None else None,
++        tangled=tangled,
++        gate_poster=forge_reporter if github is not None else None,
+         # DB clock, not app clock: the crash sweep compares it against
+         # started_at columns set by now() in SQL.
+         _started_at=await pool.fetchval("SELECT now()"),
+@@ -331,6 +362,7 @@
+         orchestrator.log_registry,
+         orchestrator.task_tokens,
+         identity_issuer=identity_issuer,
++        web_links=config.web_links,
+     )
+     ctx = app.state.web_context
+     authz = AuthzConfig(
+@@ -401,6 +433,7 @@
+         ),
+         include_in_schema=False,
+     )
++    _mount_tangled(app, service)
+     return service, app
+ 
+ 
+@@ -517,6 +550,8 @@
+         asyncio.create_task(service.scheduled_effects_loop()),
+         asyncio.create_task(service.work_loop()),
+     ]
++    if service.tangled is not None:
++        tasks.append(asyncio.create_task(service.tangled.delivery_loop()))
+ 
+     poller: PollingService | None = None
+     if config.pull_based is not None:
+diff --git a/nixbot/nixbot/build_run.py b/nixbot/nixbot/build_run.py
+--- a/nixbot/nixbot/build_run.py
++++ b/nixbot/nixbot/build_run.py
+@@ -219,9 +219,46 @@
+         extra_ro_paths=[o.repos.clone_path(event.repo.key)],
+         eval_systems=o.config.eval_systems,
+         legacy_attr_prefix=o.config.legacy_attr_prefix,
++        accept_flake_config=o.config.accept_flake_config,
+     )
+ 
+ 
++async def _post_build_skipped(
++    o: Orchestrator,
++    event: ChangeEvent,
++    results: list[AttributeResult],
++    worktree_path: Path,
++) -> None:
++    """Steps with run_on_skipped for skipped-as-local attributes.
++
++    An output built outside nixbot (a manual deploy, another branch) is
++    skipped, yet a release or upload step still has to see it. Skipped
++    attributes have no log, so the output goes to the service log, and a
++    failure doesn't change the build's status.
++    """
++    steps = [s for s in o.config.post_build_steps if s.run_on_skipped]
++    if not steps:
++        return
++    for result in results:
++        if result.status != AttributeStatus.skipped_local or not isinstance(
++            result.job, NixEvalJobSuccess
++        ):
++            continue
++        for step in await run_post_build_steps(
++            steps, build_props(event, result.job), worktree_path
++        ):
++            logger.log(
++                logging.ERROR if step.failed else logging.INFO,
++                "post-build step for skipped attribute",
++                extra={
++                    "attr": result.attr,
++                    "step": step.name,
++                    "success": step.success,
++                    "output": step.output[-2000:],
++                },
++            )
++
++
+ async def _settle_aborted(
+     o: Orchestrator,
+     event: ChangeEvent,
+@@ -301,6 +338,7 @@
+                 o.gcroots_dir(build),
+                 credentials=credentials,
+                 cache_dir=o.config.state_dir / "cache" / "nix",
++                accept_flake_config=o.config.accept_flake_config,
+             )
+     except TimeoutError:
+         msg = (
+@@ -591,6 +629,9 @@
+         )
+         post_process_error = str(e)
+ 
++    if event.pr_number is None:
++        await _post_build_skipped(o, event, schedule_result.results, worktree_path)
++
+     status, generation = await db.aggregate_build(o.pool, build.id_)
+     if post_process_error is not None:
+         status = BuildStatus.FAILED
+diff --git a/nixbot/nixbot/config.py b/nixbot/nixbot/config.py
+--- a/nixbot/nixbot/config.py
++++ b/nixbot/nixbot/config.py
+@@ -145,6 +145,45 @@
+     poll_spread: int | None = None
+ 
+ 
++class TangledRepository(BaseModel):
++    # Fetchable by git and, for links, a web page: the tangled.org URL
++    # of the repository is both.
++    url: str
++    default_branch: str = "main"
++
++
++class TangledConfig(BaseModel):
++    """Tangled repositories, built on request of a tack spindle that
++    treats nixbot as its Buildkite (docs/TANGLED.md)."""
++
++    # Organization slug tack addresses (TACK_BUILDKITE_ORG).
++    organization: str = "nixbot"
++    # Tack's TACK_BUILDKITE_TOKEN.
++    api_token_file: Path
++    # Tack's /webhooks/buildkite endpoint.
++    webhook_url: str
++    # Tack's TACK_BUILDKITE_WEBHOOK_SECRET (signature mode).
++    webhook_secret_file: Path
++    # Keyed by the pipeline slug the Tangled workflow names.
++    repositories: dict[str, TangledRepository] = {}
++
++    @model_validator(mode="after")
++    def _slugs_are_path_segments(self) -> TangledConfig:
++        for slug in self.repositories:
++            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", slug):
++                msg = f"tangled repository key {slug!r} is not a valid pipeline slug"
++                raise ValueError(msg)
++        return self
++
++    @property
++    def api_token(self) -> str:
++        return read_secret_file(self.api_token_file)
++
++    @property
++    def webhook_secret(self) -> str:
++        return read_secret_file(self.webhook_secret_file)
++
++
+ class GitHubConfig(BaseModel):
+     """GitHub App configuration (App auth only. Token mode was dropped)."""
+ 
+@@ -259,6 +298,9 @@
+     environment: Mapping[str, str | Interpolate]
+     command: list[str | Interpolate]
+     warn_only: bool = False
++    # Also run for attributes skipped because their output is already in
++    # the local store (push events only). The step must be idempotent.
++    run_on_skipped: bool = False
+ 
+ 
+ class UploaderConfig(BaseModel):
+@@ -277,6 +319,17 @@
+     return re.compile(glob.replace("*", ".*").replace("?", "."))
+ 
+ 
++class WebLinksConfig(BaseModel):
++    """URL templates replacing a repository's forge links in the web UI,
++    for a web frontend whose URLs don't follow its forge's scheme.
++    `{branch}` is the URL-quoted branch, `{rev}` the commit."""
++
++    model_config = ConfigDict(extra="forbid")
++
++    branch: str | None = None
++    commit: str | None = None
++
++
+ class BranchConfig(BaseModel):
+     model_config = ConfigDict(populate_by_name=True)
+ 
+@@ -364,6 +417,9 @@
+     # Keep the historic "default." attribute prefix (and the status
+     # contexts derived from it) for deployments predating its removal.
+     legacy_attr_prefix: bool = False
++    # Pass accept-flake-config to nix: the flake's nixConfig (substituters,
++    # ...) applies. Off for an evaluator that never applies it and warns.
++    accept_flake_config: bool = True
+     url: str
+ 
+     # Webhook URL may differ from the UI URL (e.g. split ingress).
+@@ -402,6 +458,7 @@
+     gitlab: GitlabConfig | None = None
+     github: GitHubConfig | None = None
+     pull_based: PullBasedConfig | None = None
++    tangled: TangledConfig | None = None
+     oidc: OIDCConfig | None = None
+     workload_identity: WorkloadIdentityConfig = Field(
+         default_factory=WorkloadIdentityConfig
+@@ -415,6 +472,8 @@
+     # Commit status context prefix. Buildbot-nix migrations can set
+     # "buildbot" to keep existing branch protection rules working.
+     status_context_prefix: str = "nixbot"
++    # Keyed by "<forge>/<owner>/<repo>", as on the repository's page.
++    web_links: dict[str, WebLinksConfig] = {}
+     branches: BranchConfigDict = BranchConfigDict({})
+     # Outside /nix/var/nix/gcroots (e.g. dev setups) nix-store
+     # --add-root registers indirect roots, so any writable dir works.
+diff --git a/nixbot/nixbot/db_gen/models.py b/nixbot/nixbot/db_gen/models.py
+--- a/nixbot/nixbot/db_gen/models.py
++++ b/nixbot/nixbot/db_gen/models.py
+@@ -11,6 +11,7 @@
+     "EffectRun",
+     "Project",
+     "ScheduledEffect",
++    "TangledBuild",
+ )
+ 
+ import dataclasses
+@@ -129,3 +130,24 @@
+     effect: str
+     when_spec: str
+     last_run: datetime.datetime | None
++
++
++@dataclasses.dataclass()
++class TangledBuild:
++    id_: uuid.UUID
++    number: int
++    project_id: int
++    commit_sha: str
++    branch: str
++    base_branch: str | None
++    tag: str | None
++    pr_number: int | None
++    message: str
++    meta_data: str
++    state: str
++    notified_state: str
++    error: str | None
++    build_id: int | None
++    created_at: datetime.datetime
++    started_at: datetime.datetime | None
++    finished_at: datetime.datetime | None
+diff --git a/nixbot/nixbot/db_gen/projects.py b/nixbot/nixbot/db_gen/projects.py
+--- a/nixbot/nixbot/db_gen/projects.py
++++ b/nixbot/nixbot/db_gen/projects.py
+@@ -23,8 +23,8 @@
+     "rotate_webhook_secret",
+     "set_project_enabled",
+     "toggle_project_enabled",
++    "upsert_configured_projects",
+     "upsert_discovered_projects",
+-    "upsert_pull_based_projects",
+     "webhook_secret",
+     "webhook_secret_by_forge_repo",
+ )
+@@ -65,7 +65,8 @@
+ 
+ COUNT_DISCOVERED_PROJECTS: typing.Final[str] = """-- name: CountDiscoveredProjects :one
+ 
+-SELECT count(*) AS count FROM projects WHERE forge <> 'pull_based'
++SELECT count(*) AS count FROM projects
++WHERE forge NOT IN ('pull_based', 'tangled')
+ """
+ 
+ UPSERT_DISCOVERED_PROJECTS: typing.Final[str] = """-- name: UpsertDiscoveredProjects :exec
+@@ -102,24 +103,26 @@
+ SELECT count(*) AS count FROM projects WHERE enabled
+ """
+ 
+-UPSERT_PULL_BASED_PROJECTS: typing.Final[str] = """-- name: UpsertPullBasedProjects :exec
++UPSERT_CONFIGURED_PROJECTS: typing.Final[str] = """-- name: UpsertConfiguredProjects :exec
+ INSERT INTO projects
+     (forge, forge_repo_id, owner, name, default_branch,
+      url, private, enabled)
+-SELECT 'pull_based', u.forge_repo_id, u.owner, u.name, u.default_branch,
++SELECT $1::text, u.forge_repo_id, u.owner, u.name, u.default_branch,
+        u.url, FALSE, TRUE
+-FROM (SELECT unnest($1::text[]) AS forge_repo_id,
+-             unnest($2::text[]) AS owner,
+-             unnest($3::text[]) AS name,
+-             unnest($4::text[]) AS default_branch,
+-             unnest($5::text[]) AS url) u
++FROM (SELECT unnest($2::text[]) AS forge_repo_id,
++             unnest($3::text[]) AS owner,
++             unnest($4::text[]) AS name,
++             unnest($5::text[]) AS default_branch,
++             unnest($6::text[]) AS url) u
+ ON CONFLICT (forge, forge_repo_id) DO UPDATE SET
++    owner = EXCLUDED.owner,
++    name = EXCLUDED.name,
+     default_branch = EXCLUDED.default_branch,
+     url = EXCLUDED.url,
+     updated_at = now()
+-WHERE (projects.default_branch, projects.url)
++WHERE (projects.owner, projects.name, projects.default_branch, projects.url)
+       IS DISTINCT FROM
+-      (EXCLUDED.default_branch, EXCLUDED.url)
++      (EXCLUDED.owner, EXCLUDED.name, EXCLUDED.default_branch, EXCLUDED.url)
+ """
+ 
+ SET_PROJECT_ENABLED: typing.Final[str] = """-- name: SetProjectEnabled :exec
+@@ -262,8 +265,8 @@
+     return row[0]
+ 
+ 
+-async def upsert_pull_based_projects(conn: ConnectionLike, *, forge_repo_ids: collections.abc.Sequence[str], owners: collections.abc.Sequence[str], names: collections.abc.Sequence[str], default_branches: collections.abc.Sequence[str], urls: collections.abc.Sequence[str]) -> None:
+-    await conn.execute(UPSERT_PULL_BASED_PROJECTS, forge_repo_ids, owners, names, default_branches, urls)
++async def upsert_configured_projects(conn: ConnectionLike, *, forge: str, forge_repo_ids: collections.abc.Sequence[str], owners: collections.abc.Sequence[str], names: collections.abc.Sequence[str], default_branches: collections.abc.Sequence[str], urls: collections.abc.Sequence[str]) -> None:
++    await conn.execute(UPSERT_CONFIGURED_PROJECTS, forge, forge_repo_ids, owners, names, default_branches, urls)
+ 
+ 
+ async def set_project_enabled(conn: ConnectionLike, *, id_: int, enabled: bool) -> None:
+diff --git a/nixbot/nixbot/db_gen/tangled.py b/nixbot/nixbot/db_gen/tangled.py
+new file mode 100644
+--- /dev/null
++++ b/nixbot/nixbot/db_gen/tangled.py
+@@ -0,0 +1,309 @@
++# Code generated by sqlc. DO NOT EDIT.
++# versions:
++#   sqlc v1.31.1
++#   sqlc-gen-better-python v0.9.0
++# source file: tangled.sql
++from __future__ import annotations
++
++__all__: collections.abc.Sequence[str] = (
++    "QueryResults",
++    "TangledBuildAttributesRow",
++    "advance_tangled_builds",
++    "allocate_tangled_pull",
++    "cleanup_tangled_builds",
++    "create_tangled_build",
++    "last_linked_tangled_build",
++    "mark_tangled_notified",
++    "pending_tangled_notifications",
++    "settle_unbuilt_tangled_builds",
++    "tangled_build_attributes",
++    "tangled_build_by_number",
++    "tangled_pull_number",
++)
++
++import dataclasses
++import typing
++
++if typing.TYPE_CHECKING:
++    import asyncpg
++    import asyncpg.cursor
++    import collections.abc
++    import datetime
++    import uuid
++
++    type QueryResultsArgsType = int | float | str | memoryview | uuid.UUID | datetime.date | datetime.time | datetime.datetime | datetime.timedelta | collections.abc.Sequence[QueryResultsArgsType] | None
++
++    type ConnectionLike = asyncpg.Connection[asyncpg.Record] | asyncpg.pool.PoolConnectionProxy[asyncpg.Record]
++
++from nixbot.db_gen import models
++
++
++@dataclasses.dataclass()
++class TangledBuildAttributesRow:
++    attr: str
++    status: str
++    cached: bool
++
++
++TANGLED_PULL_NUMBER: typing.Final[str] = """-- name: TangledPullNumber :one
++
++SELECT number FROM tangled_pulls
++WHERE project_id = $1 AND source_branch = $2 AND target_branch = $3
++"""
++
++ALLOCATE_TANGLED_PULL: typing.Final[str] = """-- name: AllocateTangledPull :one
++INSERT INTO tangled_pulls (project_id, source_branch, target_branch, number)
++SELECT $1::bigint, $2::text,
++       $3::text, COALESCE(max(number), 0) + 1
++FROM tangled_pulls WHERE project_id = $1::bigint
++RETURNING number
++"""
++
++CREATE_TANGLED_BUILD: typing.Final[str] = """-- name: CreateTangledBuild :one
++INSERT INTO tangled_builds
++    (project_id, commit_sha, branch, base_branch, tag, pr_number, message,
++     meta_data, build_id)
++VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
++RETURNING id, number, project_id, commit_sha, branch, base_branch, tag, pr_number, message, meta_data, state, notified_state, error, build_id, created_at, started_at, finished_at
++"""
++
++TANGLED_BUILD_BY_NUMBER: typing.Final[str] = """-- name: TangledBuildByNumber :one
++SELECT id, number, project_id, commit_sha, branch, base_branch, tag, pr_number, message, meta_data, state, notified_state, error, build_id, created_at, started_at, finished_at FROM tangled_builds WHERE project_id = $1 AND number = $2
++"""
++
++LAST_LINKED_TANGLED_BUILD: typing.Final[str] = """-- name: LastLinkedTangledBuild :one
++SELECT id, number, project_id, commit_sha, branch, base_branch, tag, pr_number, message, meta_data, state, notified_state, error, build_id, created_at, started_at, finished_at FROM tangled_builds
++WHERE project_id = $1
++  AND (tag IS NOT NULL OR commit_sha = $2)
++  AND COALESCE(tag, base_branch, branch) = $3::text
++  AND tag IS NOT DISTINCT FROM $4::text
++  AND pr_number IS NOT DISTINCT FROM $5::bigint
++  AND build_id IS NOT NULL
++ORDER BY number DESC LIMIT 1
++"""
++
++ADVANCE_TANGLED_BUILDS: typing.Final[str] = """-- name: AdvanceTangledBuilds :exec
++UPDATE tangled_builds SET
++    state = $1,
++    build_id = $2,
++    started_at = COALESCE(started_at, now()),
++    finished_at = CASE WHEN $1 IN ('scheduled', 'running')
++                       THEN NULL ELSE now() END
++WHERE project_id = $3
++  AND (build_id = $2
++       OR (state IN ('scheduled', 'running')
++           AND (tag IS NOT NULL OR commit_sha = $4)
++           AND COALESCE(tag, base_branch, branch) = $5::text
++           AND tag IS NOT DISTINCT FROM $6::text
++           AND pr_number IS NOT DISTINCT FROM $7::bigint))
++"""
++
++SETTLE_UNBUILT_TANGLED_BUILDS: typing.Final[str] = """-- name: SettleUnbuiltTangledBuilds :exec
++UPDATE tangled_builds SET
++    state = $1, error = $2, finished_at = now()
++WHERE project_id = $3
++  AND state = 'scheduled'
++  AND build_id IS NULL
++  AND (tag IS NOT NULL OR commit_sha = $4)
++  AND COALESCE(tag, base_branch, branch) = $5::text
++  AND tag IS NOT DISTINCT FROM $6::text
++  AND pr_number IS NOT DISTINCT FROM $7::bigint
++"""
++
++PENDING_TANGLED_NOTIFICATIONS: typing.Final[str] = """-- name: PendingTangledNotifications :many
++SELECT id, number, project_id, commit_sha, branch, base_branch, tag, pr_number, message, meta_data, state, notified_state, error, build_id, created_at, started_at, finished_at FROM tangled_builds WHERE notified_state <> state
++ORDER BY number LIMIT 100
++"""
++
++MARK_TANGLED_NOTIFIED: typing.Final[str] = """-- name: MarkTangledNotified :exec
++UPDATE tangled_builds SET notified_state = $2 WHERE id = $1
++"""
++
++TANGLED_BUILD_ATTRIBUTES: typing.Final[str] = """-- name: TangledBuildAttributes :many
++SELECT attr, status, cached FROM build_attributes
++WHERE build_id = $1 ORDER BY attr
++"""
++
++CLEANUP_TANGLED_BUILDS: typing.Final[str] = """-- name: CleanupTangledBuilds :exec
++DELETE FROM tangled_builds
++WHERE created_at < now() - make_interval(days => $1::int)
++"""
++
++
++class QueryResults[T]:
++    __slots__ = ("_args", "_conn", "_cursor", "_decode_hook", "_iterator", "_sql")
++
++    def __init__(
++        self,
++        conn: ConnectionLike,
++        sql: str,
++        decode_hook: collections.abc.Callable[[asyncpg.Record], T],
++        *args: QueryResultsArgsType,
++    ) -> None:
++        self._conn = conn
++        self._sql = sql
++        self._decode_hook = decode_hook
++        self._args = args
++        self._cursor: asyncpg.cursor.CursorFactory[asyncpg.Record] | None = None
++        self._iterator: asyncpg.cursor.CursorIterator[asyncpg.Record] | None = None
++
++    def __aiter__(self) -> QueryResults[T]:
++        return self
++
++    def __await__(
++        self,
++    ) -> collections.abc.Generator[None, None, collections.abc.Sequence[T]]:
++        async def _wrapper() -> collections.abc.Sequence[T]:
++            result = await self._conn.fetch(self._sql, *self._args)
++            return [self._decode_hook(row) for row in result]
++
++        return _wrapper().__await__()
++
++    async def __anext__(self) -> T:
++        if self._cursor is None or self._iterator is None:
++            self._cursor = self._conn.cursor(self._sql, *self._args)
++            self._iterator = self._cursor.__aiter__()
++        try:
++            record = await self._iterator.__anext__()
++        except StopAsyncIteration:
++            self._cursor = None
++            self._iterator = None
++            raise
++        return self._decode_hook(record)
++
++
++async def tangled_pull_number(conn: ConnectionLike, *, project_id: int, source_branch: str, target_branch: str) -> int | None:
++    row = await conn.fetchrow(TANGLED_PULL_NUMBER, project_id, source_branch, target_branch)
++    if row is None:
++        return None
++    return row[0]
++
++
++async def allocate_tangled_pull(conn: ConnectionLike, *, project_id: int, source_branch: str, target_branch: str) -> int | None:
++    row = await conn.fetchrow(ALLOCATE_TANGLED_PULL, project_id, source_branch, target_branch)
++    if row is None:
++        return None
++    return row[0]
++
++
++async def create_tangled_build(conn: ConnectionLike, *, project_id: int, commit_sha: str, branch: str, base_branch: str | None, tag: str | None, pr_number: int | None, message: str, meta_data: str, build_id: int | None) -> models.TangledBuild | None:
++    row = await conn.fetchrow(CREATE_TANGLED_BUILD, project_id, commit_sha, branch, base_branch, tag, pr_number, message, meta_data, build_id)
++    if row is None:
++        return None
++    return models.TangledBuild(
++        id_=row[0],
++        number=row[1],
++        project_id=row[2],
++        commit_sha=row[3],
++        branch=row[4],
++        base_branch=row[5],
++        tag=row[6],
++        pr_number=row[7],
++        message=row[8],
++        meta_data=row[9],
++        state=row[10],
++        notified_state=row[11],
++        error=row[12],
++        build_id=row[13],
++        created_at=row[14],
++        started_at=row[15],
++        finished_at=row[16],
++    )
++
++
++async def tangled_build_by_number(conn: ConnectionLike, *, project_id: int, number: int) -> models.TangledBuild | None:
++    row = await conn.fetchrow(TANGLED_BUILD_BY_NUMBER, project_id, number)
++    if row is None:
++        return None
++    return models.TangledBuild(
++        id_=row[0],
++        number=row[1],
++        project_id=row[2],
++        commit_sha=row[3],
++        branch=row[4],
++        base_branch=row[5],
++        tag=row[6],
++        pr_number=row[7],
++        message=row[8],
++        meta_data=row[9],
++        state=row[10],
++        notified_state=row[11],
++        error=row[12],
++        build_id=row[13],
++        created_at=row[14],
++        started_at=row[15],
++        finished_at=row[16],
++    )
++
++
++async def last_linked_tangled_build(conn: ConnectionLike, *, project_id: int, commit_sha: str, branch: str, tag: str | None, pr_number: int | None) -> models.TangledBuild | None:
++    row = await conn.fetchrow(LAST_LINKED_TANGLED_BUILD, project_id, commit_sha, branch, tag, pr_number)
++    if row is None:
++        return None
++    return models.TangledBuild(
++        id_=row[0],
++        number=row[1],
++        project_id=row[2],
++        commit_sha=row[3],
++        branch=row[4],
++        base_branch=row[5],
++        tag=row[6],
++        pr_number=row[7],
++        message=row[8],
++        meta_data=row[9],
++        state=row[10],
++        notified_state=row[11],
++        error=row[12],
++        build_id=row[13],
++        created_at=row[14],
++        started_at=row[15],
++        finished_at=row[16],
++    )
++
++
++async def advance_tangled_builds(conn: ConnectionLike, *, state: str, build_id: int | None, project_id: int, commit_sha: str, branch: str, tag: str | None, pr_number: int | None) -> None:
++    await conn.execute(ADVANCE_TANGLED_BUILDS, state, build_id, project_id, commit_sha, branch, tag, pr_number)
++
++
++async def settle_unbuilt_tangled_builds(conn: ConnectionLike, *, state: str, error: str | None, project_id: int, commit_sha: str, branch: str, tag: str | None, pr_number: int | None) -> None:
++    await conn.execute(SETTLE_UNBUILT_TANGLED_BUILDS, state, error, project_id, commit_sha, branch, tag, pr_number)
++
++
++def pending_tangled_notifications(conn: ConnectionLike) -> QueryResults[models.TangledBuild]:
++    def _decode_hook(row: asyncpg.Record) -> models.TangledBuild:
++        return models.TangledBuild(
++            id_=row[0],
++            number=row[1],
++            project_id=row[2],
++            commit_sha=row[3],
++            branch=row[4],
++            base_branch=row[5],
++            tag=row[6],
++            pr_number=row[7],
++            message=row[8],
++            meta_data=row[9],
++            state=row[10],
++            notified_state=row[11],
++            error=row[12],
++            build_id=row[13],
++            created_at=row[14],
++            started_at=row[15],
++            finished_at=row[16],
++        )
++
++    return QueryResults(conn, PENDING_TANGLED_NOTIFICATIONS, _decode_hook)
++
++
++async def mark_tangled_notified(conn: ConnectionLike, *, id_: uuid.UUID, notified_state: str) -> None:
++    await conn.execute(MARK_TANGLED_NOTIFIED, id_, notified_state)
++
++
++def tangled_build_attributes(conn: ConnectionLike, *, build_id: int) -> QueryResults[TangledBuildAttributesRow]:
++    def _decode_hook(row: asyncpg.Record) -> TangledBuildAttributesRow:
++        return TangledBuildAttributesRow(attr=row[0], status=row[1], cached=row[2])
++
++    return QueryResults(conn, TANGLED_BUILD_ATTRIBUTES, _decode_hook, build_id)
++
++
++async def cleanup_tangled_builds(conn: ConnectionLike, *, days: int) -> None:
++    await conn.execute(CLEANUP_TANGLED_BUILDS, days)
+diff --git a/nixbot/nixbot/discovery.py b/nixbot/nixbot/discovery.py
+--- a/nixbot/nixbot/discovery.py
++++ b/nixbot/nixbot/discovery.py
+@@ -9,6 +9,7 @@
+ from dataclasses import replace
+ from typing import TYPE_CHECKING, Any
+ 
++from . import tangled
+ from .forge import filter_repos
+ from .gitea_hooks import register_repo_hook
+ from .gitlab_hooks import register_repo_hook as register_gitlab_repo_hook
+@@ -85,6 +86,21 @@
+         await s.repo_store.prune_missing_disabled(
+             "pull_based", list(s.config.pull_based.repositories)
+         )
++    if s.config.tangled is not None:
++        repositories = s.config.tangled.repositories
++        await s.repo_store.sync_configured(
++            tangled.FORGE,
++            [
++                (
++                    slug,
++                    *tangled.owner_and_name(slug, repo.url),
++                    repo.url,
++                    repo.default_branch,
++                )
++                for slug, repo in repositories.items()
++            ],
++        )
++        await s.repo_store.prune_missing_disabled(tangled.FORGE, list(repositories))
+     # None marks a failed forge: its rows are neither synced nor pruned.
+     by_forge: dict[str, list[DiscoveredRepo] | None] = {}
+     # The topic is only a legacy import aid (one-shot enablement in
+diff --git a/nixbot/nixbot/executor.py b/nixbot/nixbot/executor.py
+--- a/nixbot/nixbot/executor.py
++++ b/nixbot/nixbot/executor.py
+@@ -361,6 +361,8 @@
+     extra_args: list[str] = field(default_factory=list)
+     store: BuildStoreConfig | None = None
+     issuer: IdentityIssuer | None = None
++    # See Config.accept_flake_config.
++    accept_flake_config: bool = True
+ 
+ 
+ def build_installables(job: NixEvalJobSuccess) -> list[str]:
+@@ -400,7 +402,7 @@
+         "--option",
+         "extra-experimental-features",
+         "nix-command flakes",
+-        "--accept-flake-config",
++        *(["--accept-flake-config"] if settings.accept_flake_config else []),
+         *settings.extra_args,
+         *(
+             ["--store", store.url, "--eval-store", "auto"]
+diff --git a/nixbot/nixbot/flake_prefetch.py b/nixbot/nixbot/flake_prefetch.py
+--- a/nixbot/nixbot/flake_prefetch.py
++++ b/nixbot/nixbot/flake_prefetch.py
+@@ -45,7 +45,11 @@
+ 
+ 
+ def _nix_flake_command(
+-    subcommand: list[str], flake_dir: Path, branch_config: BranchConfig
++    subcommand: list[str],
++    flake_dir: Path,
++    branch_config: BranchConfig,
++    *,
++    accept_flake_config: bool = True,
+ ) -> list[str]:
+     return [
+         "nix",
+@@ -53,9 +57,7 @@
+         "--option",
+         "extra-experimental-features",
+         "nix-command flakes",
+-        "--option",
+-        "accept-flake-config",
+-        "true",
++        *(["--option", "accept-flake-config", "true"] if accept_flake_config else []),
+         "flake",
+         *subcommand,
+         "--no-write-lock-file",
+@@ -68,15 +70,25 @@
+     ]
+ 
+ 
+-def build_prefetch_command(flake_dir: Path, branch_config: BranchConfig) -> list[str]:
+-    return _nix_flake_command(["prefetch-inputs"], flake_dir, branch_config)
++def build_prefetch_command(
++    flake_dir: Path, branch_config: BranchConfig, *, accept_flake_config: bool = True
++) -> list[str]:
++    return _nix_flake_command(
++        ["prefetch-inputs"],
++        flake_dir,
++        branch_config,
++        accept_flake_config=accept_flake_config,
++    )
+ 
+ 
+ def build_input_paths_command(
+-    flake_dir: Path, branch_config: BranchConfig
++    flake_dir: Path, branch_config: BranchConfig, *, accept_flake_config: bool = True
+ ) -> list[str]:
+     return _nix_flake_command(
+-        ["archive", "--dry-run", "--json"], flake_dir, branch_config
++        ["archive", "--dry-run", "--json"],
++        flake_dir,
++        branch_config,
++        accept_flake_config=accept_flake_config,
+     )
+ 
+ 
+@@ -158,12 +170,14 @@
+         await register_gcroot(gc_roots_dir, "inputs", Path(path).name, path)
+ 
+ 
+-async def prefetch_flake_inputs(
++async def prefetch_flake_inputs(  # noqa: PLR0913
+     worktree_path: Path,
+     branch_config: BranchConfig,
+     gc_roots_dir: Path,
+     credentials: FetchCredentials | None = None,
+     cache_dir: Path | None = None,
++    *,
++    accept_flake_config: bool = True,
+ ) -> None:
+     """Copy all locked flake inputs into the local store and gc-root
+     them. No-op without a flake. Callers bound the runtime with
+@@ -178,9 +192,20 @@
+             await asyncio.to_thread(cache_dir.mkdir, parents=True, exist_ok=True)
+         env = _prefetch_env(credentials, home, cache_dir)
+         logger.info("prefetching flake inputs", extra={"flake_dir": str(flake_dir)})
+-        await _run(build_prefetch_command(flake_dir, branch_config), env, worktree_path)
++        accept = accept_flake_config
++        await _run(
++            build_prefetch_command(
++                flake_dir, branch_config, accept_flake_config=accept
++            ),
++            env,
++            worktree_path,
++        )
+         stdout = await _run(
+-            build_input_paths_command(flake_dir, branch_config), env, worktree_path
++            build_input_paths_command(
++                flake_dir, branch_config, accept_flake_config=accept
++            ),
++            env,
++            worktree_path,
+         )
+         try:
+             archive = json.loads(stdout)
+diff --git a/nixbot/nixbot/migrations/0039_tangled.sql b/nixbot/nixbot/migrations/0039_tangled.sql
+new file mode 100644
+--- /dev/null
++++ b/nixbot/nixbot/migrations/0039_tangled.sql
+@@ -0,0 +1,50 @@
++-- Tangled support. Tack (a Tangled spindle) drives nixbot through a
++-- Buildkite-compatible API, see nixbot/tangled.py.
++
++-- Tack reports a pull request only as source and target branch, so the
++-- number that makes it a PR build here is allocated locally.
++CREATE TABLE tangled_pulls (
++    project_id    BIGINT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
++    source_branch TEXT   NOT NULL,
++    target_branch TEXT   NOT NULL,
++    number        BIGINT NOT NULL,
++    PRIMARY KEY (project_id, source_branch, target_branch),
++    UNIQUE (project_id, number)
++);
++
++-- One row per build tack created. It exists before the nixbot build:
++-- the API has to answer with an id and a number right away, while the
++-- change is only queued.
++CREATE TABLE tangled_builds (
++    id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
++    number         BIGINT NOT NULL GENERATED ALWAYS AS IDENTITY UNIQUE,
++    project_id     BIGINT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
++    commit_sha     TEXT   NOT NULL,
++    -- As tack sent it: the source branch for pull requests, the full
++    -- ref for tags.
++    branch         TEXT   NOT NULL,
++    base_branch    TEXT,
++    -- Tag name of a tag push. Its build reports for the commit the tag
++    -- peels to, which can differ from commit_sha.
++    tag            TEXT,
++    pr_number      BIGINT,
++    message        TEXT   NOT NULL DEFAULT '',
++    -- Returned verbatim. Tack finds its pipeline through it.
++    meta_data      JSONB  NOT NULL DEFAULT '{}',
++    -- Buildkite build state: scheduled | running | passed | failed | canceled
++    state          TEXT   NOT NULL DEFAULT 'scheduled',
++    -- Last state tack acknowledged. Differs from state while a webhook
++    -- is outstanding.
++    notified_state TEXT   NOT NULL DEFAULT 'scheduled',
++    -- Why no nixbot build exists (e.g. the commit could not be fetched).
++    error          TEXT,
++    build_id       BIGINT REFERENCES builds (id) ON DELETE SET NULL,
++    created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
++    started_at     TIMESTAMPTZ,
++    finished_at    TIMESTAMPTZ
++);
++
++CREATE INDEX tangled_builds_event_idx ON tangled_builds (project_id, commit_sha);
++CREATE INDEX tangled_builds_build_idx ON tangled_builds (build_id);
++CREATE INDEX tangled_builds_pending_idx ON tangled_builds (number)
++    WHERE notified_state <> state;
+diff --git a/nixbot/nixbot/nix_eval.py b/nixbot/nixbot/nix_eval.py
+--- a/nixbot/nixbot/nix_eval.py
++++ b/nixbot/nixbot/nix_eval.py
+@@ -103,6 +103,8 @@
+     eval_systems: list[str] = field(default_factory=list)
+     # See Config.legacy_attr_prefix.
+     legacy_attr_prefix: bool = False
++    # See Config.accept_flake_config.
++    accept_flake_config: bool = True
+     # IFD builds run here; evaluation stays in the local daemon.
+     build_store_url: str | None = None
+     build_store_token_file: Path | None = None
+@@ -163,6 +165,13 @@
+     narHash check (nix >= 2.36). ref=HEAD silences nix's "could not
+     read HEAD ref" warning on the detached worktree; the ref is never
+     resolved since rev is pinned."""
++    # The evaluator is iets, which takes submodules only from a local
++    # checkout (`path?submodules=1`), not from a rev; checkout_for_build has
++    # already checked them out. The clone holding the worktree's and the
++    # submodules' git dirs is bound into the sandbox read-only, so nothing
++    # is fetched here.
++    if (worktree_path / ".gitmodules").is_file() and branch_config.flake_dir == ".":
++        return f"{worktree_path}?submodules=1"
+     rev = detached_head_rev(worktree_path)
+     if rev is None:
+         return branch_config.flake_dir
+@@ -198,9 +207,11 @@
+         str(settings.worker_count),
+         "--max-memory-size",
+         str(settings.max_memory_size_mib),
+-        "--option",
+-        "accept-flake-config",
+-        "true",
++        *(
++            ["--option", "accept-flake-config", "true"]
++            if settings.accept_flake_config
++            else []
++        ),
+         "--gc-roots-dir",
+         str(settings.gc_roots_dir),
+         "--force-recurse",
+diff --git a/nixbot/nixbot/queries/projects.sql b/nixbot/nixbot/queries/projects.sql
+--- a/nixbot/nixbot/queries/projects.sql
++++ b/nixbot/nixbot/queries/projects.sql
+@@ -2,7 +2,8 @@
+ -- visibility.py, web/control_routes.py).
+ 
+ -- name: CountDiscoveredProjects :one
+-SELECT count(*) AS count FROM projects WHERE forge <> 'pull_based';
++SELECT count(*) AS count FROM projects
++WHERE forge NOT IN ('pull_based', 'tangled');
+ 
+ -- name: UpsertDiscoveredProjects :exec
+ -- Batch upsert of one discovery cycle; arrays are zipped
+@@ -40,13 +41,13 @@
+ -- name: CountEnabledProjects :one
+ SELECT count(*) AS count FROM projects WHERE enabled;
+ 
+--- name: UpsertPullBasedProjects :exec
+--- Batch upsert of the statically configured pull-based repos; arrays
+--- are zipped positionally by unnest.
++-- name: UpsertConfiguredProjects :exec
++-- Batch upsert of the repos one forge lists in the static config
++-- (pull_based, tangled); arrays are zipped positionally by unnest.
+ INSERT INTO projects
+     (forge, forge_repo_id, owner, name, default_branch,
+      url, private, enabled)
+-SELECT 'pull_based', u.forge_repo_id, u.owner, u.name, u.default_branch,
++SELECT sqlc.arg(forge)::text, u.forge_repo_id, u.owner, u.name, u.default_branch,
+        u.url, FALSE, TRUE
+ FROM (SELECT unnest(sqlc.arg(forge_repo_ids)::text[]) AS forge_repo_id,
+              unnest(sqlc.arg(owners)::text[]) AS owner,
+@@ -54,14 +55,16 @@
+              unnest(sqlc.arg(default_branches)::text[]) AS default_branch,
+              unnest(sqlc.arg(urls)::text[]) AS url) u
+ ON CONFLICT (forge, forge_repo_id) DO UPDATE SET
++    owner = EXCLUDED.owner,
++    name = EXCLUDED.name,
+     default_branch = EXCLUDED.default_branch,
+     url = EXCLUDED.url,
+     updated_at = now()
+ -- Same no-op skip as UpsertDiscoveredProject: this runs on every
+ -- reconcile tick for every configured repo.
+-WHERE (projects.default_branch, projects.url)
++WHERE (projects.owner, projects.name, projects.default_branch, projects.url)
+       IS DISTINCT FROM
+-      (EXCLUDED.default_branch, EXCLUDED.url);
++      (EXCLUDED.owner, EXCLUDED.name, EXCLUDED.default_branch, EXCLUDED.url);
+ 
+ -- name: SetProjectEnabled :exec
+ UPDATE projects SET enabled = $2, updated_at = now() WHERE id = $1;
+diff --git a/nixbot/nixbot/queries/tangled.sql b/nixbot/nixbot/queries/tangled.sql
+new file mode 100644
+--- /dev/null
++++ b/nixbot/nixbot/queries/tangled.sql
+@@ -0,0 +1,80 @@
++-- Tangled builds created by tack (tangled.py).
++
++-- name: TangledPullNumber :one
++SELECT number FROM tangled_pulls
++WHERE project_id = $1 AND source_branch = $2 AND target_branch = $3;
++
++-- name: AllocateTangledPull :one
++-- Callers hold the project's advisory lock (LockBuildIdentity).
++INSERT INTO tangled_pulls (project_id, source_branch, target_branch, number)
++SELECT sqlc.arg(project_id)::bigint, sqlc.arg(source_branch)::text,
++       sqlc.arg(target_branch)::text, COALESCE(max(number), 0) + 1
++FROM tangled_pulls WHERE project_id = sqlc.arg(project_id)::bigint
++RETURNING number;
++
++-- name: CreateTangledBuild :one
++INSERT INTO tangled_builds
++    (project_id, commit_sha, branch, base_branch, tag, pr_number, message,
++     meta_data, build_id)
++VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
++RETURNING *;
++
++-- name: TangledBuildByNumber :one
++SELECT * FROM tangled_builds WHERE project_id = $1 AND number = $2;
++
++-- name: LastLinkedTangledBuild :one
++-- The previous build tack requested for the same commit and context.
++SELECT * FROM tangled_builds
++WHERE project_id = sqlc.arg(project_id)
++  AND (tag IS NOT NULL OR commit_sha = sqlc.arg(commit_sha))
++  AND COALESCE(tag, base_branch, branch) = sqlc.arg(branch)::text
++  AND tag IS NOT DISTINCT FROM sqlc.narg(tag)::text
++  AND pr_number IS NOT DISTINCT FROM sqlc.narg(pr_number)::bigint
++  AND build_id IS NOT NULL
++ORDER BY number DESC LIMIT 1;
++
++-- name: AdvanceTangledBuilds :exec
++-- A nixbot build reported for an event: move every tack build waiting
++-- on that event, and every one already attached to the nixbot build.
++-- The latter covers builds shared across contexts, whose later reports
++-- carry the identity of whichever context created them.
++UPDATE tangled_builds SET
++    state = sqlc.arg(state),
++    build_id = sqlc.arg(build_id),
++    started_at = COALESCE(started_at, now()),
++    finished_at = CASE WHEN sqlc.arg(state) IN ('scheduled', 'running')
++                       THEN NULL ELSE now() END
++WHERE project_id = sqlc.arg(project_id)
++  AND (build_id = sqlc.arg(build_id)
++       OR (state IN ('scheduled', 'running')
++           AND (tag IS NOT NULL OR commit_sha = sqlc.arg(commit_sha))
++           AND COALESCE(tag, base_branch, branch) = sqlc.arg(branch)::text
++           AND tag IS NOT DISTINCT FROM sqlc.narg(tag)::text
++           AND pr_number IS NOT DISTINCT FROM sqlc.narg(pr_number)::bigint));
++
++-- name: SettleUnbuiltTangledBuilds :exec
++-- The change was processed without a nixbot build reporting for it.
++UPDATE tangled_builds SET
++    state = sqlc.arg(state), error = sqlc.narg(error), finished_at = now()
++WHERE project_id = sqlc.arg(project_id)
++  AND state = 'scheduled'
++  AND build_id IS NULL
++  AND (tag IS NOT NULL OR commit_sha = sqlc.arg(commit_sha))
++  AND COALESCE(tag, base_branch, branch) = sqlc.arg(branch)::text
++  AND tag IS NOT DISTINCT FROM sqlc.narg(tag)::text
++  AND pr_number IS NOT DISTINCT FROM sqlc.narg(pr_number)::bigint;
++
++-- name: PendingTangledNotifications :many
++SELECT * FROM tangled_builds WHERE notified_state <> state
++ORDER BY number LIMIT 100;
++
++-- name: MarkTangledNotified :exec
++UPDATE tangled_builds SET notified_state = $2 WHERE id = $1;
++
++-- name: TangledBuildAttributes :many
++SELECT attr, status, cached FROM build_attributes
++WHERE build_id = $1 ORDER BY attr;
++
++-- name: CleanupTangledBuilds :exec
++DELETE FROM tangled_builds
++WHERE created_at < now() - make_interval(days => sqlc.arg(days)::int);
+diff --git a/nixbot/nixbot/repos.py b/nixbot/nixbot/repos.py
+--- a/nixbot/nixbot/repos.py
++++ b/nixbot/nixbot/repos.py
+@@ -45,7 +45,8 @@
+         self.pool = pool
+ 
+     async def is_empty(self) -> bool:
+-        """No forge-discovered projects yet. Pull-based rows are ignored:
++        """No forge-discovered projects yet. Statically configured rows
++        (pull_based, tangled) are ignored:
+         they come from static config and may be synced before discovery
+         runs, which must not suppress the one-shot legacy import."""
+         return await q.count_discovered_projects(self.pool) == 0
+@@ -88,7 +89,21 @@
+             )
+ 
+     async def sync_pull_based(self, repos: list[tuple[str, str, str]]) -> None:
+-        """Upsert pull-based repositories as (name, url, default_branch).
++        """Upsert pull-based repositories as (name, url, default_branch)."""
++        split = [(name, name.rpartition("/"), url, db) for name, url, db in repos]
++        await self.sync_configured(
++            "pull_based",
++            [
++                (name, parts[0] or "pull_based", parts[2], url, db)
++                for name, parts, url, db in split
++            ],
++        )
++
++    async def sync_configured(
++        self, forge: str, repos: list[tuple[str, str, str, str, str]]
++    ) -> None:
++        """Upsert the repositories a forge lists in the static config as
++        (forge_repo_id, owner, name, url, default_branch).
+ 
+         Listing a repository in the static config is the enablement
+         decision, so new rows start enabled. The admin toggle is
+@@ -95,16 +110,16 @@
+         preserved on conflict."""
+         if not repos:
+             return
+-        # Same in-batch dedup as sync_discovered (forge_repo_id = name).
+-        repos = list({name: (name, url, db) for name, url, db in repos}.values())
+-        split = [(name.rpartition("/"), name, url, db) for name, url, db in repos]
+-        await q.upsert_pull_based_projects(
++        # Same in-batch dedup as sync_discovered.
++        repos = list({repo[0]: repo for repo in repos}.values())
++        await q.upsert_configured_projects(
+             self.pool,
+-            forge_repo_ids=[name for _, name, _, _ in split],
+-            owners=[parts[0] or "pull_based" for parts, _, _, _ in split],
+-            names=[parts[2] for parts, _, _, _ in split],
+-            default_branches=[db for _, _, _, db in split],
+-            urls=[url for _, _, url, _ in split],
++            forge=forge,
++            forge_repo_ids=[r[0] for r in repos],
++            owners=[r[1] for r in repos],
++            names=[r[2] for r in repos],
++            urls=[r[3] for r in repos],
++            default_branches=[r[4] for r in repos],
+         )
+ 
+     async def prune_missing_disabled(
+diff --git a/nixbot/nixbot/service.py b/nixbot/nixbot/service.py
+--- a/nixbot/nixbot/service.py
++++ b/nixbot/nixbot/service.py
+@@ -16,7 +16,7 @@
+ from fnmatch import fnmatch
+ from typing import TYPE_CHECKING, Any
+ 
+-from . import approval, db, discovery, restart_dispatch, schedule_runner
++from . import approval, db, discovery, restart_dispatch, schedule_runner, tangled
+ from .config import ScheduleWhen
+ from .db import BuildStatus
+ from .db_gen import approvals as approvals_q
+@@ -24,6 +24,7 @@
+ from .db_gen import events as ev_q
+ from .db_gen import maintenance as q
+ from .db_gen import statuses as statuses_q
++from .db_gen import tangled as tangled_q
+ from .deliver import Delivery, EventListingCache, deliver
+ from .event_effects import restart_event_effect
+ from .events import (
+@@ -82,6 +83,7 @@
+     from .orchestrator import Orchestrator
+     from .polling import PolledRepository
+     from .repos import RepoStore
++    from .tangled import TangledForge
+ 
+ logger = logging.getLogger(__name__)
+ 
+@@ -201,6 +203,7 @@
+     github: GitHubAppClient | None = None
+     gitea: GiteaClient | None = None
+     gitlab: GitlabClient | None = None
++    tangled: TangledForge | None = None
+     credentials_providers: dict[str, CredentialsProvider] = field(default_factory=dict)
+     gate_poster: GatePoster | None = None
+     # Strong references to fire-and-forget tasks: the event loop only
+@@ -457,6 +460,8 @@
+         elif change.pr_number is None and not (
+             change.branch == project.default_branch
+             or is_merge_queue_branch(change.branch)
++            # The workflow's `when:` already selected this branch.
++            or change.forge == tangled.FORGE
+         ):
+             # `build_branches` in the default branch's nixbot.toml
+             # decides which extra branches build. Without it the
+@@ -637,6 +642,13 @@
+         while (item := await queue.claim_next()) is not None:
+             await self._execute_work(queue, item)
+ 
++    async def _change_settled(self, item: WorkItem, error: str | None) -> None:
++        if self.tangled is None or item.kind != "change":
++            return
++        change = ChangeRequest(**item.payload)
++        if change.forge == tangled.FORGE:
++            await self.tangled.settle_unbuilt(change, error)
++
+     async def _execute_work(self, queue: WorkQueue, item: WorkItem) -> None:
+         try:
+             await self._dispatch_work(item)
+@@ -662,11 +674,14 @@
+                     extra={"work_id": item.id, "kind": item.kind, "error": str(e)},
+                 )
+                 await queue.finish(item.id, error=str(e))
++                await self._change_settled(item, str(e))
+         except Exception as e:
+             logger.exception("work item failed", extra={"work_id": item.id})
+             await queue.finish(item.id, error=str(e) or type(e).__name__)
++            await self._change_settled(item, str(e) or type(e).__name__)
+         else:
+             await queue.finish(item.id)
++            await self._change_settled(item, None)
+         finally:
+             # A deferred same-key item may be claimable now.
+             self._work_event.set()
+@@ -924,6 +939,9 @@
+                 )
+                 await cleanup_orphan_log_dirs(self.pool, self.config.state_dir)
+                 await WorkQueue(self.pool).cleanup(self.config.retention_days)
++                await tangled_q.cleanup_tangled_builds(
++                    self.pool, days=self.config.retention_days
++                )
+                 await self.orchestrator.repos.cleanup()
+                 await self.orchestrator.repos.gc()
+             except Exception:
+diff --git a/nixbot/nixbot/tangled.py b/nixbot/nixbot/tangled.py
+new file mode 100644
+--- /dev/null
++++ b/nixbot/nixbot/tangled.py
+@@ -0,0 +1,392 @@
++"""Tangled support through tack's Buildkite provider.
++
++Tangled has no API to post a commit status to. CI runs on a spindle,
++which the Tangled web app queries for pipelines and logs. Tack is a
++spindle that hands the work to an external CI through that CI's API,
++and nixbot serves the part of the Buildkite API tack uses
++(web/tangled_routes.py). So tack creates a build per workflow, nixbot
++reports state changes to tack's Buildkite webhook, and tack fetches
++jobs and logs when someone looks at the pipeline.
++
++A tack build is a `tangled_builds` row. It follows the nixbot build
++that the queued change turns into, by way of the reporter below.
++"""
++
++from __future__ import annotations
++
++import asyncio
++import hashlib
++import hmac
++import json
++import logging
++import time
++import uuid
++from dataclasses import dataclass
++from typing import TYPE_CHECKING, Any
++from urllib.parse import urlsplit
++
++import httpx
++
++from .db import BuildStatus
++from .db_gen import builds as builds_q
++from .db_gen import projects as projects_q
++from .db_gen import tangled as q
++from .forge.retry import make_client
++from .sql_util import expect
++
++if TYPE_CHECKING:
++    from datetime import datetime
++
++    import asyncpg
++
++    from .config import TangledConfig
++    from .db import BuildRecord
++    from .db_gen.models import Project, TangledBuild
++    from .events import BuildResult, ChangeEvent, EvalReport, StatusReporter
++    from .webhooks import ChangeRequest
++
++logger = logging.getLogger(__name__)
++
++FORGE = "tangled"
++
++# Tack maps exactly these Buildkite build states and ignores the rest.
++SCHEDULED = "scheduled"
++RUNNING = "running"
++PASSED = "passed"
++FAILED = "failed"
++CANCELED = "canceled"
++
++_BUILD_STATES = {
++    BuildStatus.SUCCEEDED: PASSED,
++    BuildStatus.FAILED: FAILED,
++    BuildStatus.CANCELLED: CANCELED,
++}
++_EVAL_STATES = {
++    BuildStatus.PENDING: SCHEDULED,
++    BuildStatus.EVALUATING: RUNNING,
++    BuildStatus.FAILED: FAILED,
++    BuildStatus.CANCELLED: CANCELED,
++}
++_ATTRIBUTE_STATES = {
++    "pending": SCHEDULED,
++    "building": RUNNING,
++    "succeeded": PASSED,
++    "skipped_local": PASSED,
++    "ignored_failure": PASSED,
++    "cancelled": CANCELED,
++}
++_EFFECT_STATES = {
++    "pending": SCHEDULED,
++    "running": RUNNING,
++    "succeeded": PASSED,
++    "cancelled": CANCELED,
++}
++_WEBHOOK_EVENTS = {SCHEDULED: "build.scheduled", RUNNING: "build.running"}
++
++DELIVERY_INTERVAL = 30
++
++
++def owner_and_name(slug: str, url: str) -> tuple[str, str]:
++    """Project owner and name from the repository URL, e.g.
++    https://tangled.org/alice.example/repo."""
++    parts = [p for p in urlsplit(url).path.split("/") if p]
++    if len(parts) >= 2:  # noqa: PLR2004
++        return parts[-2].removeprefix("@"), parts[-1].removesuffix(".git")
++    return FORGE, slug
++
++
++@dataclass(frozen=True)
++class Job:
++    """One step of a pipeline as the Tangled web app shows it."""
++
++    id: str
++    name: str
++    state: str
++    # "eval", "attr", "effect" or "error", with what `ref` means: the
++    # log text itself, the attribute or the effect run id.
++    kind: str
++    ref: str
++
++    def as_json(self) -> dict[str, str]:
++        return {"id": self.id, "type": "script", "name": self.name, "state": self.state}
++
++
++def _job(row: TangledBuild, kind: str, name: str, state: str, ref: str) -> Job:
++    return Job(str(uuid.uuid5(row.id_, f"{kind}:{name}")), name, state, kind, ref)
++
++
++def _timestamp(value: datetime | None) -> str | None:
++    return value.isoformat() if value is not None else None
++
++
++class TangledForge:
++    def __init__(
++        self,
++        pool: asyncpg.Pool,
++        config: TangledConfig,
++        base_url: str,
++        http: httpx.AsyncClient | None = None,
++    ) -> None:
++        self.pool = pool
++        self.config = config
++        self.base_url = base_url.rstrip("/")
++        self.http = http or make_client()
++        self._wake = asyncio.Event()
++
++    async def pull_number(self, project_id: int, source: str, target: str) -> int:
++        async with self.pool.acquire() as conn, conn.transaction():
++            await builds_q.lock_build_identity(conn, key=f"tangled-pull:{project_id}")
++            number = await q.tangled_pull_number(
++                conn, project_id=project_id, source_branch=source, target_branch=target
++            )
++            if number is None:
++                number = await q.allocate_tangled_pull(
++                    conn,
++                    project_id=project_id,
++                    source_branch=source,
++                    target_branch=target,
++                )
++            return expect(number)
++
++    async def advance(self, event: ChangeEvent, build: BuildRecord, state: str) -> None:
++        await q.advance_tangled_builds(
++            self.pool,
++            state=state,
++            build_id=build.id_,
++            project_id=event.repo.id,
++            commit_sha=event.commit_sha,
++            branch=event.branch,
++            tag=event.tag,
++            pr_number=event.pr_number,
++        )
++        self._wake.set()
++
++    async def settle_unbuilt(self, change: ChangeRequest, error: str | None) -> None:
++        """The change is done and may have produced no build: skipped
++        by a marker, superseded by a newer commit, or failed before a
++        build existed. Tack would wait for such a build forever."""
++        project = await projects_q.project_by_forge_id(
++            self.pool, forge=FORGE, forge_repo_id=change.forge_repo_id
++        )
++        if project is None:
++            return
++        await q.settle_unbuilt_tangled_builds(
++            self.pool,
++            state=CANCELED if error is None else FAILED,
++            error=error or "nixbot did not build this commit",
++            project_id=project.id_,
++            commit_sha=change.commit_sha,
++            branch=change.branch,
++            tag=change.tag,
++            pr_number=change.pr_number,
++        )
++        self._wake.set()
++
++    async def jobs(self, row: TangledBuild) -> list[Job]:
++        if row.build_id is None:
++            if row.error is None:
++                return []
++            return [_job(row, "error", "nixbot", row.state, row.error)]
++        build = await builds_q.get_build(self.pool, id_=row.build_id)
++        if build is None:
++            return []
++        attributes = await q.tangled_build_attributes(self.pool, build_id=build.id_)
++        # Cached attributes ran nothing and have no log. A flake has
++        # hundreds of them, each a step and a request to tack.
++        built = [
++            a
++            for a in attributes
++            if a.status != "skipped_local"
++            and not (a.status == "succeeded" and a.cached)
++        ]
++        eval_state = (
++            PASSED if build.eval_completed else _EVAL_STATES.get(build.status, PASSED)
++        )
++        summary = build.error or (
++            f"{len(attributes)} attributes, {len(attributes) - len(built)} cached\n"
++        )
++        jobs = [_job(row, "eval", "nix-eval", eval_state, summary)]
++        jobs += [
++            _job(row, "attr", a.attr, _ATTRIBUTE_STATES.get(a.status, FAILED), a.attr)
++            for a in built
++        ]
++        jobs += [
++            _job(
++                row,
++                "effect",
++                f"effect {e.name}",
++                _EFFECT_STATES.get(e.status, FAILED),
++                str(e.id_),
++            )
++            for e in await builds_q.effects_for_build(self.pool, build_id=build.id_)
++            if e.status != "skipped"
++        ]
++        return jobs
++
++    async def build_json(self, project: Project, row: TangledBuild) -> dict[str, Any]:
++        web_url = f"{self.base_url}/repos/{FORGE}/{project.owner}/{project.name}"
++        if row.build_id is not None:
++            build = await builds_q.get_build(self.pool, id_=row.build_id)
++            if build is not None:
++                web_url += f"/builds/{build.number}"
++        return {
++            "id": str(row.id_),
++            "number": row.number,
++            "state": row.state,
++            "web_url": web_url,
++            "commit": row.commit_sha,
++            "branch": row.branch,
++            "message": row.message,
++            "meta_data": json.loads(row.meta_data),
++            "pull_request": (
++                {"id": str(row.pr_number), "base": row.base_branch}
++                if row.pr_number is not None
++                else None
++            ),
++            "pipeline": {"slug": project.forge_repo_id, "name": project.name},
++            "jobs": [job.as_json() for job in await self.jobs(row)],
++            "created_at": _timestamp(row.created_at),
++            "started_at": _timestamp(row.started_at),
++            "finished_at": _timestamp(row.finished_at),
++        }
++
++    async def _notify(self, row: TangledBuild) -> None:
++        project = await projects_q.project_by_id(self.pool, id_=row.project_id)
++        if project is None:
++            return
++        event = _WEBHOOK_EVENTS.get(row.state, "build.finished")
++        body = json.dumps(
++            {
++                "event": event,
++                "build": await self.build_json(project, row),
++                "pipeline": {"slug": project.forge_repo_id, "name": project.name},
++                "organization": {"slug": self.config.organization},
++            }
++        ).encode()
++        timestamp = str(int(time.time()))
++        signature = hmac.new(
++            self.config.webhook_secret.encode(),
++            timestamp.encode() + b"." + body,
++            hashlib.sha256,
++        ).hexdigest()
++        response = await self.http.post(
++            self.config.webhook_url,
++            content=body,
++            headers={
++                "Content-Type": "application/json",
++                "X-Buildkite-Event": event,
++                "X-Buildkite-Signature": f"timestamp={timestamp},signature={signature}",
++            },
++        )
++        response.raise_for_status()
++        await q.mark_tangled_notified(self.pool, id_=row.id_, notified_state=row.state)
++
++    async def deliver_pending(self) -> None:
++        """Tell tack the current state of every build it has not seen.
++        Intermediate states a build went through meanwhile are skipped."""
++        for row in await q.pending_tangled_notifications(self.pool):
++            try:
++                await self._notify(row)
++            except httpx.HTTPError:
++                # Stays pending, the loop retries it.
++                logger.exception(
++                    "tack webhook failed", extra={"tangled_build": row.number}
++                )
++
++    async def delivery_loop(self) -> None:
++        while True:
++            self._wake.clear()
++            try:
++                await self.deliver_pending()
++            except Exception:
++                logger.exception("tack webhook delivery failed")
++            try:
++                async with asyncio.timeout(DELIVERY_INTERVAL):
++                    await self._wake.wait()
++            except TimeoutError:
++                pass
++
++
++@dataclass
++class TangledReporter:
++    """Moves tack's builds along with the nixbot build they wait on.
++    Events of other forges go to `inner`."""
++
++    forge: TangledForge
++    inner: StatusReporter
++
++    async def build_started(self, event: ChangeEvent, build: BuildRecord) -> None:
++        if event.repo.forge != FORGE:
++            return await self.inner.build_started(event, build)
++        return await self.forge.advance(event, build, RUNNING)
++
++    async def eval_finished(
++        self, event: ChangeEvent, build: BuildRecord, report: EvalReport
++    ) -> None:
++        # A failed evaluation ends in build_finished like any other.
++        if event.repo.forge != FORGE:
++            await self.inner.eval_finished(event, build, report)
++
++    async def eval_cancelled(self, event: ChangeEvent, build: BuildRecord) -> None:
++        if event.repo.forge != FORGE:
++            await self.inner.eval_cancelled(event, build)
++
++    async def build_finished(
++        self, event: ChangeEvent, build: BuildRecord, result: BuildResult
++    ) -> None:
++        if event.repo.forge != FORGE:
++            return await self.inner.build_finished(event, build, result)
++        return await self.forge.advance(
++            event, build, _BUILD_STATES.get(result.status, RUNNING)
++        )
++
++    async def build_restarted(
++        self, event: ChangeEvent, build: BuildRecord, attr: str | None
++    ) -> None:
++        if event.repo.forge != FORGE:
++            return await self.inner.build_restarted(event, build, attr)
++        return await self.forge.advance(event, build, RUNNING)
++
++    async def effect_started(
++        self, event: ChangeEvent, build: BuildRecord, name: str
++    ) -> None:
++        if event.repo.forge != FORGE:
++            await self.inner.effect_started(event, build, name)
++
++    async def effect_finished(
++        self,
++        event: ChangeEvent,
++        build: BuildRecord,
++        name: str,
++        *,
++        success: bool,
++        error: str | None = None,
++    ) -> None:
++        if event.repo.forge != FORGE:
++            await self.inner.effect_finished(
++                event, build, name, success=success, error=error
++            )
++
++    async def effects_started(
++        self, event: ChangeEvent, build: BuildRecord, total: int
++    ) -> None:
++        # A pipeline has one status: it is not done while effects run.
++        if event.repo.forge != FORGE:
++            return await self.inner.effects_started(event, build, total)
++        return await self.forge.advance(event, build, RUNNING)
++
++    async def effects_finished(
++        self,
++        event: ChangeEvent,
++        build: BuildRecord,
++        *,
++        failed: int,
++        succeeded: int,
++    ) -> None:
++        if event.repo.forge != FORGE:
++            return await self.inner.effects_finished(
++                event, build, failed=failed, succeeded=succeeded
++            )
++        return await self.forge.advance(
++            event, build, FAILED if failed else _BUILD_STATES.get(build.status, PASSED)
++        )
+diff --git a/nixbot/nixbot/tests/test_executor.py b/nixbot/nixbot/tests/test_executor.py
+--- a/nixbot/nixbot/tests/test_executor.py
++++ b/nixbot/nixbot/tests/test_executor.py
+@@ -238,6 +238,17 @@
+     assert cmd[idx + 1] == "nix-command flakes"
+ 
+ 
++def test_build_nix_command_accept_flake_config(tmp_path: Path) -> None:
++    on = build_nix_command(mk_job(), BuildSettings(log_dir=tmp_path), tmp_path / "r")
++    assert "--accept-flake-config" in on
++    off = build_nix_command(
++        mk_job(),
++        BuildSettings(log_dir=tmp_path, accept_flake_config=False),
++        tmp_path / "r",
++    )
++    assert "--accept-flake-config" not in off
++
++
+ def test_build_nix_command_remote_store(tmp_path: Path) -> None:
+     settings = BuildSettings(
+         log_dir=tmp_path,
+diff --git a/nixbot/nixbot/tests/test_flake_prefetch.py b/nixbot/nixbot/tests/test_flake_prefetch.py
+--- a/nixbot/nixbot/tests/test_flake_prefetch.py
++++ b/nixbot/nixbot/tests/test_flake_prefetch.py
+@@ -36,6 +36,10 @@
+     assert "--reference-lock-file" not in cmd
+     assert cmd[-1] == str(tmp_path)
+ 
++    assert "accept-flake-config" in cmd
++    off = build_prefetch_command(tmp_path, BranchConfig(), accept_flake_config=False)
++    assert "accept-flake-config" not in off
++
+     cmd = build_prefetch_command(tmp_path, BranchConfig(lock_file="alt.lock"))
+     assert cmd[cmd.index("--reference-lock-file") + 1] == "alt.lock"
+ 
+diff --git a/nixbot/nixbot/tests/test_nix_eval.py b/nixbot/nixbot/tests/test_nix_eval.py
+--- a/nixbot/nixbot/tests/test_nix_eval.py
++++ b/nixbot/nixbot/tests/test_nix_eval.py
+@@ -83,6 +83,20 @@
+     assert '\\"attrPath\\": [\\"hydraJobs\\", \\"ci\\"]' in select
+ 
+ 
++def test_eval_command_accept_flake_config(tmp_path: Path) -> None:
++    def option(cmd: list[str]) -> str | None:
++        if "accept-flake-config" not in cmd:
++            return None
++        return cmd[cmd.index("accept-flake-config") + 1]
++
++    settings = EvalSettings(gc_roots_dir=tmp_path / "gcroots")
++    assert option(build_eval_command(tmp_path, BranchConfig(), settings)) == "true"
++    settings = EvalSettings(
++        gc_roots_dir=tmp_path / "gcroots", accept_flake_config=False
++    )
++    assert option(build_eval_command(tmp_path, BranchConfig(), settings)) is None
++
++
+ def test_eval_command_pins_worktree_rev(tmp_path: Path) -> None:
+     repo = init_upstream(tmp_path / "wt")
+     settings = EvalSettings(gc_roots_dir=tmp_path / "gcroots")
+diff --git a/nixbot/nixbot/tests/test_orchestrator.py b/nixbot/nixbot/tests/test_orchestrator.py
+--- a/nixbot/nixbot/tests/test_orchestrator.py
++++ b/nixbot/nixbot/tests/test_orchestrator.py
+@@ -22,7 +22,7 @@
+     AttributeStatus,
+     BuildOutcome,
+ )
+-from nixbot.config import BuildStoreConfig, Config
++from nixbot.config import BuildStoreConfig, Config, Interpolate, PostBuildStep
+ from nixbot.db import BuildStatus
+ from nixbot.db_gen import builds as builds_q
+ from nixbot.effects import EffectMeta, EffectsContext
+@@ -2836,6 +2836,40 @@
+     assert "github" in output_calls[0]
+ 
+ 
++async def test_post_build_steps_run_on_skipped_opt_in(
++    make_env: EnvFactory, tmp_path: Path, upstream: Path
++) -> None:
++    """A skipped-as-local attribute runs only the steps that opt in."""
++
++    add_commit(upstream, "skipped-steps")
++    orchestrator, _, project = await make_env(
++        FakeEvalRunner(
++            [mk_job("a", cache_status=CacheStatus.local, out="/nix/store/a-out")]
++        ),
++        FakeExecutor(),
++        name="skipped-steps",
++    )
++    seen = tmp_path / "seen"
++    orchestrator.config.post_build_steps = [
++        PostBuildStep(
++            name=name,
++            environment={"OUT": Interpolate("%(prop:out_path)s")},
++            command=["sh", "-c", f'echo "{name} $OUT" >> {seen}'],
++            run_on_skipped=opt_in,
++        )
++        for name, opt_in in (("release", True), ("notify", False))
++    ]
++    build = await orchestrator.handle_change_event(
++        ChangeEvent(
++            repo=project,
++            branch="main",
++            commit_sha=git(upstream, "rev-parse", "HEAD"),
++        )
++    )
++    assert build is not None
++    assert seen.read_text().splitlines() == ["release /nix/store/a-out"]
++
++
+ async def test_effects_phase_error_keeps_succeeded_build(
+     pool: asyncpg.Pool,
+     make_env: EnvFactory,
+diff --git a/nixbot/nixbot/tests/test_tangled.py b/nixbot/nixbot/tests/test_tangled.py
+new file mode 100644
+--- /dev/null
++++ b/nixbot/nixbot/tests/test_tangled.py
+@@ -0,0 +1,399 @@
++"""Tangled support: the Buildkite-compatible API tack drives and the
++webhooks nixbot sends back (tangled.py, web/tangled_routes.py)."""
++
++# ruff: noqa: PLR2004 (literal values in test assertions are fine)
++from __future__ import annotations
++
++import hashlib
++import hmac
++import json
++import shutil
++from dataclasses import dataclass, field
++from typing import TYPE_CHECKING, Any
++
++import httpx
++import pytest
++from pydantic import ValidationError
++
++from nixbot import db
++from nixbot.bootstrap import build_service
++from nixbot.config import TangledConfig, TangledRepository
++from nixbot.db import BuildStatus
++from nixbot.db_gen import builds as builds_q
++from nixbot.events import BuildResult, event_for_build
++from nixbot.repos import repo_info
++from nixbot.tangled import owner_and_name
++
++from .support import git, make_config
++
++if TYPE_CHECKING:
++    from collections.abc import AsyncIterator
++    from pathlib import Path
++
++    from nixbot.events import ChangeEvent
++    from nixbot.service import CIService
++
++pytestmark = [
++    pytest.mark.usefixtures("fresh_work_queue"),
++    pytest.mark.skipif(shutil.which("git") is None, reason="git not available"),
++]
++
++SECRET = "hook-secret"
++BUILDS = "/buildkite/v2/organizations/nixbot/pipelines/widget/builds"
++META = {"tack:knot": "knot.test", "tack:pipeline_rkey": "3k", "tack:workflow": "ci.yml"}
++
++
++@dataclass
++class Tack:
++    """A nixbot serving one Tangled repository, seen from tack's side."""
++
++    service: CIService
++    api: httpx.AsyncClient
++    upstream: Path
++    # Webhook deliveries as (X-Buildkite-Event, payload).
++    hooks: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
++    # Events of the builds that ran.
++    built: list[ChangeEvent] = field(default_factory=list)
++    outcome: str = BuildStatus.SUCCEEDED
++    hook_status: int = 200
++
++    @property
++    def head(self) -> str:
++        return git(self.upstream, "rev-parse", "HEAD")
++
++    def commit_on(self, branch: str) -> None:
++        git(self.upstream, "checkout", "-b", branch)
++        (self.upstream / "flake.nix").write_text("{ outputs = _: { x = 1; }; }")
++        git(self.upstream, "commit", "-am", branch)
++
++    async def create(self, commit: str, branch: str = "main", **extra: Any) -> dict:
++        response = await self.api.post(
++            BUILDS,
++            json={"commit": commit, "branch": branch, "meta_data": META, **extra},
++        )
++        assert response.status_code == 201, response.text
++        return response.json()
++
++    async def get(self, number: int) -> dict:
++        response = await self.api.get(f"{BUILDS}/{number}")
++        assert response.status_code == 200, response.text
++        return response.json()
++
++    async def settle(self) -> None:
++        """Run the queued work and deliver the webhooks it caused."""
++        assert self.service.tangled is not None
++        await self.service.drain_work()
++        await self.service.tangled.deliver_pending()
++
++
++@pytest.fixture
++async def tack(
++    postgres_dsn: str, tmp_path: Path, upstream: Path
++) -> AsyncIterator[Tack]:
++    (tmp_path / "token").write_text("api-token\n")
++    (tmp_path / "secret").write_text(SECRET)
++    service, app = await build_service(
++        make_config(
++            postgres_dsn,
++            tmp_path / "state",
++            tangled=TangledConfig(
++                api_token_file=tmp_path / "token",
++                webhook_url="http://tack.test/webhooks/buildkite",
++                webhook_secret_file=tmp_path / "secret",
++                repositories={"widget": TangledRepository(url=str(upstream))},
++            ),
++        )
++    )
++    await service.pool.execute("DELETE FROM projects WHERE forge = 'tangled'")
++    await service.discover_once()
++    api = httpx.AsyncClient(
++        transport=httpx.ASGITransport(app=app),
++        base_url="http://ci.test",
++        headers={"Authorization": "Bearer api-token"},
++    )
++    t = Tack(service, api, upstream)
++
++    def webhook(request: httpx.Request) -> httpx.Response:
++        if t.hook_status != 200:
++            return httpx.Response(t.hook_status)
++        # What tack's VerifySignature checks.
++        parts = dict(
++            p.split("=", 1) for p in request.headers["X-Buildkite-Signature"].split(",")
++        )
++        expected = hmac.new(
++            SECRET.encode(),
++            parts["timestamp"].encode() + b"." + request.content,
++            hashlib.sha256,
++        ).hexdigest()
++        assert hmac.compare_digest(parts["signature"], expected)
++        t.hooks.append(
++            (request.headers["X-Buildkite-Event"], json.loads(request.content))
++        )
++        return httpx.Response(200)
++
++    assert service.tangled is not None
++    service.tangled.http = httpx.AsyncClient(transport=httpx.MockTransport(webhook))
++
++    async def run_build(
++        event: ChangeEvent,
++        build: Any,
++        worktree_path: Path,  # noqa: ARG001
++        credentials: Any = None,  # noqa: ARG001
++    ) -> None:
++        t.built.append(event)
++        reporter = service.orchestrator.reporter
++        await reporter.build_started(event, build)
++        await db.set_build_status(service.pool, build.id_, t.outcome)
++        await reporter.build_finished(event, build, BuildResult(t.outcome, 0, []))
++
++    service.orchestrator.run_build = run_build  # type: ignore[method-assign]
++    yield t
++    await api.aclose()
++    await service.pool.close()
++
++
++async def test_push_is_built_and_reported(tack: Tack) -> None:
++    created = await tack.create(tack.head)
++    assert created["state"] == "scheduled"
++    assert created["meta_data"] == META
++
++    await tack.settle()
++
++    assert [e.commit_sha for e in tack.built] == [tack.head]
++    # Tack only needs the state the build is in now.
++    assert [event for event, _ in tack.hooks] == ["build.finished"]
++    payload = tack.hooks[0][1]
++    assert payload["organization"] == {"slug": "nixbot"}
++    build = payload["build"]
++    assert build["id"] == created["id"]
++    assert build["state"] == "passed"
++    # Tack recovers its pipeline from these when its own record is late.
++    assert build["meta_data"] == META
++    assert build["pipeline"]["slug"] == "widget"
++
++    fetched = await tack.get(created["number"])
++    assert fetched["state"] == "passed"
++    assert fetched["web_url"].startswith("http://ci.test/repos/tangled/")
++    assert fetched["web_url"].endswith("/builds/1")
++    assert [job["name"] for job in fetched["jobs"]] == ["nix-eval"]
++
++    # Nothing left to deliver.
++    await tack.settle()
++    assert len(tack.hooks) == 1
++
++
++async def test_api_requires_the_token_and_a_configured_pipeline(tack: Tack) -> None:
++    body = {"commit": tack.head, "branch": "main"}
++    for headers in ({"Authorization": "Bearer wrong"}, {"Authorization": ""}):
++        response = await tack.api.post(BUILDS, json=body, headers=headers)
++        assert response.status_code == 401
++    for url in (
++        BUILDS.replace("widget", "other"),
++        BUILDS.replace("nixbot", "other-org"),
++    ):
++        assert (await tack.api.post(url, json=body)).status_code == 404
++    assert (await tack.api.get(f"{BUILDS}/9999")).status_code == 404
++    # An abbreviated commit could name another object later.
++    response = await tack.api.post(BUILDS, json={**body, "commit": "abc123"})
++    assert response.status_code == 422
++
++
++async def test_failed_build_is_reported_and_retry_runs_it_again(tack: Tack) -> None:
++    tack.outcome = BuildStatus.FAILED
++    first = await tack.create(tack.head)
++    await tack.settle()
++    assert tack.hooks[-1][1]["build"]["state"] == "failed"
++
++    restarted: list[int] = []
++
++    async def restart_build(build_id: int) -> None:
++        restarted.append(build_id)
++
++    tack.service.restart_build = restart_build  # type: ignore[method-assign]
++    # Tack's retry is a second build for the same commit.
++    second = await tack.create(tack.head)
++    assert second["id"] != first["id"]
++    await tack.settle()
++    assert len(restarted) == 1
++    assert len(tack.built) == 1
++
++    # The rerun reports with the identity stored on the nixbot build.
++    pool = tack.service.pool
++    build = await builds_q.get_build(pool, id_=restarted[0])
++    assert build is not None
++    project = await tack.service.repo_store.by_id(build.project_id)
++    assert project is not None
++    event = event_for_build(repo_info(project), build)
++    reporter = tack.service.orchestrator.reporter
++    await reporter.build_restarted(event, build, None)
++    await tack.settle()
++    assert tack.hooks[-1][0] == "build.running"
++    assert tack.hooks[-1][1]["build"]["id"] == second["id"]
++    await reporter.build_finished(
++        event, build, BuildResult(BuildStatus.SUCCEEDED, 1, [])
++    )
++    await tack.settle()
++    assert (await tack.get(second["number"]))["state"] == "passed"
++
++
++async def test_branches_build_without_a_build_branches_entry(tack: Tack) -> None:
++    """The workflow's `when:` chose the branch. nixbot's own branch
++    filter would leave the pipeline pending forever."""
++    tack.commit_on("feature")
++
++    await tack.create(tack.head, "feature")
++    await tack.settle()
++
++    assert [(e.branch, e.pr_number) for e in tack.built] == [("feature", None)]
++
++
++async def test_pull_request_builds_the_merge_with_its_target(tack: Tack) -> None:
++    tack.commit_on("feature")
++
++    created = await tack.create(tack.head, "feature", pull_request_base_branch="main")
++    assert created["pull_request"] == {"id": "1", "base": "main"}
++    await tack.settle()
++
++    (event,) = tack.built
++    assert (event.branch, event.pr_number) == ("main", 1)
++    assert event.base_sha == "refs/heads/main"
++    assert tack.hooks[-1][1]["build"]["state"] == "passed"
++    # Tack gets the branch back as it sent it.
++    assert tack.hooks[-1][1]["build"]["branch"] == "feature"
++
++    # The same pull request keeps its number, another one gets the next.
++    forge = tack.service.tangled
++    assert forge is not None
++    project_id = event.repo.id
++    assert await forge.pull_number(project_id, "feature", "main") == 1
++    assert await forge.pull_number(project_id, "other", "main") == 2
++
++
++async def test_change_without_a_build_ends_the_pipeline(tack: Tack) -> None:
++    """A commit nixbot cannot fetch never becomes a build. Tack must
++    still hear an end, with the reason as the log."""
++    created = await tack.create("1" * 40)
++    await tack.settle()
++
++    assert tack.built == []
++    event, payload = tack.hooks[-1]
++    assert (event, payload["build"]["state"]) == ("build.finished", "failed")
++    (job,) = payload["build"]["jobs"]
++    assert (job["name"], job["state"]) == ("nixbot", "failed")
++    log = await tack.api.get(f"{BUILDS}/{created['number']}/jobs/{job['id']}/log")
++    assert log.status_code == 200
++    assert "1111111" in log.text
++
++
++async def test_failed_webhook_is_delivered_later(tack: Tack) -> None:
++    tack.hook_status = 503
++    created = await tack.create(tack.head)
++    await tack.settle()
++    assert tack.hooks == []
++
++    tack.hook_status = 200
++    await tack.settle()
++    assert [p["build"]["id"] for _, p in tack.hooks] == [created["id"]]
++
++
++async def test_jobs_are_the_attributes_that_ran(tack: Tack) -> None:
++    created = await tack.create(tack.head)
++    await tack.settle()
++    pool = tack.service.pool
++    build_id = await pool.fetchval("SELECT id FROM builds")
++    await pool.executemany(
++        "INSERT INTO build_attributes (build_id, attr, status, cached, error) "
++        "VALUES ($1, $2, $3, $4, $5)",
++        [
++            (build_id, "checks.broken", "failed_eval", False, "error: boom"),
++            (build_id, "checks.built", "succeeded", False, None),
++            (build_id, "checks.cached", "succeeded", True, None),
++            (build_id, "checks.local", "skipped_local", True, None),
++        ],
++    )
++
++    jobs = (await tack.get(created["number"]))["jobs"]
++    assert [(j["name"], j["state"], j["type"]) for j in jobs] == [
++        ("nix-eval", "passed", "script"),
++        ("checks.broken", "failed", "script"),
++        ("checks.built", "passed", "script"),
++    ]
++
++    async def log(job: dict) -> httpx.Response:
++        return await tack.api.get(f"{BUILDS}/{created['number']}/jobs/{job['id']}/log")
++
++    assert "4 attributes, 2 cached" in (await log(jobs[0])).text
++    assert (await log(jobs[1])).text == "error: boom\n"
++    # Built without output so far: tack shows an empty step.
++    assert (await log(jobs[2])).status_code == 404
++    assert (await log({"id": "no-such-job"})).status_code == 404
++
++
++async def test_pipeline_runs_until_effects_are_done(tack: Tack) -> None:
++    created = await tack.create(tack.head)
++    await tack.settle()
++    (event,) = tack.built
++    build = await builds_q.get_build(
++        tack.service.pool, id_=await tack.service.pool.fetchval("SELECT id FROM builds")
++    )
++    assert build is not None
++    reporter = tack.service.orchestrator.reporter
++
++    await reporter.effects_started(event, build, 1)
++    await tack.settle()
++    assert tack.hooks[-1][0] == "build.running"
++
++    await reporter.effects_finished(event, build, failed=1, succeeded=0)
++    await tack.settle()
++    assert tack.hooks[-1][0] == "build.finished"
++    assert (await tack.get(created["number"]))["state"] == "failed"
++
++
++async def test_tag_push_reports_the_build_of_its_commit(tack: Tack) -> None:
++    await tack.create(tack.head)
++    await tack.settle()
++    git(tack.upstream, "tag", "-a", "v1", "-m", "release")
++    tag_object = git(tack.upstream, "rev-parse", "v1")
++    assert tag_object != tack.head
++
++    # Tack sends the pushed ref's new value, the tag object.
++    created = await tack.create(tag_object, "refs/tags/v1")
++    await tack.settle()
++
++    assert len(tack.built) == 1
++    fetched = await tack.get(created["number"])
++    assert fetched["state"] == "passed"
++    assert fetched["branch"] == "refs/tags/v1"
++
++
++async def test_repositories_become_projects(tack: Tack) -> None:
++    row = await tack.service.pool.fetchrow(
++        "SELECT * FROM projects WHERE forge = 'tangled'"
++    )
++    assert row is not None
++    assert row["forge_repo_id"] == "widget"
++    assert row["enabled"] is True
++    assert row["default_branch"] == "main"
++    assert row["url"] == str(tack.upstream)
++
++
++def test_owner_and_name_come_from_the_url() -> None:
++    assert owner_and_name("w", "https://tangled.org/alice.example/widget") == (
++        "alice.example",
++        "widget",
++    )
++    assert owner_and_name("w", "https://tangled.org/@alice.example/widget.git") == (
++        "alice.example",
++        "widget",
++    )
++    assert owner_and_name("w", "https://example.org/widget") == ("tangled", "w")
++
++
++def test_pipeline_slug_must_be_a_path_segment(tmp_path: Path) -> None:
++    with pytest.raises(ValidationError, match="pipeline slug"):
++        TangledConfig(
++            api_token_file=tmp_path / "t",
++            webhook_url="http://tack.test",
++            webhook_secret_file=tmp_path / "s",
++            repositories={"a/b": TangledRepository(url="https://tangled.org/a/b")},
++        )
+diff --git a/nixbot/nixbot/tests/test_web.py b/nixbot/nixbot/tests/test_web.py
+--- a/nixbot/nixbot/tests/test_web.py
++++ b/nixbot/nixbot/tests/test_web.py
+@@ -24,6 +24,7 @@
+ 
+ from nixbot.auth import User
+ from nixbot.build_scheduler import AttributeStatus
++from nixbot.config import WebLinksConfig
+ from nixbot.db import BuildStatus
+ from nixbot.db_gen import builds as builds_gen
+ from nixbot.effects_state import TaskTokens
+@@ -49,6 +50,7 @@
+ from nixbot.web.state_routes import create_state_router
+ from nixbot.web.task_routes import create_task_router
+ from nixbot.web.templating import (
++    bind_web_links,
+     branch_url,
+     commit_url,
+     make_env,
+@@ -68,7 +70,7 @@
+ )
+ 
+ if TYPE_CHECKING:
+-    from collections.abc import Iterator
++    from collections.abc import Callable, Iterator
+ 
+     from fastapi import FastAPI
+ 
+@@ -735,6 +737,45 @@
+     assert commit_url(http, "abc") == "https://host.example.com/acme/widget/commit/abc"
+ 
+ 
++def test_web_links_override_forge_urls() -> None:
++    """A repository's configured link templates replace its forge
++    links; other repositories keep the forge scheme."""
++    links = {
++        "gitea/acme/widget": WebLinksConfig(
++            branch="https://code.example.com/#/r/widget/{branch}",
++            commit="https://code.example.com/#/c/widget/{rev}",
++        ),
++        "gitea/acme/half": WebLinksConfig(commit="https://code.example.com/{rev}"),
++    }
++    env = make_env()
++    bind_web_links(env, links)
++    commit = cast("Callable[..., str]", env.globals["commit_url"])
++    branch = cast("Callable[..., str]", env.globals["branch_url"])
++    widget = {
++        "forge": "gitea",
++        "owner": "acme",
++        "name": "widget",
++        "url": "https://gitea.example.com/acme/widget.git",
++    }
++    assert (
++        branch(widget, "update/a b")
++        == "https://code.example.com/#/r/widget/update%2Fa%20b"
++    )
++    assert commit(widget, "abc") == "https://code.example.com/#/c/widget/abc"
++    # Build rows carry the repository name as project_name.
++    row = {**widget, "name": None, "project_name": "widget"}
++    assert commit(row, "abc") == "https://code.example.com/#/c/widget/abc"
++    half = {**widget, "name": "half", "url": "https://gitea.example.com/acme/half.git"}
++    assert commit(half, "abc") == "https://code.example.com/abc"
++    assert branch(half, "main") == "https://gitea.example.com/acme/half/src/branch/main"
++    other = {**widget, "name": "other", "url": "https://gitea.example.com/acme/o.git"}
++    assert commit(other, "abc") == "https://gitea.example.com/acme/o/commit/abc"
++    # Without links the forge helpers stay in place.
++    plain = make_env()
++    bind_web_links(plain, {})
++    assert plain.globals["commit_url"] is commit_url
++
++
+ def test_link_macros_plain_for_ssh_pull_based() -> None:
+     """SSH clone URLs of pull_based projects must not leak into hrefs;
+     the macros fall back to plain text."""
+diff --git a/nixbot/nixbot/web/app.py b/nixbot/nixbot/web/app.py
+--- a/nixbot/nixbot/web/app.py
++++ b/nixbot/nixbot/web/app.py
+@@ -22,7 +22,7 @@
+ from uuid import UUID  # noqa: TC003 (FastAPI needs the runtime type)
+ 
+ if TYPE_CHECKING:
+-    from collections.abc import AsyncIterator, Callable
++    from collections.abc import AsyncIterator, Callable, Mapping
+ 
+ from http import HTTPStatus
+ 
+@@ -61,12 +61,19 @@
+ from .routing import register_owner_convertor
+ from .state_routes import create_state_router
+ from .task_routes import create_task_router
+-from .templating import STATIC_DIR, CachedStaticFiles, make_env, repo_path
++from .templating import (
++    STATIC_DIR,
++    CachedStaticFiles,
++    bind_web_links,
++    make_env,
++    repo_path,
++)
+ from .workload_routes import create_workload_identity_router
+ 
+ if TYPE_CHECKING:
+     from ..api_tokens import ApiTokenStore  # noqa: TID252
+     from ..auth import AuthzConfig, SessionSigner  # noqa: TID252
++    from ..config import WebLinksConfig  # noqa: TID252
+     from ..forge_pr import ForgePrClient  # noqa: TID252
+     from ..forge_tokens import SessionRevocations  # noqa: TID252
+     from ..visibility import VisibilityService  # noqa: TID252
+@@ -888,12 +895,13 @@
+ """
+ 
+ 
+-def create_app(
++def create_app(  # noqa: PLR0913
+     pool: asyncpg.Pool,
+     state_dir: Path | None = None,
+     log_registry: LogRegistry | None = None,
+     task_tokens: TaskTokens | None = None,
+     identity_issuer: IdentityIssuer | None = None,
++    web_links: Mapping[str, WebLinksConfig] | None = None,
+ ) -> FastAPI:
+     broker = EventBroker(pool)
+ 
+@@ -907,6 +915,7 @@
+ 
+     app = FastAPI(title="nixbot", openapi_url="/api/openapi.json", lifespan=lifespan)
+     ctx = WebContext(pool, state_dir)
++    bind_web_links(ctx.env, web_links or {})
+     app.state.web_context = ctx
+     # Exposed so tests can inject NOTIFY payloads.
+     app.state.event_broker = broker
+diff --git a/nixbot/nixbot/web/logs.py b/nixbot/nixbot/web/logs.py
+--- a/nixbot/nixbot/web/logs.py
++++ b/nixbot/nixbot/web/logs.py
+@@ -49,6 +49,8 @@
+     from collections.abc import AsyncGenerator, Callable, Iterable
+     from pathlib import Path
+ 
++    import asyncpg
++
+     from ..executor import LogWriter, StructuredCapture  # noqa: TID252
+     from .app import WebContext
+ 
+@@ -386,6 +388,37 @@
+     return data.decode(errors="replace")
+ 
+ 
++async def attribute_log_text(
++    pool: asyncpg.Pool,
++    registry: LogRegistry,
++    build_id: int,
++    attr: str,
++    path: Path | None,
++) -> str | None:
++    """The attribute's log text, falling back to the stored eval error
++    (e.g. failed_eval) so every failure status has readable output."""
++    text = await _log_text(registry, {"id": build_id}, attr, path)
++    if text is None:
++        text = await gen.attribute_error(pool, build_id=build_id, attr=attr)
++    return text
++
++
++async def effect_run_text(
++    registry: LogRegistry, state_dir: Path, run_id: int
++) -> str | None:
++    """Decoded log of an effect run: live writer snapshot while it
++    runs, otherwise the on-disk file. None when no log exists."""
++    writer = registry.get_effect(run_id)
++    if writer is not None:
++        data = await writer.snapshot()
++    else:
++        path = effect_run_log_path(state_dir, run_id)
++        if not await asyncio.to_thread(path.exists):
++            return None
++        data = await asyncio.to_thread(read_log, path)
++    return data.decode(errors="replace")
++
++
+ def _strip_tail(text: str, tail: int) -> str:
+     """ANSI-stripped last `tail` lines; CPU-bound on multi-MB logs, so
+     callers run it via asyncio.to_thread."""
+@@ -392,7 +425,7 @@
+     return "\n".join(strip_ansi(text).splitlines()[-tail:])
+ 
+ 
+-def _plain(text: str, tail: int | None, *, ansi: bool) -> str:
++def plain_log_text(text: str, tail: int | None, *, ansi: bool) -> str:
+     """Tail/ANSI post-processing for the plain-text API responses.
+     CPU-bound on multi-MB logs, so callers run it via asyncio.to_thread."""
+     if not ansi:
+@@ -533,7 +566,7 @@
+         if text is None:
+             raise HTTPException(status_code=404)
+         return PlainTextResponse(
+-            await asyncio.to_thread(_plain, text, tail, ansi=False)
++            await asyncio.to_thread(plain_log_text, text, tail, ansi=False)
+         )
+ 
+     async def log_raw_text_legacy(  # noqa: PLR0913
+@@ -562,17 +595,7 @@
+         return effect_run_log_path(self.ctx.state_dir, run_id)
+ 
+     async def _effect_run_text(self, run_id: int) -> str | None:
+-        """Decoded log of an effect run: live writer snapshot while it
+-        runs, otherwise the on-disk file. None when no log exists."""
+-        writer = self.registry.get_effect(run_id)
+-        if writer is not None:
+-            data = await writer.snapshot()
+-        else:
+-            path = self._effect_log_path(run_id)
+-            if not await asyncio.to_thread(path.exists):
+-                return None
+-            data = await asyncio.to_thread(read_log, path)
+-        return data.decode(errors="replace")
++        return await effect_run_text(self.registry, self.ctx.state_dir, run_id)
+ 
+     async def _run_or_404(
+         self, request: Request, forge: str, owner: str, name: str, run_id: int
+@@ -600,7 +623,7 @@
+         if text is None:
+             raise HTTPException(status_code=404)
+         return PlainTextResponse(
+-            await asyncio.to_thread(_plain, text, tail, ansi=False)
++            await asyncio.to_thread(plain_log_text, text, tail, ansi=False)
+         )
+ 
+     async def api_effect_run(
+@@ -626,7 +649,9 @@
+         text = await self._effect_run_text(run_id)
+         if text is None:
+             raise HTTPException(status_code=404)
+-        return PlainTextResponse(await asyncio.to_thread(_plain, text, tail, ansi=ansi))
++        return PlainTextResponse(
++            await asyncio.to_thread(plain_log_text, text, tail, ansi=ansi)
++        )
+ 
+     async def api_effect_run_stream(  # noqa: PLR0913
+         self,
+@@ -772,12 +797,9 @@
+     async def _attr_text(self, build: dict, attr: str, path: Path | None) -> str | None:
+         """The attribute's log text, falling back to the stored eval error
+         (e.g. failed_eval) so every failure status has readable output."""
+-        text = await _log_text(self.registry, build, attr, path)
+-        if text is None:
+-            text = await gen.attribute_error(
+-                self.ctx.pool, build_id=build["id"], attr=attr
+-            )
+-        return text
++        return await attribute_log_text(
++            self.ctx.pool, self.registry, build["id"], attr, path
++        )
+ 
+     async def api_log_toc(  # noqa: PLR0913
+         self,
+@@ -862,7 +884,9 @@
+             text = await self._attr_text(build, attr, path)
+             if text is None:
+                 raise HTTPException(status_code=404)
+-        return PlainTextResponse(await asyncio.to_thread(_plain, text, tail, ansi=ansi))
++        return PlainTextResponse(
++            await asyncio.to_thread(plain_log_text, text, tail, ansi=ansi)
++        )
+ 
+     async def api_log_stream(  # noqa: PLR0913
+         self,
+diff --git a/nixbot/nixbot/web/tangled_routes.py b/nixbot/nixbot/web/tangled_routes.py
+new file mode 100644
+--- /dev/null
++++ b/nixbot/nixbot/web/tangled_routes.py
+@@ -0,0 +1,196 @@
++"""The part of the Buildkite REST API that tack uses, see tangled.py.
++
++Tack is pointed here with TACK_BUILDKITE_API_URL=<nixbot url>/buildkite.
++"""
++
++from __future__ import annotations
++
++import asyncio
++import hmac
++import json
++import re
++from dataclasses import dataclass
++from typing import TYPE_CHECKING, Any
++
++from fastapi import APIRouter, Depends, HTTPException, Request
++from fastapi.responses import JSONResponse, PlainTextResponse
++from pydantic import BaseModel, Field
++
++from ..db_gen import projects as projects_q  # noqa: TID252
++from ..db_gen import tangled as q  # noqa: TID252
++from ..executor import attribute_log_path  # noqa: TID252
++from ..sql_util import expect  # noqa: TID252
++from ..tangled import CANCELED, FAILED, FORGE  # noqa: TID252
++from ..webhooks import ChangeRequest  # noqa: TID252
++from .logs import attribute_log_text, effect_run_text, plain_log_text
++
++if TYPE_CHECKING:
++    from pathlib import Path
++
++    from ..db_gen.models import Project, TangledBuild  # noqa: TID252
++    from ..service import CIService  # noqa: TID252
++    from ..tangled import Job, TangledForge  # noqa: TID252
++    from .logs import LogRegistry
++
++
++_FULL_SHA = re.compile(r"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}")
++
++
++class CreateBuild(BaseModel):
++    commit: str
++    branch: str = Field(min_length=1)
++    message: str = ""
++    env: dict[str, str] = {}
++    meta_data: dict[str, str] = {}
++    pull_request_base_branch: str = ""
++
++
++@dataclass
++class _Routes:
++    forge: TangledForge
++    service: CIService
++    registry: LogRegistry
++    state_dir: Path
++
++    def authorize(self, request: Request) -> None:
++        scheme, _, token = request.headers.get("authorization", "").partition(" ")
++        if scheme.lower() != "bearer" or not hmac.compare_digest(
++            token.encode(), self.forge.config.api_token.encode()
++        ):
++            raise HTTPException(status_code=401, detail="invalid API token")
++
++    async def _project(self, org: str, slug: str) -> Project:
++        config = self.forge.config
++        project = None
++        if org == config.organization and slug in config.repositories:
++            project = await projects_q.project_by_forge_id(
++                self.forge.pool, forge=FORGE, forge_repo_id=slug
++            )
++        if project is None or not project.enabled:
++            raise HTTPException(status_code=404, detail="no such pipeline")
++        return project
++
++    async def _build(
++        self, org: str, slug: str, number: int
++    ) -> tuple[Project, TangledBuild]:
++        project = await self._project(org, slug)
++        row = await q.tangled_build_by_number(
++            self.forge.pool, project_id=project.id_, number=number
++        )
++        if row is None:
++            raise HTTPException(status_code=404, detail="no such build")
++        return project, row
++
++    async def create_build(
++        self, org: str, slug: str, body: CreateBuild
++    ) -> JSONResponse:
++        project = await self._project(org, slug)
++        # An abbreviated commit could name another object later.
++        if not _FULL_SHA.fullmatch(body.commit):
++            raise HTTPException(status_code=422, detail="commit must be a full SHA")
++        pool = self.forge.pool
++        base = body.pull_request_base_branch or None
++        tag = None
++        if base is None and body.branch.startswith("refs/tags/"):
++            tag = body.branch.removeprefix("refs/tags/")
++        pr_number = None
++        if base is not None:
++            pr_number = await self.forge.pull_number(project.id_, body.branch, base)
++        # The branch of the nixbot event: PRs are keyed by their target.
++        branch = tag or base or body.branch
++        # Tack retries a pipeline by creating its builds again. A new
++        # change would only replay the old verdict, so the failed build
++        # runs once more instead.
++        previous = await q.last_linked_tangled_build(
++            pool,
++            project_id=project.id_,
++            commit_sha=body.commit,
++            branch=branch,
++            tag=tag,
++            pr_number=pr_number,
++        )
++        retried = None
++        if previous is not None and previous.state in (FAILED, CANCELED):
++            retried = previous.build_id
++        row = expect(
++            await q.create_tangled_build(
++                pool,
++                project_id=project.id_,
++                commit_sha=body.commit,
++                branch=body.branch,
++                base_branch=base,
++                tag=tag,
++                pr_number=pr_number,
++                message=body.message,
++                meta_data=json.dumps(body.meta_data),
++                build_id=retried,
++            )
++        )
++        if retried is not None:
++            await self.service.restart_build(retried)
++        else:
++            actor = body.env.get("TACK_ACTOR")
++            actor = f"{FORGE}:{actor}" if actor else None
++            await self.service.submit(
++                ChangeRequest(
++                    forge=FORGE,
++                    forge_repo_id=slug,
++                    branch=branch,
++                    commit_sha=body.commit,
++                    pr_number=pr_number,
++                    pr_author=actor if base else None,
++                    # The tip of the target branch, fetched with the head.
++                    base_sha=f"refs/heads/{base}" if base else None,
++                    actor=actor,
++                    head_in_base_repo=True,
++                    head_ref=body.branch if base else None,
++                    tag=tag,
++                )
++            )
++        return JSONResponse(await self.forge.build_json(project, row), status_code=201)
++
++    async def get_build(self, org: str, slug: str, number: int) -> dict[str, Any]:
++        project, row = await self._build(org, slug, number)
++        return await self.forge.build_json(project, row)
++
++    async def _job_log(self, row: TangledBuild, job: Job) -> str | None:
++        if job.kind in ("eval", "error"):
++            return job.ref
++        if job.kind == "effect":
++            return await effect_run_text(self.registry, self.state_dir, int(job.ref))
++        if row.build_id is None:
++            return None
++        return await attribute_log_text(
++            self.forge.pool,
++            self.registry,
++            row.build_id,
++            job.ref,
++            attribute_log_path(self.state_dir, row.build_id, job.ref),
++        )
++
++    async def get_job_log(
++        self, org: str, slug: str, number: int, job_id: str
++    ) -> PlainTextResponse:
++        _, row = await self._build(org, slug, number)
++        job = next((j for j in await self.forge.jobs(row) if j.id == job_id), None)
++        text = await self._job_log(row, job) if job is not None else None
++        if text is None:
++            # Tack shows an empty step for a job that has not logged yet.
++            raise HTTPException(status_code=404, detail="no log")
++        return PlainTextResponse(
++            await asyncio.to_thread(plain_log_text, text, None, ansi=False)
++        )
++
++
++def create_tangled_router(
++    forge: TangledForge, service: CIService, registry: LogRegistry, state_dir: Path
++) -> APIRouter:
++    routes = _Routes(forge, service, registry, state_dir)
++    router = APIRouter(
++        prefix="/buildkite/v2/organizations/{org}/pipelines/{slug}/builds",
++        dependencies=[Depends(routes.authorize)],
++    )
++    router.post("", status_code=201)(routes.create_build)
++    router.get("/{number}")(routes.get_build)
++    router.get("/{number}/jobs/{job_id}/log")(routes.get_job_log)
++    return router
+diff --git a/nixbot/nixbot/web/templating.py b/nixbot/nixbot/web/templating.py
+--- a/nixbot/nixbot/web/templating.py
++++ b/nixbot/nixbot/web/templating.py
+@@ -19,8 +19,12 @@
+ from .logs import ansi_to_html
+ 
+ if TYPE_CHECKING:
++    from collections.abc import Mapping
++
+     from fastapi.responses import Response
+ 
++    from ..config import WebLinksConfig  # noqa: TID252
++
+ TEMPLATES_DIR = Path(__file__).parent / "templates"
+ STATIC_DIR = Path(__file__).parent / "static"
+ 
+@@ -121,7 +125,8 @@
+ 
+ def pr_url(project: dict[str, Any], pr_number: int) -> str:
+     base = _forge_base(project)
+-    if base is None:
++    # Tangled pull numbers are allocated by nixbot, see tangled.py.
++    if base is None or project["forge"] == "tangled":
+         return ""
+     if project["forge"] == "github":
+         return f"{base}/pull/{pr_number}"
+@@ -134,7 +139,7 @@
+     base = _forge_base(project)
+     if base is None:
+         return ""
+-    if project["forge"] == "github":
++    if project["forge"] in ("github", "tangled"):
+         return f"{base}/tree/{quote(branch)}"
+     if project["forge"] == "gitlab":
+         return f"{base}/-/tree/{quote(branch)}"
+@@ -152,6 +157,41 @@
+     return name if owner == "pull_based" else f"{owner}/{name}"
+ 
+ 
++def _web_link(
++    project: dict[str, Any],
++    links: Mapping[str, WebLinksConfig],
++    kind: str,
++    **values: str,
++) -> str | None:
++    """This repository's configured link template, filled in."""
++    name = project.get("name") or project.get("project_name")
++    entry = links.get(f"{project['forge']}/{project.get('owner')}/{name}")
++    template = getattr(entry, kind, None) if entry is not None else None
++    if template is None:
++        return None
++    for key, value in values.items():
++        template = template.replace(f"{{{key}}}", value)
++    return template
++
++
++def bind_web_links(env: Environment, links: Mapping[str, WebLinksConfig]) -> None:
++    """Point the templates' branch and commit links at `web_links`,
++    falling back to the forge's links."""
++    if not links:
++        return
++
++    def custom_commit_url(project: dict[str, Any], sha: str) -> str:
++        url = _web_link(project, links, "commit", rev=sha)
++        return commit_url(project, sha) if url is None else url
++
++    def custom_branch_url(project: dict[str, Any], branch: str) -> str:
++        url = _web_link(project, links, "branch", branch=quote(branch, safe=""))
++        return branch_url(project, branch) if url is None else url
++
++    env.globals["commit_url"] = custom_commit_url
++    env.globals["branch_url"] = custom_branch_url
++
++
+ def make_env() -> Environment:
+     env = Environment(
+         loader=FileSystemLoader(TEMPLATES_DIR),
+diff --git a/nixosModules/nixbot.nix b/nixosModules/nixbot.nix
+--- a/nixosModules/nixbot.nix
++++ b/nixosModules/nixbot.nix
+@@ -45,6 +45,7 @@
+       eval_worker_count = cfg.evalWorkerCount;
+       eval_concurrency = cfg.evalConcurrency;
+       eval_command = cfg.evalCommand;
++      accept_flake_config = cfg.acceptFlakeConfig;
+       eval_writable_paths = cfg.evalWritablePaths;
+       build_concurrency = cfg.buildConcurrency;
+       build_store =
+@@ -131,6 +132,22 @@
+             );
+             poll_spread = cfg.pullBased.pollSpread;
+           };
++      tangled =
++        if !cfg.tangled.enable then
++          null
++        else
++          {
++            organization = cfg.tangled.organization;
++            api_token_file = "tangled-api-token";
++            webhook_url = cfg.tangled.webhookUrl;
++            webhook_secret_file = "tangled-webhook-secret";
++            repositories = lib.flip lib.mapAttrs cfg.tangled.repositories (
++              _: repo: {
++                inherit (repo) url;
++                default_branch = repo.defaultBranch;
++              }
++            );
++          };
+       oidc =
+         if !cfg.oidc.enable then
+           null
+@@ -156,6 +173,7 @@
+         environment = step.environment;
+         command = step.command;
+         warn_only = step.warnOnly;
++        run_on_skipped = step.runOnSkipped;
+       }) cfg.postBuildSteps;
+       uploaders = map (u: {
+         inherit (u) name environment command;
+@@ -163,6 +181,7 @@
+       }) cfg.uploaders;
+       failed_build_report_limit = cfg.failedBuildReportLimit;
+       status_context_prefix = cfg.statusContextPrefix;
++      web_links = cfg.webLinks;
+       branches = cfg.branches;
+       gcroots_dir = "/nix/var/nix/gcroots/per-user/nixbot";
+       effects_per_repo_secrets = lib.mapAttrs' (name: _path: {
+@@ -412,6 +431,18 @@
+       '';
+     };
+ 
++    acceptFlakeConfig = lib.mkOption {
++      type = lib.types.bool;
++      default = true;
++      description = ''
++        Pass `accept-flake-config` to evaluation, input prefetching and
++        builds, so a flake's `nixConfig` (extra substituters and the
++        like) applies. Turn it off when the settings live in `nix.conf`
++        anyway, or for an evaluator that never applies `nixConfig` and
++        warns about the option.
++      '';
++    };
++
+     evalWritablePaths = lib.mkOption {
+       type = lib.types.listOf lib.types.path;
+       default = [ ];
+@@ -485,6 +516,41 @@
+       example = "X-Remote-User";
+     };
+ 
++    webLinks = lib.mkOption {
++      default = { };
++      example = lib.literalExpression ''
++        {
++          "tangled/example.com/repo" = {
++            branch = "https://code.example.com/#/r/repo/{branch}";
++            commit = "https://code.example.com/#/c/repo/{rev}";
++          };
++        }
++      '';
++      description = ''
++        Link templates replacing a repository's branch and commit links
++        in the web UI, keyed by `<forge>/<owner>/<repo>` as in the
++        repository's nixbot URL. For a web frontend whose URLs don't
++        follow its forge's scheme. `{branch}` is the URL-quoted branch,
++        `{rev}` the commit.
++      '';
++      type = lib.types.attrsOf (
++        lib.types.submodule {
++          options = {
++            branch = lib.mkOption {
++              type = lib.types.nullOr lib.types.str;
++              default = null;
++              description = "Branch link template; null keeps the forge's.";
++            };
++            commit = lib.mkOption {
++              type = lib.types.nullOr lib.types.str;
++              default = null;
++              description = "Commit link template; null keeps the forge's.";
++            };
++          };
++        }
++      );
++    };
++
+     statusContextPrefix = lib.mkOption {
+       type = lib.types.str;
+       default = "nixbot";
+@@ -892,6 +958,54 @@
+       };
+     };
+ 
++    tangled = {
++      enable = lib.mkEnableOption "building Tangled repositories through a tack spindle, see docs/TANGLED.md";
++
++      organization = lib.mkOption {
++        type = lib.types.str;
++        default = "nixbot";
++        description = "Buildkite organization slug tack is configured with (TACK_BUILDKITE_ORG).";
++      };
++
++      apiTokenFile = lib.mkOption {
++        type = lib.types.path;
++        description = "File with the API token tack authenticates with (TACK_BUILDKITE_TOKEN).";
++      };
++
++      webhookUrl = lib.mkOption {
++        type = lib.types.str;
++        example = "https://tack.example.org/webhooks/buildkite";
++        description = "Tack's Buildkite webhook endpoint.";
++      };
++
++      webhookSecretFile = lib.mkOption {
++        type = lib.types.path;
++        description = "File with the secret webhooks are signed with (TACK_BUILDKITE_WEBHOOK_SECRET, with TACK_BUILDKITE_WEBHOOK_MODE=signature).";
++      };
++
++      repositories = lib.mkOption {
++        default = { };
++        description = "Repositories to build, keyed by the pipeline slug their workflows name.";
++        type = lib.types.attrsOf (
++          lib.types.submodule {
++            options = {
++              url = lib.mkOption {
++                type = lib.types.str;
++                example = "https://knot.example.org/did:plc:abc/widget";
++                description = "The repository's clone URL on its knot.";
++              };
++
++              defaultBranch = lib.mkOption {
++                type = lib.types.str;
++                default = "main";
++                description = "The repository's default branch.";
++              };
++            };
++          }
++        );
++      };
++    };
++
+     postBuildSteps = lib.mkOption {
+       default = [ ];
+       description = "Steps to execute after every successful build.";
+@@ -930,6 +1044,19 @@
+               default = false;
+               description = "Failures only warn instead of failing the build.";
+             };
++
++            runOnSkipped = lib.mkOption {
++              type = lib.types.bool;
++              default = false;
++              description = ''
++                Also run for attributes skipped because their output is
++                already in the local store, on pushes only: an output
++                built outside nixbot (a manual deploy, another branch)
++                then still reaches the step. The step must be idempotent.
++                Its output goes to the service log; a failure is logged
++                and doesn't fail the build.
++              '';
++            };
+           };
+         }
+       );
+@@ -1258,6 +1385,10 @@
+             cfg.gitea.enable && cfg.gitea.sshPrivateKeyFile != null
+           ) "gitea-ssh-key:${cfg.gitea.sshPrivateKeyFile}"
+           ++ lib.optional cfg.gitlab.enable "gitlab-token:${cfg.gitlab.tokenFile}"
++          ++ lib.optionals cfg.tangled.enable [
++            "tangled-api-token:${cfg.tangled.apiTokenFile}"
++            "tangled-webhook-secret:${cfg.tangled.webhookSecretFile}"
++          ]
+           ++ lib.optional (
+             cfg.gitlab.enable && cfg.gitlab.oauthSecretFile != null
+           ) "gitlab-oauth-secret:${cfg.gitlab.oauthSecretFile}"
+diff --git a/packages/docs.nix b/packages/docs.nix
+--- a/packages/docs.nix
++++ b/packages/docs.nix
+@@ -26,6 +26,7 @@
+         "GITHUB.md"
+         "GITEA.md"
+         "GITLAB.md"
++        "TANGLED.md"
+       ];
+     }
+     {

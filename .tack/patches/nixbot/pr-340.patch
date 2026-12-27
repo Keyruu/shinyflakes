@@ -1,0 +1,286 @@
+diff --git a/nixbot/nixbot/bootstrap.py b/nixbot/nixbot/bootstrap.py
+index 14b710b1..8b7b67d7 100644
+--- a/nixbot/nixbot/bootstrap.py
++++ b/nixbot/nixbot/bootstrap.py
+@@ -293,6 +293,7 @@ async def build_service(config: Config) -> tuple[CIService, FastAPI]:
+             log_size_limit=config.log_size_limit,
+             store=config.build_store,
+             issuer=identity_issuer,
++            accept_flake_config=config.accept_flake_config,
+         ),
+     )
+     orchestrator = Orchestrator(
+diff --git a/nixbot/nixbot/build_run.py b/nixbot/nixbot/build_run.py
+index 9bc9bec3..dcc00e76 100644
+--- a/nixbot/nixbot/build_run.py
++++ b/nixbot/nixbot/build_run.py
+@@ -219,6 +219,7 @@ def _eval_settings(
+         extra_ro_paths=[o.repos.clone_path(event.repo.key)],
+         eval_systems=o.config.eval_systems,
+         legacy_attr_prefix=o.config.legacy_attr_prefix,
++        accept_flake_config=o.config.accept_flake_config,
+     )
+ 
+ 
+@@ -301,6 +302,7 @@ async def _prefetch_inputs(
+                 o.gcroots_dir(build),
+                 credentials=credentials,
+                 cache_dir=o.config.state_dir / "cache" / "nix",
++                accept_flake_config=o.config.accept_flake_config,
+             )
+     except TimeoutError:
+         msg = (
+diff --git a/nixbot/nixbot/config.py b/nixbot/nixbot/config.py
+index 521c23c3..09f08e10 100644
+--- a/nixbot/nixbot/config.py
++++ b/nixbot/nixbot/config.py
+@@ -364,6 +364,9 @@ class Config(BaseModel):
+     # Keep the historic "default." attribute prefix (and the status
+     # contexts derived from it) for deployments predating its removal.
+     legacy_attr_prefix: bool = False
++    # Pass accept-flake-config to nix: the flake's nixConfig (substituters,
++    # ...) applies. Off for an evaluator that never applies it and warns.
++    accept_flake_config: bool = True
+     url: str
+ 
+     # Webhook URL may differ from the UI URL (e.g. split ingress).
+diff --git a/nixbot/nixbot/executor.py b/nixbot/nixbot/executor.py
+index 31aebd9a..509857c2 100644
+--- a/nixbot/nixbot/executor.py
++++ b/nixbot/nixbot/executor.py
+@@ -361,6 +361,8 @@ class BuildSettings:
+     extra_args: list[str] = field(default_factory=list)
+     store: BuildStoreConfig | None = None
+     issuer: IdentityIssuer | None = None
++    # See Config.accept_flake_config.
++    accept_flake_config: bool = True
+ 
+ 
+ def build_installables(job: NixEvalJobSuccess) -> list[str]:
+@@ -400,7 +402,7 @@ def build_nix_command(
+         "--option",
+         "extra-experimental-features",
+         "nix-command flakes",
+-        "--accept-flake-config",
++        *(["--accept-flake-config"] if settings.accept_flake_config else []),
+         *settings.extra_args,
+         *(
+             ["--store", store.url, "--eval-store", "auto"]
+diff --git a/nixbot/nixbot/flake_prefetch.py b/nixbot/nixbot/flake_prefetch.py
+index 8cd8d08b..1d631220 100644
+--- a/nixbot/nixbot/flake_prefetch.py
++++ b/nixbot/nixbot/flake_prefetch.py
+@@ -45,7 +45,11 @@ class PrefetchError(EvalError):
+ 
+ 
+ def _nix_flake_command(
+-    subcommand: list[str], flake_dir: Path, branch_config: BranchConfig
++    subcommand: list[str],
++    flake_dir: Path,
++    branch_config: BranchConfig,
++    *,
++    accept_flake_config: bool = True,
+ ) -> list[str]:
+     return [
+         "nix",
+@@ -53,9 +57,7 @@ def _nix_flake_command(
+         "--option",
+         "extra-experimental-features",
+         "nix-command flakes",
+-        "--option",
+-        "accept-flake-config",
+-        "true",
++        *(["--option", "accept-flake-config", "true"] if accept_flake_config else []),
+         "flake",
+         *subcommand,
+         "--no-write-lock-file",
+@@ -68,15 +70,25 @@ def _nix_flake_command(
+     ]
+ 
+ 
+-def build_prefetch_command(flake_dir: Path, branch_config: BranchConfig) -> list[str]:
+-    return _nix_flake_command(["prefetch-inputs"], flake_dir, branch_config)
++def build_prefetch_command(
++    flake_dir: Path, branch_config: BranchConfig, *, accept_flake_config: bool = True
++) -> list[str]:
++    return _nix_flake_command(
++        ["prefetch-inputs"],
++        flake_dir,
++        branch_config,
++        accept_flake_config=accept_flake_config,
++    )
+ 
+ 
+ def build_input_paths_command(
+-    flake_dir: Path, branch_config: BranchConfig
++    flake_dir: Path, branch_config: BranchConfig, *, accept_flake_config: bool = True
+ ) -> list[str]:
+     return _nix_flake_command(
+-        ["archive", "--dry-run", "--json"], flake_dir, branch_config
++        ["archive", "--dry-run", "--json"],
++        flake_dir,
++        branch_config,
++        accept_flake_config=accept_flake_config,
+     )
+ 
+ 
+@@ -158,12 +170,14 @@ async def _register_gcroots(paths: set[str], gc_roots_dir: Path) -> None:
+         await register_gcroot(gc_roots_dir, "inputs", Path(path).name, path)
+ 
+ 
+-async def prefetch_flake_inputs(
++async def prefetch_flake_inputs(  # noqa: PLR0913
+     worktree_path: Path,
+     branch_config: BranchConfig,
+     gc_roots_dir: Path,
+     credentials: FetchCredentials | None = None,
+     cache_dir: Path | None = None,
++    *,
++    accept_flake_config: bool = True,
+ ) -> None:
+     """Copy all locked flake inputs into the local store and gc-root
+     them. No-op without a flake. Callers bound the runtime with
+@@ -178,9 +192,20 @@ async def prefetch_flake_inputs(
+             await asyncio.to_thread(cache_dir.mkdir, parents=True, exist_ok=True)
+         env = _prefetch_env(credentials, home, cache_dir)
+         logger.info("prefetching flake inputs", extra={"flake_dir": str(flake_dir)})
+-        await _run(build_prefetch_command(flake_dir, branch_config), env, worktree_path)
++        accept = accept_flake_config
++        await _run(
++            build_prefetch_command(
++                flake_dir, branch_config, accept_flake_config=accept
++            ),
++            env,
++            worktree_path,
++        )
+         stdout = await _run(
+-            build_input_paths_command(flake_dir, branch_config), env, worktree_path
++            build_input_paths_command(
++                flake_dir, branch_config, accept_flake_config=accept
++            ),
++            env,
++            worktree_path,
+         )
+         try:
+             archive = json.loads(stdout)
+diff --git a/nixbot/nixbot/nix_eval.py b/nixbot/nixbot/nix_eval.py
+index 69bb3694..fdf008d4 100644
+--- a/nixbot/nixbot/nix_eval.py
++++ b/nixbot/nixbot/nix_eval.py
+@@ -103,6 +103,8 @@ class EvalSettings:
+     eval_systems: list[str] = field(default_factory=list)
+     # See Config.legacy_attr_prefix.
+     legacy_attr_prefix: bool = False
++    # See Config.accept_flake_config.
++    accept_flake_config: bool = True
+     # IFD builds run here; evaluation stays in the local daemon.
+     build_store_url: str | None = None
+     build_store_token_file: Path | None = None
+@@ -198,9 +200,11 @@ def build_eval_command(
+         str(settings.worker_count),
+         "--max-memory-size",
+         str(settings.max_memory_size_mib),
+-        "--option",
+-        "accept-flake-config",
+-        "true",
++        *(
++            ["--option", "accept-flake-config", "true"]
++            if settings.accept_flake_config
++            else []
++        ),
+         "--gc-roots-dir",
+         str(settings.gc_roots_dir),
+         "--force-recurse",
+diff --git a/nixbot/nixbot/tests/test_executor.py b/nixbot/nixbot/tests/test_executor.py
+index b4470416..a6eaedb9 100644
+--- a/nixbot/nixbot/tests/test_executor.py
++++ b/nixbot/nixbot/tests/test_executor.py
+@@ -238,6 +238,17 @@ def test_build_nix_command(tmp_path: Path) -> None:
+     assert cmd[idx + 1] == "nix-command flakes"
+ 
+ 
++def test_build_nix_command_accept_flake_config(tmp_path: Path) -> None:
++    on = build_nix_command(mk_job(), BuildSettings(log_dir=tmp_path), tmp_path / "r")
++    assert "--accept-flake-config" in on
++    off = build_nix_command(
++        mk_job(),
++        BuildSettings(log_dir=tmp_path, accept_flake_config=False),
++        tmp_path / "r",
++    )
++    assert "--accept-flake-config" not in off
++
++
+ def test_build_nix_command_remote_store(tmp_path: Path) -> None:
+     settings = BuildSettings(
+         log_dir=tmp_path,
+diff --git a/nixbot/nixbot/tests/test_flake_prefetch.py b/nixbot/nixbot/tests/test_flake_prefetch.py
+index a4c0df42..42711d69 100644
+--- a/nixbot/nixbot/tests/test_flake_prefetch.py
++++ b/nixbot/nixbot/tests/test_flake_prefetch.py
+@@ -36,6 +36,10 @@ def test_prefetch_command(tmp_path: Path) -> None:
+     assert "--reference-lock-file" not in cmd
+     assert cmd[-1] == str(tmp_path)
+ 
++    assert "accept-flake-config" in cmd
++    off = build_prefetch_command(tmp_path, BranchConfig(), accept_flake_config=False)
++    assert "accept-flake-config" not in off
++
+     cmd = build_prefetch_command(tmp_path, BranchConfig(lock_file="alt.lock"))
+     assert cmd[cmd.index("--reference-lock-file") + 1] == "alt.lock"
+ 
+diff --git a/nixbot/nixbot/tests/test_nix_eval.py b/nixbot/nixbot/tests/test_nix_eval.py
+index d68e9e50..bcfff76c 100644
+--- a/nixbot/nixbot/tests/test_nix_eval.py
++++ b/nixbot/nixbot/tests/test_nix_eval.py
+@@ -83,6 +83,20 @@ def test_eval_command(tmp_path: Path) -> None:
+     assert '\\"attrPath\\": [\\"hydraJobs\\", \\"ci\\"]' in select
+ 
+ 
++def test_eval_command_accept_flake_config(tmp_path: Path) -> None:
++    def option(cmd: list[str]) -> str | None:
++        if "accept-flake-config" not in cmd:
++            return None
++        return cmd[cmd.index("accept-flake-config") + 1]
++
++    settings = EvalSettings(gc_roots_dir=tmp_path / "gcroots")
++    assert option(build_eval_command(tmp_path, BranchConfig(), settings)) == "true"
++    settings = EvalSettings(
++        gc_roots_dir=tmp_path / "gcroots", accept_flake_config=False
++    )
++    assert option(build_eval_command(tmp_path, BranchConfig(), settings)) is None
++
++
+ def test_eval_command_pins_worktree_rev(tmp_path: Path) -> None:
+     repo = init_upstream(tmp_path / "wt")
+     settings = EvalSettings(gc_roots_dir=tmp_path / "gcroots")
+diff --git a/nixosModules/nixbot.nix b/nixosModules/nixbot.nix
+index e5e55a7d..df9e4b29 100644
+--- a/nixosModules/nixbot.nix
++++ b/nixosModules/nixbot.nix
+@@ -45,6 +45,7 @@ let
+       eval_worker_count = cfg.evalWorkerCount;
+       eval_concurrency = cfg.evalConcurrency;
+       eval_command = cfg.evalCommand;
++      accept_flake_config = cfg.acceptFlakeConfig;
+       eval_writable_paths = cfg.evalWritablePaths;
+       build_concurrency = cfg.buildConcurrency;
+       build_store =
+@@ -412,6 +413,18 @@ in
+       '';
+     };
+ 
++    acceptFlakeConfig = lib.mkOption {
++      type = lib.types.bool;
++      default = true;
++      description = ''
++        Pass `accept-flake-config` to evaluation, input prefetching and
++        builds, so a flake's `nixConfig` (extra substituters and the
++        like) applies. Turn it off when the settings live in `nix.conf`
++        anyway, or for an evaluator that never applies `nixConfig` and
++        warns about the option.
++      '';
++    };
++
+     evalWritablePaths = lib.mkOption {
+       type = lib.types.listOf lib.types.path;
+       default = [ ];
