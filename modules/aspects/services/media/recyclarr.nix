@@ -15,6 +15,14 @@
         sops.secrets = {
           sonarrKey = { };
           radarrKey = { };
+          recyclarrApiKey = { };
+        };
+
+        sops.templates."recyclarr.env" = {
+          restartUnits = [ "recyclarr.service" ];
+          content = ''
+            RECYCLARR_API_KEY=${config.sops.placeholder.recyclarrApiKey}
+          '';
         };
 
         sops.templates."recyclarrConfig.yaml" = {
@@ -223,6 +231,7 @@
                 environments = {
                   TZ = "Europe/Berlin";
                 };
+                environmentFiles = [ config.sops.templates."recyclarr.env".path ];
                 user = "1006";
                 group = "1006";
                 volumes = [
