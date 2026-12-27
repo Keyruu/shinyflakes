@@ -53,6 +53,12 @@
           monitor.enable = false;
           stack = {
             enable = true;
+            security = {
+              enable = true;
+              # Local estimates: peaked at ~230 MB and 22 pids, including a 10k scrobble import.
+              memoryLimit = "1g";
+              pidsLimit = 128;
+            };
             directories = [
               # Image runs as its built-in nonroot uid 65532; PUID/PGID are not honoured.
               {
@@ -68,6 +74,10 @@
               image = "ghcr.io/foxxmd/multi-scrobbler:0.21.7";
               publishPorts = [ "127.0.0.1:${toString my.port}:9078" ];
               volumes = [ "${my.stack.path}/config:/config" ];
+              # State lives in /config. SQLite still needs /tmp, or large sorts
+              # (e.g. database migrations) fail with "disk I/O error".
+              readOnlyTmpfs = false;
+              tmpfses = [ "/tmp:rw,noexec,nosuid,nodev,size=512m,mode=1777" ];
               environments = {
                 TZ = "Europe/Berlin";
                 BASE_URL = "https://${my.domain}";
