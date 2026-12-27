@@ -37,8 +37,8 @@
           };
         };
 
-        # uid/gid 70 = postgres in alpine images; the entrypoint drops to it
-        # before creating $PGDATA, so a root-owned dir makes it fail.
+        # uid/gid 70 = postgres in alpine images. The container runs as it from
+        # the start, so a root-owned dir makes it fail.
         systemd.tmpfiles.rules = [ "d /var/lib/tranquil-pds/pg 0700 70 70 -" ];
 
         services.my.tranquil-pds = {
@@ -89,9 +89,21 @@
           };
         };
 
+        # Own network: on the default bridge other containers can reach the port.
+        virtualisation.quadlet.networks.tranquil-pds-db.networkConfig.driver = "bridge";
+
         virtualisation.quadlet.containers.tranquil-pds-db = {
           containerConfig = {
             image = "docker.io/library/postgres:18-alpine";
+            # The entrypoint only needs root to chown the data directory, which
+            # tmpfiles does already. Without it no capability is needed.
+            user = "70:70";
+            dropCapabilities = [ "ALL" ];
+            noNewPrivileges = true;
+            # Podman puts a tmpfs on /run and /tmp; /run/postgresql is copied up
+            # with its postgres ownership, so it needs no mount of its own.
+            readOnly = true;
+            networks = [ config.virtualisation.quadlet.networks.tranquil-pds-db.ref ];
             publishPorts = [ "127.0.0.1:5432:5432" ];
             # postgres 18 keeps PGDATA under /var/lib/postgresql/<major>/docker
             volumes = [ "/var/lib/tranquil-pds/pg:/var/lib/postgresql" ];
@@ -104,7 +116,15 @@
             healthInterval = "10s";
             healthStartPeriod = "10s";
             healthRetries = 5;
-            memory = "512m";
+            # One OOM-killed backend restarts the whole database, but shard only
+            # has 4 GB and also runs the public proxy.
+            memory = "1g";
+            pidsLimit = 256;
+            # Parallel queries and VACUUM allocate here; the default is 64m.
+            shmSize = "256m";
+            # Time for the shutdown checkpoint; SIGKILL after the default 10s
+            # would mean crash recovery on the next start.
+            stopTimeout = 60;
           };
         };
 
