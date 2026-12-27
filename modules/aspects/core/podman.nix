@@ -34,9 +34,36 @@
       # running container, and a Quadlet network unit stays "active" after
       # its network is gone, so a stack that is down at prune time (e.g.
       # mid-deploy) can't start again. Containers run with --rm anyway.
-      systemd.services.podman-prune.serviceConfig.ExecStart = lib.mkForce [
-        "${lib.getExe config.virtualisation.podman.package} image prune --all --force"
-      ];
+      # Keep the images of all Quadlet containers, running or not: pruning while
+      # a deploy or backup has them stopped means downloading them again.
+      systemd.services.podman-prune.serviceConfig.ExecStart =
+        let
+          prune = pkgs.writeShellApplication {
+            name = "podman-prune-images";
+            runtimeInputs = [
+              config.virtualisation.podman.package
+              pkgs.gnused
+            ];
+            text = ''
+              shopt -s nullglob
+              declare -A keep
+              for unit in "''${QUADLET_DIR:-/etc/containers/systemd}"/*.container; do
+                ref=$(sed -n 's/^Image=//p' "$unit")
+                id=$(podman image inspect --format '{{.Id}}' "$ref" 2>/dev/null) || continue
+                keep[$id]=1
+              done
+
+              # Without --force, podman refuses to remove images in use.
+              podman images --no-trunc --format '{{.ID}} {{.Repository}}:{{.Tag}}' | while read -r id name; do
+                id=''${id#sha256:}
+                [ -z "''${keep[$id]:-}" ] || continue
+                case $name in *'<none>'*) name=$id ;; esac
+                podman image rm "$name" || true
+              done
+            '';
+          };
+        in
+        lib.mkForce [ (lib.getExe prune) ];
     };
   };
 }
