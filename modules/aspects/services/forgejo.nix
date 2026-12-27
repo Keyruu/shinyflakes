@@ -55,7 +55,7 @@
               ROOT_URL = https://${domain}/
               DISABLE_SSH = false
               SSH_PORT = 222
-              SSH_LISTEN_PORT = 22
+              SSH_LISTEN_PORT = 2222
               LFS_START_SERVER = true
               LFS_JWT_SECRET = ${config.sops.placeholder.forgejoLfsJwtSecret}
               OFFLINE_MODE = true
@@ -173,7 +173,7 @@
               }
             ];
             network.enable = true;
-            security.enable = false;
+            security.enable = true;
 
             containers = {
               server = {
@@ -181,7 +181,7 @@
                   image = "codeberg.org/forgejo/forgejo:17.0.5";
                   publishPorts = [
                     "127.0.0.1:${toString my.port}:3000"
-                    "222:22"
+                    "222:2222"
                   ];
                   volumes = [
                     "${my.stack.path}/data:/data"
@@ -191,9 +191,25 @@
                   environments = {
                     USER_UID = "1004";
                     USER_GID = "1004";
+                    # unprivileged port, so sshd doesn't need NET_BIND_SERVICE
+                    SSH_LISTEN_PORT = "2222";
                   };
+                  # The entrypoint rewrites passwd and sshd_config, and s6 keeps
+                  # its state next to the run scripts. Podman copies the image's
+                  # /etc in; `podman exec` needs `-u 1004`, not `-u git`.
+                  tmpfses = [ "/etc:rw,exec,nosuid,nodev,size=16m,mode=0755" ];
+                  # A new, empty data directory also needs CHOWN on first start.
+                  addCapabilities = [
+                    "DAC_OVERRIDE" # sshd reads its host keys below the 0750 git-owned /data
+                    "KILL" # s6 (root) stops Forgejo (git) cleanly
+                    "SETGID"
+                    "SETUID" # su-exec and sshd switch to git
+                    "SYS_CHROOT" # sshd's pre-auth sandbox
+                  ];
                   networkAliases = [ "forgejo" ];
                 };
+                # local estimate: test peak was 77; each SSH session adds several
+                security.pidsLimit = 1024;
               };
               anubis = {
                 containerConfig = {
@@ -210,6 +226,11 @@
                   };
                   volumes = [ "${anubisPolicy}:/etc/anubis/policy.yaml:ro" ];
                   networkAliases = [ "anubis" ];
+                };
+                # local estimates: idle use was about 23 MB and 19 pids
+                security = {
+                  memoryLimit = "256m";
+                  pidsLimit = 256;
                 };
               };
             };
