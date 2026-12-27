@@ -221,6 +221,7 @@
                   environments = {
                     BIND = ":3000";
                     TARGET = "http://forgejo:3000";
+                    REDIRECT_DOMAINS = domain;
                     JWT_RESTRICTION_HEADER = "CF-Connecting-IP";
                     POLICY_FNAME = "/etc/anubis/policy.yaml";
                   };
