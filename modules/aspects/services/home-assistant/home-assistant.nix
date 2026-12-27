@@ -12,7 +12,7 @@
     ];
 
     nixos =
-      { config, ... }:
+      { config, pkgs, ... }:
       let
         my = config.services.my.home-assistant;
         domain = "hass.peeraten.net";
@@ -67,25 +67,20 @@
                 devices = [ ];
                 volumes = [
                   "${my.stack.path}/config:/config"
-                  "${my.stack.path}/config/configuration.yaml:/config/configuration.yaml:ro"
                   "/etc/localtime:/etc/localtime:ro"
                 ];
                 networks = [
                   "host"
                 ];
               };
-              unitConfig = {
-                X-RestartTrigger = [
-                  "${config.environment.etc."stacks/home-assistant/config/configuration.yaml".source}"
-                ];
-              };
+              # A copy, not a mount: restoring a backup empties /config and fails
+              # halfway on a mounted file. After a restore, the backup's version
+              # is used until the service restarts.
+              serviceConfig.ExecStartPre = "${pkgs.coreutils}/bin/install -m644 ${./config/configuration.yaml} ${my.stack.path}/config/configuration.yaml";
             };
           };
         };
 
-        # configuration.yaml from ./config; automations.yaml comes from automations.nix
-        environment.etc."stacks/home-assistant/config/configuration.yaml".source =
-          ./config/configuration.yaml;
         environment.etc."stacks/home-assistant/custom_sentences".source = ./config/custom_sentences;
       };
   };
