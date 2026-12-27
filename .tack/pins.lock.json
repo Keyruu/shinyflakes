@@ -11,7 +11,6 @@
     "disko": "github:nix-community/disko",
     "dux-calendar": "github:duxlabs-dev/dux-calendar",
     "dux-files": "github:duxlabs-dev/dux-files",
-    "dux-lyrics": "github:Keyruu/dux-lyrics",
     "dux-shell": "github:duxlabs-dev/dux-shell",
     "flake-parts": "github:hercules-ci/flake-parts",
     "headscale": "github:Keyruu/headscale/auth-key-file",
@@ -154,15 +153,6 @@
     "rev": "8049f30537a13d7268ff2766981db17766c0d67b",
     "narHash": "sha256-TsjPuEd4WIekGtI+SmOfziG6Qi4N6/E427xyGPFVD3o=",
     "lastModified": 1798368271,
-    "public": true
-  },
-  "dux-lyrics": {
-    "type": "github",
-    "owner": "Keyruu",
-    "repo": "dux-lyrics",
-    "rev": "ee3887d877342309b8f5d4e09ba473a25254e492",
-    "narHash": "sha256-/jI/OnC5+/q+loOpD9/b0fPta3SXBWB1zdn+T+/P2Qw=",
-    "lastModified": 1796309268,
     "public": true
   },
   "dux-shell": {

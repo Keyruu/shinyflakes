@@ -49,7 +49,6 @@ quadlet-nix = { url = "gh:SEIAROTg/quadlet-nix" }
 comin       = { url = "gh:Keyruu/comin/manifest-deploy-v2" }
 niks3       = { url = "gh:Mic92/niks3", tag = "v{version}" }
 copyparty   = { url = "gh:9001/copyparty" }
-dux-lyrics  = { url = "gh:Keyruu/dux-lyrics" }
 # Tangled (knot/spindle/bobbin). Keeps its own nixpkgs + fenix pin: the
 # rust toolchain and cargo hashes are fixed against it, so following our
 # unstable would rebuild the knot from scratch on every bump.
