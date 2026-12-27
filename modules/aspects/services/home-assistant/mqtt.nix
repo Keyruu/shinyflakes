@@ -54,7 +54,10 @@
                   "192.168.100.7:1883:1883"
                 ];
                 volumes = [
-                  "${stackPath}:/mosquitto"
+                  # The image declares VOLUME /mosquitto/data. Mounting only
+                  # /mosquitto leaves mosquitto.db in an anonymous volume that
+                  # podman deletes whenever the container stops.
+                  "${stackPath}:/mosquitto/data"
                   "${config.sops.templates."mqtt.conf".path}:/mosquitto/config/mqtt.conf:ro"
                   "${config.sops.secrets.mqttPasswordFile.path}:/mosquitto/config/pwfile:ro"
                 ];

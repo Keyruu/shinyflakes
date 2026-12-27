@@ -110,6 +110,9 @@
               i: name:
               lib.nameValuePair "restic-backups-${name}" {
                 after = lib.optional (i > 0) "restic-backups-${lib.elemAt backupNames (i - 1)}.service";
+                # ExecStopPost starts the stopped containers again, which takes
+                # longer than the default 90s when the host is busy.
+                serviceConfig.TimeoutStopSec = lib.mkDefault "10min";
               }
             ) backupNames
           );

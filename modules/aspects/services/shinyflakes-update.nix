@@ -74,6 +74,9 @@
             GIT_CONFIG_GLOBAL = "${gitConfig}";
             HOME = home;
             XDG_CACHE_HOME = "/var/cache/${user}";
+            # skopeo looks for auth.json here; its fallback, /run/containers,
+            # is only readable by root.
+            XDG_RUNTIME_DIR = "/run/${user}";
           };
           serviceConfig = {
             Type = "oneshot";
@@ -86,6 +89,8 @@
             ];
             StateDirectory = user;
             CacheDirectory = user;
+            RuntimeDirectory = user;
+            RuntimeDirectoryMode = "0700";
             TimeoutStartSec = "3h";
             Nice = 10;
             IOSchedulingClass = "idle";
@@ -104,7 +109,8 @@
         systemd.timers.shinyflakes-update = {
           wantedBy = [ "timers.target" ];
           timerConfig = {
-            OnCalendar = "*-*-* 04:00";
+            # after the nightly backups, which start at 04:00
+            OnCalendar = "*-*-* 06:00";
             RandomizedDelaySec = "1h";
             Persistent = true;
           };

@@ -25,9 +25,11 @@ if [[ -f $manifest ]]; then
     echo "Skipping $revision: already published"
     exit 0
   fi
-  # Builds can finish out of order; never move a host backwards.
-  if ! git merge-base --is-ancestor "$previous" "$revision"; then
-    echo "Skipping $revision: not a descendant of the live $previous"
+  # Builds can finish out of order; never move a host backwards. After a
+  # force-push the live revision is no ancestor of main (or gone from the
+  # clone), so only an older revision is refused, not a diverged one.
+  if git merge-base --is-ancestor "$revision" "$previous" 2>/dev/null; then
+    echo "Skipping $revision: older than the live $previous"
     exit 0
   fi
   # Same system as the live release (e.g. an image bump on another host):

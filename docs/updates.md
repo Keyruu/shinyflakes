@@ -90,9 +90,8 @@ to avoid GitHub API rate limits.
 
 The service clones `ssh://git@knot.lab.keyruu.de:2222/keyruu.de/shinyflakes`
 into `/var/lib/shinyflakes-update/repo`. The submodules use relative URLs, so
-they come from the same knot. The knot runs on glass, so the service pins its
-host key: a root `ExecStartPre` derives `known_hosts` from the knot's own host
-key file. Secrets:
+they come from the same knot. Its SSH host key is pinned in
+[`knot.nix`](../modules/aspects/services/tangled/knot.nix). Secrets:
 
 - `ciBotKnotKey`: SSH private key of the `ci-bot.keyruu.de` Tangled account,
   shared with nixbot. The bot needs push on `shinyflakes` and read on

@@ -159,7 +159,7 @@
 
         # Comin releases: after a host toplevel builds on main, the publisher
         # roots nixbot's out path and replaces the host's manifest when it
-        # changed and the revision descends from the live one.
+        # changed and the revision is not older than the live one.
         postBuildSteps =
           let
             prop = name: inputs.nixbot.lib.interpolate "%(prop:${name})s";

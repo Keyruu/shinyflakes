@@ -65,12 +65,24 @@ check_manifest "$b" "$out_crystal" crystal
 publish "$(fixture late)" "$a"
 check_manifest "$b" "$out_b"
 
-# Diverged history (force-push): skipped, not an error.
+# Rewritten history (force-push): the live revision is no longer an ancestor.
 git checkout -q --detach "$a"
 side=$(commit side)
-publish "$(fixture side)" "$side"
-check_manifest "$b" "$out_b"
+out_side=$(fixture side)
+publish "$out_side" "$side"
+check_manifest "$side" "$out_side"
 git checkout -q main
+publish "$out_b" "$b"
+check_manifest "$b" "$out_b"
+
+# The live revision is missing from the clone altogether.
+manifest=$release/manifests/shard.json
+jq '.rev = "0123456789012345678901234567890123456789"' "$manifest" > "$work/gone.json"
+cp "$work/gone.json" "$manifest"
+publish "$out_side" "$side"
+check_manifest "$side" "$out_side"
+publish "$out_b" "$b"
+check_manifest "$b" "$out_b"
 
 # Unchanged system on a newer revision keeps the manifest.
 c=$(commit C)
@@ -90,4 +102,4 @@ test ! -L "$release/roots/shard/$a"
 test -L "$release/roots/shard/$b"
 test "$(roots)" -eq 2
 check_manifest "$b" "$out_crystal" crystal
-printf 'Passed: publish, bad args, out of order, diverged, unchanged, retry, and independent host retention.\n'
+printf 'Passed: publish, bad args, out of order, rewritten history, unchanged, retry, and independent host retention.\n'

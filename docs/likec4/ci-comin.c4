@@ -51,10 +51,10 @@ model {
       style { color sky }
       link ./repo/packages/publish-nixos-release.sh "View source"
       description '''
-        nixbot passes the built system and its revision. The publisher adds a GC root and replaces the manifest, unless the system is unchanged or the revision does not descend from the live one. A late build never rolls a host back.
+        nixbot passes the built system and its revision. The publisher adds a GC root and replaces the manifest, unless the system is unchanged or the revision is older than the live one. A late build never rolls a host back, and a force-push to main does not block releases.
 
         ```sh
-        git merge-base --is-ancestor "$previous" "$revision"
+        git merge-base --is-ancestor "$revision" "$previous"
         ```
       '''
     }
