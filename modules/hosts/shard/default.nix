@@ -29,6 +29,7 @@
       den.aspects.server.webpages
       den.aspects.server.frp
       den.aspects.server.edge-protection
+      den.aspects.server.crowdsec
       den.aspects.server.blog-redirects
 
       # Stacks running on shard.

@@ -19,7 +19,7 @@ terminal. Because if it's not in Git, did it even happen?
 | Flake output                        | What it does                                                                                                                   |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | [`glass`](modules/hosts/glass/)     | Home server and ZFS NAS. Runs Immich, Forgejo, Copyparty, Home Assistant, Jellyfin, Navidrome, the *arr stack, and monitoring. |
-| [`shard`](modules/hosts/shard/)     | Hetzner VPS and public edge. Runs Caddy with Coraza, Pocket ID for SSO, and Headscale.                                         |
+| [`shard`](modules/hosts/shard/)     | Hetzner VPS and public edge. Runs Caddy with Coraza and CrowdSec, Pocket ID for SSO, and Headscale.                            |
 | [`thopter`](modules/hosts/thopter/) | ThinkPad X1 Yoga Gen 7, that I should sell.                                                                                    |
 | [`powder`](modules/hosts/powder/)   | Work laptop and the phone terminal's SSH target.                                                                               |
 | [`crystal`](modules/hosts/crystal/) | Framework laptop.                                                                                                              |
