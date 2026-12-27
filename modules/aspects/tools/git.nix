@@ -23,7 +23,8 @@
               helper = "store --file ${config.sops.templates."forgejoCreds".path}";
             };
 
-            url."git@github.com:".insteadOf = "https://github.com/";
+            # Private work repos (e.g. Go modules) are fetched over HTTPS; use SSH auth.
+            url."git@github.com:dash0hq/".insteadOf = "https://github.com/dash0hq/";
 
             # Git uses last matching identity; include must precede includeIf.
             include.path = "personal.inc";
