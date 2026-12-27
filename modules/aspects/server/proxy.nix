@@ -29,16 +29,17 @@ in
             reverse_proxy http://${glass}:5055
           '';
         };
+        # Detection only: event text and uploaded files look like attacks.
         "calendar.peeraten.net" = {
           extraConfig = ''
-            import coraza-waf
+            import coraza-waf-detect
             import cloudflare-only
             reverse_proxy http://${glass}:5232
           '';
         };
         "files.keyruu.de" = {
           extraConfig = ''
-            import coraza-waf
+            import coraza-waf-detect
             import cloudflare-only
             reverse_proxy http://${glass}:3210
           '';
@@ -78,13 +79,14 @@ in
         # forgejo with bespoke coraza waf directives — runner API + git
         # operations + gitea/forgejo API + issue content paths bypass
         # specific CRS rules that false-positive on those request shapes.
+        #
+        # Detection only: code in issues, PRs and web edits looks like attacks.
         "git.keyruu.de" = {
           extraConfig = ''
+            import login-ratelimit /user/login /user/sign_up /user/forgot_password
             coraza_waf {
               load_owasp_crs
               directives `
-                SecRuleEngine On
-
                 # disable rules for Git operations (.git/ paths)
                 SecRule REQUEST_URI "@rx \.git/" \
                   "id:1001,\
@@ -127,10 +129,14 @@ in
                   ctl:ruleRemoveById=941180"
 
                 Include @coraza.conf-recommended
+                SecRuleEngine DetectionOnly
+                SecRequestBodyLimit 1048576
+                SecRequestBodyLimitAction ProcessPartial
+                SecRule REQUEST_HEADERS:Content-Type "!@rx (?i)^(?:$|text/|multipart/|application/(?:[a-z0-9.+-]*(?:json|xml)|x-www-form-urlencoded))" "id:1000,phase:1,pass,nolog,ctl:requestBodyAccess=Off"
+                SecResponseBodyAccess Off
                 Include @crs-setup.conf.example
                 Include @owasp_crs/*.conf
 
-                SecRuleRemoveById 949110
                 SecRuleRemoveById 932370
                 SecRuleRemoveById 911100
                 SecRuleRemoveById 920420
@@ -176,6 +182,7 @@ in
         "tv.peeraten.net" = {
           extraConfig = ''
             import geoblock-de
+            import login-ratelimit /Users/AuthenticateByName /emby/Users/AuthenticateByName
             handle @geo-allowed {
               @bulk path_regexp (?i)^/(emby/)?(videos|audio|items/[^/]+/(download|images)|socket)
               handle @bulk {
@@ -192,16 +199,18 @@ in
           '';
         };
 
-        # websocket path is split out bc coraza can't handle the upgrade
+        # websocket path is split out bc coraza can't handle the upgrade.
+        # Detection only: templates sent by the companion app look like SSTI.
         "hass.peeraten.net" = {
           extraConfig = ''
+            import cloudflare-only
             import geoblock-de
+            import login-ratelimit /auth/login_flow/*
             handle @geo-allowed {
               import websocket /api/websocket http://${glass}:8123
 
               handle {
-                import coraza-waf
-                import cloudflare-only
+                import coraza-waf-detect
                 reverse_proxy http://${glass}:8123 {
                   header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
                 }

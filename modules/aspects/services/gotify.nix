@@ -63,10 +63,12 @@
 
         services.caddy.virtualHosts."notify.keyruu.de" = {
           extraConfig = ''
+            import cloudflare-only
             import websocket /stream 127.0.0.1:${toString my.port}
 
             handle {
-              import coraza-waf
+              # Detection only: alerts quote error output, and must arrive.
+              import coraza-waf-detect
               reverse_proxy 127.0.0.1:${toString my.port}
             }
           '';
