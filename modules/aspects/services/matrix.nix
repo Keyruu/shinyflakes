@@ -227,6 +227,7 @@ in
 
               livekit-jwt = {
                 containerConfig = {
+                  # update: changelog=element-hq/lk-jwt-service
                   image = "ghcr.io/element-hq/lk-jwt-service:0.11.0";
                   user = "991:991";
                   publishPorts = [ "127.0.0.1:8089:8080" ];

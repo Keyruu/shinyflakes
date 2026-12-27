@@ -1,0 +1,546 @@
+/**
+ * Reviews update branches with a coding agent, separately from the updater.
+ *
+ * This runner holds the credentials: it picks branches that need attention,
+ * evaluates them, and pushes. The agent (pi) runs in a bubblewrap jail that
+ * only has a copy of the public repository, without a shell. See
+ * docs/updates.md.
+ */
+
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, dirname, join, resolve } from "node:path";
+import { parseArgs } from "node:util";
+import {
+  FLAKE,
+  git,
+  gitMaybe,
+  httpGet,
+  log,
+  outputTail,
+  parseToml,
+  remoteBranches,
+  resetTo,
+  run,
+  type Toml,
+  TRANSIENT_RE,
+  UPDATE_MARKER_RE,
+} from "./lib.mts";
+import { Pulls } from "./pulls.mts";
+
+const SYSTEM = "x86_64-linux";
+const ROUNDS = 3;
+const ROUND_TIMEOUT = 40 * 60_000;
+
+/** The only paths the agent may change, minus the machinery that checks or deploys its work. */
+const EDITABLE = ["modules/", "packages/", "docs/"];
+const PROTECTED = [
+  "modules/aspects/private",
+  "modules/aspects/agents",
+  "modules/aspects/services/nixbot/",
+  "modules/aspects/services/tangled/",
+  "modules/aspects/services/shinyflakes-update",
+  "packages/shinyflakes-update",
+  "packages/publish-nixos-release",
+];
+
+interface Report {
+  verdict: "no_change" | "fixed" | "needs_human";
+  commit_subject: string;
+  summary: string;
+  before_merge: string[];
+  after_merge: string[];
+}
+
+interface BranchState {
+  /** Patch id of the update; a new version starts over. */
+  key: string;
+  reviewed: boolean;
+  attempts: number;
+  /** Commits whose evaluation and CI result were handled. */
+  checked?: string;
+  ci?: string;
+}
+
+// --------------------------------------------------------------------------
+// checks
+
+interface Nix {
+  ok: boolean;
+  out: string;
+  err: string;
+}
+
+function nix(repo: string, ...args: string[]): Nix {
+  return evaluator("nix", repo, args);
+}
+
+function evaluator(command: string, repo: string, args: string[]): Nix {
+  const res = spawnSync(command, args, { cwd: repo, encoding: "utf8", maxBuffer: 1 << 30 });
+  const err = res.stderr ?? "";
+  if (res.error) throw res.error;
+  if (res.status !== 0 && (res.status === null || TRANSIENT_RE.test(outputTail(err)))) {
+    throw new Error(`${basename(command)} ${args.join(" ")} failed (${res.status}):\n${outputTail(err)}`);
+  }
+  return { ok: res.status === 0, out: res.stdout.trim(), err };
+}
+
+const NOISE_RE = /untrusted flake configuration|SQLite database|is dirty|--accept-flake-config|not a trusted user/;
+
+/** Evaluation warnings with their continuation lines. */
+export function warningsIn(stderr: string): string[] {
+  const found: string[] = [];
+  let open = false;
+  for (const line of stderr.replace(/\x1b\[[0-9;]*m/g, "").split("\n")) {
+    if (/^(evaluation )?warning: |^trace: (evaluation )?warning: /.test(line)) {
+      open = !NOISE_RE.test(line);
+      if (open) found.push(line);
+    } else if (open && /^\s+\S/.test(line)) found[found.length - 1] += `\n${line}`;
+    else open = false;
+  }
+  return found;
+}
+
+function hostNames(repo: string): string[] {
+  const res = nix(repo, "eval", "--json", `${FLAKE}#checks.${SYSTEM}`, "--apply", "builtins.attrNames");
+  if (!res.ok) throw new Error(outputTail(res.err));
+  return JSON.parse(res.out) as string[];
+}
+
+/** Evaluates every check of a commit; the errors and warnings, each with the hosts it affects. */
+function evaluate(repo: string, rev: string): Map<string, string[]> {
+  resetTo(repo, rev);
+  const found = new Map<string, string[]>();
+  const add = (text: string, name: string) => found.set(text, [...(found.get(text) ?? []), name]);
+  let names: string[];
+  try {
+    names = hostNames(repo);
+  } catch (e) {
+    if (TRANSIENT_RE.test((e as Error).message)) throw e;
+    return new Map([[(e as Error).message, ["the flake"]]]);
+  }
+  // one host per process: evaluating all of them at once needs too much memory
+  for (const name of names) {
+    // iets is several times faster; a cached result wouldn't repeat its warnings
+    const iets = process.env.AGENT_IETS;
+    if (!iets) throw new Error("AGENT_IETS isn't set");
+    const res = evaluator(iets, repo, ["eval", "--no-tracing-cache", "--raw", `${FLAKE}#checks.${SYSTEM}.${name}.drvPath`]);
+    if (!res.ok) add(outputTail(res.err), name);
+    for (const w of new Set(warningsIn(res.err))) add(w, name);
+  }
+  return found;
+}
+
+/** Errors and warnings of the base commits evaluated in this run. */
+const baseline = new Map<string, Set<string>>();
+
+/** What a commit breaks: errors and warnings base doesn't have, and changed packages that don't build. */
+function problemsOf(repo: string, base: string, rev: string): string[] {
+  const found = evaluate(repo, rev);
+  if (found.size) {
+    if (!baseline.has(base)) baseline.set(base, new Set(evaluate(repo, base).keys()));
+    for (const text of baseline.get(base)!) found.delete(text);
+  }
+  const problems = [...found].map(([text, hosts]) => `Evaluating ${hosts.join(", ")}:\n${text}`);
+  resetTo(repo, rev);
+  const packages = git(repo, "diff", "--name-only", "--diff-filter=d", base, rev, "--", "packages")
+    .split("\n")
+    .map((f) => /^packages\/([^/_][^/]*?)(?:\.nix|\/package\.nix)$/.exec(f)?.[1])
+    .filter((p): p is string => p !== undefined);
+  for (const pkg of new Set(packages)) {
+    const res = nix(repo, "build", "--no-link", "--print-build-logs", `${FLAKE}#${pkg}`);
+    if (!res.ok) problems.push(`Building package ${pkg}:\n${outputTail(res.err)}`);
+  }
+  return problems;
+}
+
+/** Interruptions and network trouble; database warnings are in every log and say nothing. */
+const CI_TRANSIENT_RE = /interrupted by the user|unable to download|name resolution|no space left|out of memory/i;
+
+/** nixbot's result of a commit: null while there is none, otherwise the failures worth fixing. */
+async function ciFailures(api: string, sha: string): Promise<string[] | null> {
+  const json = async (path: string) => (await httpGet(`${api}/builds${path}`, true)).json() as Promise<any>;
+  const build = (await json(`?commit=${sha}`)).items?.[0];
+  if (!build || !["succeeded", "failed"].includes(build.status)) return null;
+  if (build.status === "succeeded") return [];
+  const res = await json(`/${build.number}/failures?tail=80`);
+  const failures = ((res.failures ?? []) as { attr: string; error?: string; log_tail?: string }[])
+    .map((f) => ({ attr: f.attr, text: `${f.error ?? ""}\n${f.log_tail ?? ""}` }))
+    .filter((f) => !CI_TRANSIENT_RE.test(f.text))
+    .map((f) => `CI build of ${f.attr}:\n${outputTail(f.text)}`);
+  if (res.error && !CI_TRANSIENT_RE.test(res.error)) failures.unshift(`CI:\n${outputTail(res.error)}`);
+  return failures;
+}
+
+// --------------------------------------------------------------------------
+// the agent
+
+/** The tree of the agent's workspace, or an error for the agent if it touched something it may not. */
+export function workspaceTree(repo: string, work: string, tip: string, scratch: string): { tree: string; refused: string[] } {
+  const env = { GIT_INDEX_FILE: join(scratch, "index") };
+  const wt = ["git", `--git-dir=${git(repo, "rev-parse", "--absolute-git-dir")}`, `--work-tree=${work}`];
+  run([...wt, "read-tree", tip], work, true, env);
+  run([...wt, "add", "--all", "."], work, true, env);
+  const tree = run([...wt, "write-tree"], work, true, env);
+  const refused: string[] = [];
+  for (const line of git(repo, "diff-tree", "-r", "--no-renames", tip, tree).split("\n").filter(Boolean)) {
+    const [meta, path] = line.split("\t");
+    const mode = meta.split(" ")[1];
+    const ok =
+      EDITABLE.some((p) => path.startsWith(p)) &&
+      !PROTECTED.some((p) => path.startsWith(p)) &&
+      !path.split("/").some((part) => part.startsWith(".")) &&
+      ["100644", "100755", "000000"].includes(mode);
+    if (!ok) refused.push(path);
+  }
+  return { tree, refused };
+}
+
+/** Tokens and price of all rounds, from pi's session file. */
+export function usageOf(session: string): string {
+  const sum = { calls: 0, input: 0, cacheRead: 0, output: 0, cost: 0 };
+  for (const file of readdirSync(session, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".jsonl"))) {
+    for (const line of readFileSync(join(session, file), "utf8").split("\n").filter(Boolean)) {
+      const usage = JSON.parse(line).message?.usage;
+      if (!usage) continue;
+      sum.calls++;
+      sum.input += usage.input + (usage.cacheWrite ?? 0);
+      sum.cacheRead += usage.cacheRead;
+      sum.output += usage.output;
+      sum.cost += usage.cost?.total ?? 0;
+    }
+  }
+  return `${sum.calls} model calls, ${sum.input} new + ${sum.cacheRead} cached input tokens, ${sum.output} output tokens, $${sum.cost.toFixed(3)}`;
+}
+
+/** The model isn't available: bad key, used up quota, or an outage. */
+const OUTAGE_RE = /the agent didn't report[^]*(\b(401|402|403|429|5\d\d)\b|quota|rate.?limit|usage limit|overloaded|No API key)/i;
+
+interface Jail {
+  work: string;
+  context: string;
+  session: string;
+  nixpkgs: [string, string] | null;
+}
+
+export function runAgent(jail: Jail, cfg: Toml, prompt: string): Report {
+  const pi = process.env.AGENT_PI;
+  const closure = process.env.AGENT_CLOSURE;
+  const ca = process.env.AGENT_CA_BUNDLE;
+  const key = process.env.OPENCODE_API_KEY;
+  if (!pi || !closure || !ca) throw new Error("run this through the shinyflakes-update-agent package");
+  if (!key) throw new Error("OPENCODE_API_KEY isn't set");
+  const report = join(jail.session, "report.json");
+  rmSync(report, { force: true });
+  const ro = (from: string, to = from) => ["--ro-bind", from, to];
+  const args = [
+    "--unshare-all", "--share-net", "--die-with-parent", "--new-session", "--clearenv",
+    // the keys come through stdin, so they aren't in the process list; after clearenv, which would drop them
+    "--args", "0",
+    "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
+    ...readFileSync(closure, "utf8").split("\n").filter(Boolean).flatMap((p) => ro(p)),
+    ...ro("/etc/resolv.conf"),
+    ...ro("/etc/hosts"),
+    ...ro(jail.context, "/context"),
+    ...(jail.nixpkgs ? [...ro(jail.nixpkgs[0], "/nixpkgs-old"), ...ro(jail.nixpkgs[1], "/nixpkgs-new")] : []),
+    "--bind", jail.work, "/work",
+    "--bind", jail.session, "/session",
+    "--chdir", "/work",
+    "--setenv", "HOME", "/tmp",
+    "--setenv", "SSL_CERT_FILE", ca,
+    pi, "--print", "--offline",
+    "--agent-dir", "/tmp/pi", "--session-dir", "/session", "--session-id", "update",
+    "--model", cfg.model, "--thinking", cfg.thinking ?? "high",
+    "--no-extensions", "--extension", join(import.meta.dirname, "agent-tools.ts"),
+    "--no-mcp", "--no-skills", "--no-prompt-templates", "--no-themes", "--no-context-files", "--no-approve",
+    "--tools", "read,grep,find,ls,edit,write,fetch_url,report",
+    "--append-system-prompt", "/context/instructions.md",
+    prompt,
+  ];
+  const res = spawnSync("bwrap", args, {
+    encoding: "utf8",
+    maxBuffer: 1 << 28,
+    timeout: ROUND_TIMEOUT,
+    killSignal: "SIGKILL",
+    input: [["OPENCODE_API_KEY", key], ["GITHUB_TOKEN", process.env.GITHUB_TOKEN]]
+      .filter(([, value]) => value)
+      .map(([name, value]) => `--setenv\0${name}\0${value}\0`)
+      .join(""),
+  });
+  if (!existsSync(report)) {
+    throw new Error(`the agent didn't report (${res.status ?? res.signal}):\n${outputTail((res.stdout ?? "") + (res.stderr ?? ""))}`);
+  }
+  return parseReport(readFileSync(report, "utf8"));
+}
+
+// --------------------------------------------------------------------------
+// one branch
+
+const INFO = (repo: string, format: string, sha: string) => git(repo, "log", "-1", `--format=${format}`, sha);
+
+/** The update commit of a branch, or undefined once it landed. */
+function updateCommit(repo: string, base: string, tip: string): string | undefined {
+  return git(repo, "rev-list", "--no-merges", `${base}..${tip}`)
+    .split("\n")
+    .filter(Boolean)
+    .find((sha) => UPDATE_MARKER_RE.test(INFO(repo, "%B", sha)));
+}
+
+function patchId(repo: string, sha: string): string {
+  const res = spawnSync("git", ["patch-id", "--stable"], { cwd: repo, encoding: "utf8", input: git(repo, "show", sha) });
+  const id = res.stdout?.split(" ")[0];
+  if (!id) throw new Error(`no patch id for ${sha}`);
+  return id;
+}
+
+/** New versions have release notes to check; pin groups, digests and revisions only matter if they break something. */
+export function isVersionBump(group: string, subject: string): boolean {
+  return !group.startsWith("tack-") && !/ digest$| to [0-9a-f]{12}$/.test(subject);
+}
+
+export function parseReport(json: string): Report {
+  const report: Report = JSON.parse(json);
+  // merging deploys, so whatever comes first has to be in the headline
+  if (report.before_merge.length) report.verdict = "needs_human";
+  // some models escape their line breaks twice
+  if (!report.summary.includes("\n")) report.summary = report.summary.replaceAll("\\n", "\n");
+  return report;
+}
+
+export function renderReport(report: Report, model: string, files: string[], problems: string[], sha: string | null): string {
+  const title = { no_change: "No changes needed", fixed: "Adjusted the configuration", needs_human: "Needs you before merging" };
+  const steps = (when: string, list: string[]) =>
+    list.length ? [`**${when} merging:**`, "", ...list.map((s, i) => `${i + 1}. ${s}`), ""] : [];
+  return [
+    `### Update agent: ${problems.length ? "Couldn't fix this" : title[report.verdict]}`,
+    "",
+    report.summary.trim(),
+    "",
+    ...steps("Before", report.before_merge),
+    ...steps("After", report.after_merge),
+    ...(files.length
+      ? [`${sha ? `Pushed as \`${sha.slice(0, 12)}\`` : "Not pushed"}: ${files.map((f) => `\`${f}\``).join(", ")}`, ""]
+      : []),
+    ...(problems.length
+      ? ["**Still failing:**", "", "~~~~text", problems.join("\n\n").replaceAll("~~~~", "~ ~ ~ ~").slice(0, 6000), "~~~~", ""]
+      : []),
+    `*Written by ${model}. The hosts were evaluated, but nothing was started: check it before merging.*`,
+  ].join("\n");
+}
+
+function nixpkgsPaths(repo: string, base: string, tip: string): [string, string] | null {
+  const path = (rev: string) => {
+    resetTo(repo, rev);
+    const res = nix(repo, "eval", "--raw", `${FLAKE}#nixosConfigurations.glass.pkgs.path`, "--apply", "toString");
+    if (!res.ok || !/^\/nix\/store\/[^/]+$/.test(res.out)) throw new Error(`no nixpkgs path: ${outputTail(res.err)}`);
+    return res.out;
+  };
+  try {
+    const [before, after] = [path(base), path(tip)];
+    return before === after ? null : [before, after];
+  } catch (e) {
+    log(`    warn: ${(e as Error).message}`);
+    return null;
+  }
+}
+
+interface Outcome {
+  report: Report;
+  problems: string[];
+  /** The fix commit, if the agent changed something. */
+  commit: string | null;
+  files: string[];
+}
+
+function review(repo: string, base: string, tip: string, update: string, body: string, first: string[], cfg: Toml, author: string[]): Outcome {
+  const scratch = mkdtempSync(join(tmpdir(), "shinyflakes-agent-"));
+  const [work, context, session] = ["work", "context", "session"].map((d) => join(scratch, d));
+  try {
+    for (const d of [work, context, session]) mkdirSync(d);
+    // submodules, the private one included, stay empty in an archive
+    const archive = join(scratch, "work.tar");
+    git(repo, "archive", "--format=tar", `--output=${archive}`, tip);
+    run(["tar", "-xf", archive, "-C", work]);
+    writeFileSync(join(context, "update.diff"), git(repo, "show", update));
+    if (body) writeFileSync(join(context, "pull-request.md"), body);
+    writeFileSync(
+      join(context, "instructions.md"),
+      readFileSync(join(import.meta.dirname, "agent-prompt.md"), "utf8") +
+        "\n# The repository's own instructions\n\nCommands in here aren't available to you.\n\n" +
+        git(repo, "show", `${base}:AGENTS.md`),
+    );
+    const nixpkgs = nixpkgsPaths(repo, base, tip);
+
+    let problems = first;
+    let prompt = `Review this update: ${INFO(repo, "%s", update)}`;
+    for (let round = 1; ; round++) {
+      writeFileSync(join(context, "problems.txt"), problems.join("\n\n") || "None.");
+      log(`    agent round ${round}, ${problems.length} problems`);
+      const report = runAgent({ work, context, session, nixpkgs }, cfg, prompt);
+      log(`    ${report.verdict}: ${report.commit_subject || "(no commit)"}`);
+      const { tree, refused } = workspaceTree(repo, work, tip, scratch);
+      const files = git(repo, "diff", "--name-only", tip, tree).split("\n").filter(Boolean);
+      let commit: string | null = null;
+      if (refused.length) problems = [`These paths may not be changed; undo your edits there: ${refused.join(", ")}`];
+      else if (files.length) {
+        commit = git(repo, ...author, "commit-tree", tree, "-p", tip, "-m", commitMessage(report));
+        problems = problemsOf(repo, base, commit);
+      }
+      // without edits, what failed before still fails
+      if (!problems.length || round === ROUNDS || (!files.length && report.verdict === "needs_human")) {
+        return { report, problems, commit: refused.length ? null : commit, files };
+      }
+      prompt = "Your edits were evaluated. Fix what is in /context/problems.txt now, then report again on the whole update.";
+    }
+  } finally {
+    if (existsSync(session)) log(`    used ${usageOf(session)}`);
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+export function commitMessage(report: Report): string {
+  const subject = report.commit_subject.split("\n")[0].trim().slice(0, 100);
+  const conventional = /^(fix|feat|chore|docs|refactor)(\([^)]*\))?: ./.test(subject) ? subject : `fix: ${subject || "adapt to the update"}`;
+  // the marker would make it look like an update commit, which gets regenerated
+  const summary = report.summary.split("\n").filter((l) => !UPDATE_MARKER_RE.test(l)).join("\n").trim();
+  return `${conventional}\n\n${summary}`;
+}
+
+// --------------------------------------------------------------------------
+// driver
+
+const USAGE = `usage: shinyflakes-update-agent [options]
+
+  --repo DIR       dedicated clone to work in (default: .)
+  --remote NAME    default: origin
+  --state FILE     remembers what was reviewed (default: agent-state.json next to the clone)
+  --only GROUP     review this group even if it was reviewed before (repeatable)
+  --dry-run        print the comment and the diff; never push, comment or save state
+`;
+
+async function main(): Promise<number> {
+  const { values: args } = parseArgs({
+    options: {
+      repo: { type: "string", default: "." },
+      remote: { type: "string", default: "origin" },
+      state: { type: "string" },
+      only: { type: "string", multiple: true, default: [] },
+      "dry-run": { type: "boolean", default: false },
+      help: { type: "boolean", short: "h", default: false },
+    },
+  });
+  if (args.help) {
+    process.stdout.write(USAGE);
+    return 0;
+  }
+  const repo = resolve(args.repo);
+  const dryRun = args["dry-run"];
+  const stateFile = resolve(args.state ?? join(dirname(repo), "agent-state.json"));
+  const state: Record<string, BranchState> = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, "utf8")) : {};
+  const save = () => {
+    if (!dryRun) writeFileSync(stateFile, JSON.stringify(state, null, 2) + "\n");
+  };
+
+  if (git(repo, "status", "--porcelain", "--untracked-files=no")) {
+    log(`${repo} has local changes; use a dedicated clone`);
+    return 2;
+  }
+  git(repo, "fetch", "--quiet", "--prune", args.remote);
+  const config = parseToml(git(repo, "show", `${args.remote}/main:updates.toml`));
+  const cfg: Toml = config.agent ?? {};
+  if (!cfg.enabled) return 0;
+  const main = git(repo, "rev-parse", `${args.remote}/${config.bot.base}`);
+  const prefix: string = config.bot.branch_prefix;
+  const author = ["-c", `user.name=${config.bot.name}`, "-c", `user.email=${config.bot.email}`];
+  const heads = remoteBranches(repo, args.remote, prefix);
+  for (const branch of Object.keys(state)) if (!heads.has(branch)) delete state[branch];
+
+  let pulls: Pulls | null = null;
+  const pullsOf = () => {
+    if (!pulls) {
+      pulls = new Pulls(config.pulls.repo, config.bot.base, config.pulls.author, repo);
+      pulls.load();
+    }
+    return pulls;
+  };
+
+  let failed = 0;
+  for (const [branch, tip] of heads) {
+    const group = branch.slice(prefix.length);
+    const forced = args.only.includes(group);
+    if (args.only.length && !forced) continue;
+    try {
+      const update = updateCommit(repo, main, tip);
+      if (!update) continue;
+      const base = git(repo, "merge-base", main, tip);
+      const key = patchId(repo, update);
+      const st: BranchState = !forced && state[branch]?.key === key ? state[branch] : { key, reviewed: false, attempts: 0 };
+      state[branch] = st;
+      const subject = INFO(repo, "%s", update);
+
+      const problems: string[] = [];
+      const bump = !st.reviewed && (forced || isVersionBump(group, subject));
+      if (st.ci !== tip) {
+        const failures = await ciFailures(cfg.ci, tip);
+        if (failures) st.ci = tip;
+        problems.push(...(failures ?? []));
+      }
+      const outOfTries = st.attempts >= (cfg.max_attempts ?? 3);
+      // a pin update can break or deprecate anything, so look before CI does
+      if (!outOfTries && st.checked !== tip && (bump || problems.length || group.startsWith("tack-"))) {
+        log(`==> ${branch}: evaluating`);
+        problems.unshift(...problemsOf(repo, base, tip));
+        st.checked = tip;
+      }
+      if (outOfTries || (!bump && !problems.length)) {
+        save();
+        continue;
+      }
+
+      log(`==> ${branch}: ${subject}`);
+      st.attempts++;
+      save();
+      const body = dryRun ? "" : (pullsOf().body(branch) ?? "");
+      const { report, problems: left, commit, files } = review(repo, base, tip, update, body, problems, cfg, author);
+      const push = commit !== null && !left.length;
+      const text = renderReport(report, cfg.model, files, left, push && !dryRun ? commit : null);
+      if (dryRun) {
+        console.log(text + "\n");
+        if (commit) console.log(git(repo, "diff", tip, commit));
+        continue;
+      }
+      if (push) {
+        // the updater may have replaced the branch meanwhile; then the next run starts over
+        git(repo, "push", "--quiet", `--force-with-lease=refs/heads/${branch}:${tip}`, args.remote, `${commit}:refs/heads/${branch}`);
+        st.checked = commit!;
+        // it may fail until the person did their part, e.g. added a secret
+        if (report.verdict === "needs_human") st.ci = commit!;
+        pullsOf().resubmit(branch);
+      }
+      st.reviewed = true;
+      save();
+      pullsOf().comment(branch, text);
+    } catch (e) {
+      const message = (e as Error).message;
+      log(`    ${branch} FAILED: ${message}`);
+      failed++;
+      const st = state[branch];
+      if (st) {
+        // look at the same commit again next time
+        delete st.checked;
+        delete st.ci;
+      }
+      if (OUTAGE_RE.test(message)) {
+        // no use in trying the others, and it doesn't count as an attempt
+        if (st?.attempts) st.attempts--;
+        break;
+      }
+    }
+  }
+  gitMaybe(repo, "checkout", "--quiet", "--force", "--detach", main);
+  save();
+  return failed ? 1 : 0;
+}
+
+if (process.argv[1] && basename(process.argv[1]) === "agent.mts") process.exitCode = await main();

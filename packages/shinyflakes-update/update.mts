@@ -12,45 +12,27 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
+import { type Change, packageChanges, renderChanges, repoOfUrl } from "./changelog.mts";
+import {
+  cmpVersion,
+  fixCommits,
+  FLAKE,
+  git,
+  gitMaybe,
+  httpGet,
+  log,
+  outputTail,
+  parseToml,
+  remoteBranches,
+  resetTo,
+  run,
+  type Toml,
+  TRANSIENT_RE,
+  type Version,
+} from "./lib.mts";
+import { Pulls } from "./pulls.mts";
 
-const FLAKE = ".?submodules=1";
 const UPDATE_COMMENT_RE = /^\s*#\s*update:\s*(.*?)\s*$/;
-
-type Toml = Record<string, any>;
-
-function log(msg: string): void {
-  process.stderr.write(msg + "\n");
-}
-
-function run(cmd: string[], cwd?: string, check = true, env?: NodeJS.ProcessEnv): string {
-  const res = spawnSync(cmd[0], cmd.slice(1), {
-    cwd,
-    env: env ? { ...process.env, ...env } : process.env,
-    encoding: "utf8",
-    maxBuffer: 1 << 30,
-  });
-  if (res.error) throw new Error(`${cmd.join(" ")}: ${res.error.message}`);
-  if (check && res.status !== 0) {
-    const out = (res.stdout ?? "") + (res.stderr ?? "");
-    throw new Error(`${cmd.join(" ")} failed (${res.status}):\n${out.slice(-3000)}`);
-  }
-  return (res.stdout ?? "").trim();
-}
-
-function git(repo: string, ...args: string[]): string {
-  return run(["git", ...args], repo);
-}
-
-function gitMaybe(repo: string, ...args: string[]): string {
-  return run(["git", ...args], repo, false);
-}
-
-/** Node has no TOML parser; the nix we already depend on does. */
-function parseToml(text: string): Toml {
-  return JSON.parse(
-    run(["nix-instantiate", "--eval", "--strict", "--json", "--argstr", "s", text, "--expr", "{ s }: builtins.fromTOML s"]),
-  );
-}
 
 /** POSIX-shell-like word splitting with quotes and backslashes (like Python's shlex.split). */
 function shlexSplit(s: string): string[] {
@@ -154,15 +136,6 @@ function stem(path: string): string {
 
 const VERSION_RE = /^(\D*?)(\d+(?:\.\d+)*)(.*)$/;
 
-type Version = number[];
-
-function cmpVersion(a: Version, b: Version): number {
-  for (let i = 0; i < Math.min(a.length, b.length); i++) {
-    if (a[i] !== b[i]) return a[i] - b[i];
-  }
-  return a.length - b.length;
-}
-
 /** Split a tag into (prefix, component count, suffix, numbers). */
 function shape(tag: string): { key: string; nums: Version } | null {
   const m = VERSION_RE.exec(tag);
@@ -211,16 +184,6 @@ function newest(current: string, candidates: string[], allowMajor: boolean, tagR
 
 // --------------------------------------------------------------------------
 // data sources
-
-async function httpGet(url: string, json: boolean): Promise<Response> {
-  const headers: Record<string, string> = { "User-Agent": "shinyflakes-update" };
-  if (json) headers.Accept = "application/json";
-  const token = process.env.GITHUB_TOKEN;
-  if (token && url.startsWith("https://api.github.com/")) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(url, { headers, signal: AbortSignal.timeout(30_000) });
-  if (!res.ok) throw new Error(`GET ${url}: ${res.status} ${res.statusText}`);
-  return res;
-}
 
 async function latestGithubRelease(repo: string, current: string): Promise<string | null> {
   const releases = (await (await httpGet(`https://api.github.com/repos/${repo}/releases?per_page=50`, true)).json()) as {
@@ -288,6 +251,12 @@ class Registry {
     const cfg = JSON.parse(run(["skopeo", "inspect", "--retry-times", "3", "--raw", "--config", `docker://${ref}`]));
     return new Set([`${cfg.os ?? "linux"}/${cfg.architecture ?? "amd64"}`]);
   }
+
+  labels(ref: string): Record<string, string> {
+    const args = ["--override-os", "linux", "--override-arch", "amd64", "inspect", "--retry-times", "3", "--config"];
+    // skopeo refuses a tag next to a digest
+    return JSON.parse(run(["skopeo", ...args, `docker://${ref.replace(/:[^:@/]+@/, "@")}`])).config?.Labels ?? {};
+  }
 }
 
 // --------------------------------------------------------------------------
@@ -297,9 +266,32 @@ interface Group {
   name: string;
   kind: string;
   title: string;
-  /** Returns the commit subject, or null if there is nothing to do. */
-  apply: (wt: string) => Promise<string | null>;
+  /** Edits the checkout; null if there is nothing to do. */
+  apply: (wt: string) => Promise<Update | null>;
   details: string[];
+  /** Compare the hosts' packages in the pull request. */
+  diffHosts?: boolean;
+}
+
+interface Update {
+  /** The commit subject. */
+  subject: string;
+  changes: Change[];
+  /** Why the update doesn't evaluate or build; it's pushed anyway, to be fixed on its branch. */
+  problem?: string | null;
+}
+
+/** The error of a check the update fails. Transient failures are thrown, so the group is retried on the next run. */
+async function problemOf(check: () => unknown): Promise<string | null> {
+  try {
+    await check();
+    return null;
+  } catch (e) {
+    const message = (e as Error).message;
+    if (TRANSIENT_RE.test(message)) throw e;
+    log(`    broken: ${message}`);
+    return message;
+  }
 }
 
 function nixBuild(repo: string, attr: string): void {
@@ -327,7 +319,7 @@ function uncachedDrvs(repo: string): UncachedDrv[] {
   const names = JSON.parse(run(["nix", "eval", "--json", checks, "--apply", "builtins.attrNames"], repo)) as string[];
   const nix = (args: string[], input?: string) => {
     const res = spawnSync("nix", args, { cwd: repo, encoding: "utf8", maxBuffer: 1 << 30, input });
-    if (res.status !== 0) throw new Error(`nix ${args.join(" ")} failed:\n${(res.stderr ?? "").slice(-3000)}`);
+    if (res.status !== 0) throw new Error(`nix ${args.join(" ")} failed (${res.status}):\n${outputTail(res.stderr ?? "")}`);
     return res;
   };
   const drvs = new Set<string>();
@@ -409,6 +401,29 @@ async function hydraFailures(repo: string, ignore: string[]): Promise<string[]> 
 
 // --- tack ------------------------------------------------------------------
 
+/** Pins whose revision differs between two versions of the lock file. */
+function pinChanges(before: Toml, after: Toml): Change[] {
+  const changes: Change[] = [];
+  for (const [name, pin] of Object.entries(after)) {
+    const old = before[name];
+    if (name.startsWith("$") || !old?.rev || !pin.rev || old.rev === pin.rev) continue;
+    const nixpkgs = pin.type === "tarball" && /^https:\/\/(releases|channels)\.nixos\.org\//.test(pin.url);
+    changes.push({
+      name,
+      from: old.version ?? old.rev.slice(0, 12),
+      to: pin.version ?? pin.rev.slice(0, 12),
+      repo: nixpkgs ? "NixOS/nixpkgs" : pin.type === "github" ? `${pin.owner}/${pin.repo}` : null,
+      gitUrl: pin.type === "git" ? pin.url : undefined,
+      versioned: Boolean(old.version && pin.version && old.version !== pin.version),
+      fromRef: old.rev,
+      toRef: pin.rev,
+      // thousands of commits; the hosts' package changes say more
+      linkOnly: nixpkgs,
+    });
+  }
+  return changes;
+}
+
 function tackGroups(repo: string, cfg: Toml): Group[] {
   if (cfg.enabled === false) return [];
   const pins = parseToml(readFileSync(join(repo, ".tack/pins.toml"), "utf8"));
@@ -418,20 +433,31 @@ function tackGroups(repo: string, cfg: Toml): Group[] {
   names = names.filter((n) => !(cfg.exclude ?? []).includes(n));
   const after: Toml = cfg.after ?? {};
   const hydra: Toml = cfg.hydra ?? {};
+  const lock = ".tack/pins.lock.json";
   return names.map((name) => ({
     name: `tack-${name}`,
     kind: "tack",
     title: `tack group ${name}`,
     details: [],
+    diffHosts: (cfg.dix?.groups ?? []).includes(name),
     apply: async (wt) => {
       run(["tack", "update", name], wt);
       if (!isDirty(wt)) return null;
-      for (const cmd of (after[name]?.commands ?? []) as string[][]) run(cmd, wt);
-      if ((hydra.groups ?? []).includes(name)) {
-        const broken = await hydraFailures(wt, hydra.ignore ?? []);
-        if (broken.length) throw new Error(`not pushed, these packages failed on Hydra: ${broken.join(", ")}`);
-      }
-      return `chore(deps): tack update ${name}`;
+      let broken: string[] = [];
+      const problem = await problemOf(async () => {
+        for (const cmd of (after[name]?.commands ?? []) as string[][]) run(cmd, wt);
+        // evaluates every host
+        if ((hydra.groups ?? []).includes(name)) broken = await hydraFailures(wt, hydra.ignore ?? []);
+      });
+      if (broken.length) throw new Error(`not pushed, these packages failed on Hydra: ${broken.join(", ")}`);
+      return {
+        problem,
+        subject: `chore(deps): tack update ${name}`,
+        changes: pinChanges(
+          JSON.parse(git(wt, "show", `HEAD:${lock}`)),
+          JSON.parse(readFileSync(join(wt, lock), "utf8")),
+        ),
+      };
     },
   }));
 }
@@ -445,6 +471,8 @@ interface Annotation {
   datasource: string;
   dep: string;
   branch: string | null;
+  /** Folder of a monorepo the changelog is limited to. */
+  path: string | null;
   key: string;
   value: string;
 }
@@ -461,6 +489,7 @@ function findAnnotations(repo: string, paths: string[]): Annotation[] {
           datasource: attrs.datasource,
           dep: attrs.depName,
           branch: attrs.branch ?? null,
+          path: attrs.path ?? null,
           key: m.groups!.key,
           value: m.groups!.value,
         });
@@ -520,8 +549,25 @@ function annotationGroups(repo: string, cfg: Toml): Group[] {
         // update-hash also refreshes siblings sharing the new rev
         run(["nix", "run", `${FLAKE}#update-hash`, "--", pkgs[0]], wt);
         // update-hash restores the hash on failure; a build is the real check
-        for (const p of pkgs) nixBuild(wt, p);
-        return `chore(deps): update ${dep} to ${ds === "git-refs" ? next.slice(0, 12) : next}`;
+        const problem = await problemOf(() => pkgs.forEach((p) => nixBuild(wt, p)));
+        const show = (v: string) => (ds === "git-refs" ? v.slice(0, 12) : v);
+        const paths = [...new Set(anns.flatMap((a) => (a.path ? [a.path] : [])))].sort();
+        return {
+          problem,
+          subject: `chore(deps): update ${dep} to ${show(next)}`,
+          changes: [
+            {
+              name: dep.replace(/^https?:\/\/(github\.com\/)?/, ""),
+              from: show(current),
+              to: show(next),
+              repo: ds === "github-releases" ? dep : repoOfUrl(dep),
+              versioned: ds !== "git-refs",
+              fromRef: current,
+              toRef: next,
+              paths: paths.length ? paths : undefined,
+            },
+          ],
+        };
       },
     });
   }
@@ -533,6 +579,13 @@ function annotationGroups(repo: string, cfg: Toml): Group[] {
 function packageName(path: string): string {
   const parts = path.split(sep);
   return parts.at(-1) === "package.nix" ? parts.at(-2)! : stem(path);
+}
+
+/** GitHub repository a package is fetched from, as far as its file says so literally. */
+function sourceRepo(text: string): string | null {
+  const owner = /\bowner\s*=\s*"([^"$]+)"/.exec(text)?.[1];
+  const name = /\brepo\s*=\s*"([^"$]+)"/.exec(text)?.[1];
+  return owner && name ? `${owner}/${name}` : repoOfUrl(text);
 }
 
 /** Packages annotated `# update: nix-update [extra args]` above their version. */
@@ -555,10 +608,17 @@ function nixUpdateGroups(repo: string, cfg: Toml): Group[] {
             title: `nix-update ${pkg}`,
             details: [`${file}: ${body}`],
             apply: async (wt) => {
-              run(["nix-update", "--flake", "--build", ...extra, pkg], wt);
+              run(["nix-update", "--flake", ...extra, pkg], wt);
               if (!isDirty(wt)) return null;
-              const m = /^\+\s*version\s*=\s*"([^"]+)"/m.exec(git(wt, "diff", "-U0"));
-              return `chore(deps): update ${pkg}` + (m ? ` to ${m[1]}` : "");
+              const problem = await problemOf(() => nixBuild(wt, pkg));
+              const diff = git(wt, "diff", "-U0", "--", file);
+              const from = /^-\s*version\s*=\s*"([^"]+)"/m.exec(diff)?.[1];
+              const to = /^\+\s*version\s*=\s*"([^"]+)"/m.exec(diff)?.[1];
+              return {
+                problem,
+                subject: `chore(deps): update ${pkg}` + (to ? ` to ${to}` : ""),
+                changes: from && to ? [{ name: pkg, from, to, repo: sourceRepo(lines.join("\n")), versioned: true }] : [],
+              };
             },
           });
         }
@@ -636,10 +696,40 @@ function truthy(v: string): boolean {
   throw new Error(`not a boolean: ${v}`);
 }
 
+/**
+ * The change of one image. Its labels name the source repository and commit;
+ * `changelog=owner/repo` overrides a missing or misleading label.
+ */
+function imageChange(name: string, oldRef: string, newRef: string, override: string | undefined, registry: Registry): Change {
+  const labels = (ref: string): Record<string, string> => {
+    try {
+      return registry.labels(ref);
+    } catch (e) {
+      log(`    warn: no labels for ${ref}: ${(e as Error).message}`);
+      return {};
+    }
+  };
+  const [before, after] = [labels(oldRef), labels(newRef)];
+  const [, oldTag, oldDigest] = parseImage(oldRef)!;
+  const [, newTag, newDigest] = parseImage(newRef)!;
+  const show = (tag: string, digest: string | null) =>
+    oldTag === newTag && digest ? `${tag}@${digest.slice(7, 19)}` : tag;
+  const revision = "org.opencontainers.image.revision";
+  return {
+    name,
+    from: show(oldTag, oldDigest),
+    to: show(newTag, newDigest),
+    repo: override ?? repoOfUrl(after["org.opencontainers.image.source"] ?? ""),
+    versioned: oldTag !== newTag,
+    fromRef: before[revision],
+    toRef: after[revision],
+  };
+}
+
 /** Global defaults from updates.toml, overridden by `# update:` above the image. */
 function imagePolicy(cfg: Toml, img: ImageRef): ImagePolicy | null {
   const inline = img.inline;
-  const unknown = Object.keys(inline).filter((k) => !["enabled", "allow_major", "tag_regex", "platforms"].includes(k));
+  const unknown = Object.keys(inline).filter((k) => !["enabled", "allow_major", "tag_regex", "platforms", "changelog", "group"].includes(k));
   if (unknown.length) throw new Error(`${img.file}: unknown image update keys ${JSON.stringify(unknown.sort())}`);
   if ("enabled" in inline) {
     if (!truthy(inline.enabled)) return null;
@@ -658,19 +748,25 @@ function imagePolicy(cfg: Toml, img: ImageRef): ImagePolicy | null {
 
 function imageGroups(repo: string, cfg: Toml, registry: Registry): Group[] {
   if (cfg.enabled === false) return [];
-  const byRepo = new Map<string, ImageRef[]>();
-  for (const img of findImages(repo, cfg)) byRepo.set(img.repo, [...(byRepo.get(img.repo) ?? []), img]);
+  const byName = new Map<string, ImageRef[]>();
+  for (const img of findImages(repo, cfg)) {
+    const key = img.inline.group ? `group ${img.inline.group}` : img.repo;
+    byName.set(key, [...(byName.get(key) ?? []), img]);
+  }
   const groups: Group[] = [];
-  for (const name of [...byRepo.keys()].sort()) {
+  for (const name of [...byName.keys()].sort()) {
     const policies = new Map<ImageRef, ImagePolicy>();
-    for (const r of byRepo.get(name)!) {
+    for (const r of byName.get(name)!) {
       const p = imagePolicy(cfg, r);
       if (p) policies.set(r, p);
     }
     const refs = [...policies.keys()];
     if (!refs.length) continue;
+    const repos = [...new Set(refs.map((r) => r.repo))];
+    // images of one project released together only move to tags they all have
+    const lockstep = repos.length > 1 && new Set(refs.map((r) => r.tag)).size === 1;
     groups.push({
-      name: imageSlug(name),
+      name: refs[0].inline.group ? `image-${sanitize(refs[0].inline.group)}` : imageSlug(name),
       kind: "image",
       title: `image ${name}`,
       details: [
@@ -684,15 +780,17 @@ function imageGroups(repo: string, cfg: Toml, registry: Registry): Group[] {
           const ref = refOf(r);
           if (changes.has(ref)) continue;
           const policy = policies.get(r)!;
-          const newTag = newest(r.tag, registry.tags(name), policy.allowMajor, policy.tagRegex);
+          let tags = registry.tags(r.repo);
+          if (lockstep) tags = tags.filter((t) => repos.every((other) => registry.tags(other).includes(t)));
+          const newTag = newest(r.tag, tags, policy.allowMajor, policy.tagRegex);
           if (newTag === null && r.digest === null) continue;
-          let newRef = `${name}:${newTag ?? r.tag}`;
+          let newRef = `${r.repo}:${newTag ?? r.tag}`;
           if (r.digest !== null) {
             const digest = registry.digest(newRef);
             if (digest === r.digest) continue;
             newRef += `@${digest}`;
           }
-          const oldPlatforms = registry.platforms(r.digest === null ? ref : `${name}@${r.digest}`);
+          const oldPlatforms = registry.platforms(r.digest === null ? ref : `${r.repo}@${r.digest}`);
           const newPlatforms = registry.platforms(newRef);
           const required =
             policy.platforms === "keep"
@@ -701,6 +799,7 @@ function imageGroups(repo: string, cfg: Toml, registry: Registry): Group[] {
           const missing = required.filter((p) => !newPlatforms.has(p)).sort();
           if (missing.length) {
             log(`skip ${newRef}: missing platforms ${JSON.stringify(missing)}`);
+            if (lockstep) return null;
             continue;
           }
           changes.set(ref, newRef);
@@ -714,8 +813,25 @@ function imageGroups(repo: string, cfg: Toml, registry: Registry): Group[] {
         }
         const [oldRef, newRef] = changes.entries().next().value!;
         const tagOf = (ref: string) => ref.split("@")[0].split(":").at(-1)!;
-        if (tagOf(oldRef) !== tagOf(newRef)) return `chore(deps): update image ${name} to ${tagOf(newRef)}`;
-        return `chore(deps): update image ${name}:${tagOf(newRef)} digest`;
+        const override = (ref: string) => {
+          const repoName = parseImage(ref)![0];
+          return refs.find((r) => r.repo === repoName && r.inline.changelog)?.inline.changelog;
+        };
+        const sameTag = new Set([...changes.values()].map(tagOf)).size === 1;
+        return {
+          subject: !sameTag
+            ? `chore(deps): update image ${name}`
+            : tagOf(oldRef) !== tagOf(newRef)
+              ? `chore(deps): update image ${name} to ${tagOf(newRef)}`
+              : `chore(deps): update image ${name}:${tagOf(newRef)} digest`,
+          changes: [...changes]
+            .map(([from, to]) => imageChange(parseImage(from)![0], from, to, override(from), registry))
+            // images of one project share their release notes
+            .map((c, i, all) => {
+              const seen = all.slice(0, i).some((o) => c.repo && o.repo === c.repo && o.from === c.from && o.to === c.to);
+              return seen ? { ...c, linkOnly: true } : c;
+            }),
+        };
       },
     });
   }
@@ -725,93 +841,35 @@ function imageGroups(repo: string, cfg: Toml, registry: Registry): Group[] {
 // --------------------------------------------------------------------------
 // pull requests
 
-interface Pull {
-  uri: string;
-  state: string;
-}
-
-/**
- * Tangled pull requests through the `tangled` CLI, which must already be
- * logged in as the bot. The record doesn't name its source branch in the
- * listing, so the body carries it in a marker line; only the bot's own pull
- * requests count, so nobody else's body can steer it.
- */
-class Pulls {
-  private byBranch = new Map<string, Pull[]>();
-  private readonly marker = /^shinyflakes-update branch: `([^`]+)`$/m;
-  private readonly repo: string;
-  private readonly target: string;
-  private readonly author: string;
-  private readonly cwd: string;
-
-  constructor(repo: string, target: string, author: string, cwd: string) {
-    if (!repo || !author) throw new Error("[pulls] needs repo and author in updates.toml");
-    this.repo = repo;
-    this.target = target;
-    this.author = author;
-    this.cwd = cwd;
-  }
-
-  private tangled(...args: string[]): string {
-    return run(["tangled", ...args, "--repo", this.repo], this.cwd, true, { TANGLED_INTERACTIVE: "never" });
-  }
-
-  load(): void {
-    const all = JSON.parse(this.tangled("pull", "list", "--state", "all", "--limit", "1000", "--template", "json") || "[]") as {
-      uri: string;
-      state: string;
-      author?: { did?: string; handle?: string };
-      value?: { body?: string };
-    }[];
-    for (const p of all) {
-      if (p.author?.handle !== this.author && p.author?.did !== this.author) continue;
-      const m = this.marker.exec(p.value?.body ?? "");
-      if (!m) continue;
-      this.byBranch.set(m[1], [...(this.byBranch.get(m[1]) ?? []), { uri: p.uri, state: p.state }]);
-    }
-  }
-
-  private open(branch: string): Pull | undefined {
-    return this.byBranch.get(branch)?.find((p) => p.state === "open");
-  }
-
-  body(branch: string, base: string, details: string[]): string {
-    const lines = details.length ? [...details.map((d) => `- \`${d}\``), ""] : [];
-    return [
-      ...lines,
-      `Generated by shinyflakes-update from \`${base.slice(0, 12)}\`. The branch is regenerated on every run;`,
-      "put fixes on `main` or a branch of your own.",
-      "",
-      `shinyflakes-update branch: \`${branch}\``,
-    ].join("\n");
-  }
-
-  /**
-   * After a push: a new version of the open pull request, or a new one. An
-   * unchanged branch only gets one if it never had any, so a pull request
-   * closed by hand stays closed until the update moves on.
-   */
-  sync(branch: string, pushed: boolean, title: string, body: string): void {
-    const open = this.open(branch);
-    if (open) {
-      if (!pushed) return;
-      log(`    resubmit ${open.uri}`);
-      this.tangled("pull", "resubmit", open.uri, "--source-branch", branch);
-      this.tangled("pull", "edit", open.uri, `--title=${title}`, `--body=${body}`);
-      return;
-    }
-    if (!pushed && this.byBranch.has(branch)) return;
-    log("    open pull request");
-    const out = this.tangled("pull", "create", "--from", branch, "--to", this.target, `--title=${title}`, `--body=${body}`);
-    if (out) log(`    ${out.split("\n").at(-1)}`);
-  }
-
-  close(branch: string): void {
-    const open = this.open(branch);
-    if (!open) return;
-    log(`    close ${open.uri}`);
-    this.tangled("pull", "close", open.uri);
-  }
+function pullBody(
+  branch: string,
+  base: string,
+  details: string[],
+  changelog: string,
+  problem: string | null,
+  fixes: string[],
+): string {
+  return [
+    ...(problem
+      ? [
+          `### ${fixes.length ? "Broken without the fixes below" : "Needs fixes"}`,
+          "",
+          "The update alone fails with:",
+          "",
+          "~~~~text",
+          problem.replaceAll("~~~~", "~ ~ ~ ~"),
+          "~~~~",
+          "",
+        ]
+      : []),
+    ...(fixes.length ? ["### Fixes on this branch", "", ...fixes.map((f) => `- ${f}`), ""] : []),
+    ...(details.length ? [...details.map((d) => `- \`${d}\``), ""] : []),
+    ...(changelog ? [changelog, "", "---", ""] : []),
+    `Generated by shinyflakes-update from \`${base.slice(0, 12)}\`. The update is regenerated on every run;`,
+    "commits you add on top of it are kept.",
+    "",
+    `shinyflakes-update branch: \`${branch}\``,
+  ].join("\n");
 }
 
 // --------------------------------------------------------------------------
@@ -834,22 +892,34 @@ function discover(repo: string, config: Toml, registry: Registry): Group[] {
   return groups;
 }
 
-function remoteBranches(repo: string, remote: string, prefix: string): Map<string, string> {
-  const heads = new Map<string, string>();
-  for (const line of git(repo, "ls-remote", "--heads", remote, `refs/heads/${prefix}*`).split("\n")) {
-    if (!line) continue;
-    const [sha, ref] = line.split("\t");
-    heads.set(ref.replace(/^refs\/heads\//, ""), sha);
+/** Toplevel derivations of the hosts in `checks` at a commit; nothing is built. */
+function hostDrvs(repo: string, rev: string): Map<string, string> {
+  resetTo(repo, rev);
+  const names = (attr: string) =>
+    JSON.parse(run(["nix", "eval", "--json", `${FLAKE}#${attr}`, "--apply", "builtins.attrNames"], repo)) as string[];
+  const checks = `checks.${HYDRA_SYSTEM}`;
+  const hosts = new Set(names("nixosConfigurations"));
+  const drvs = new Map<string, string>();
+  // one host per process, like uncachedDrvs
+  for (const name of names(checks).filter((n) => hosts.has(n))) {
+    drvs.set(name, run(["nix", "path-info", "--derivation", `${FLAKE}#${checks}.${name}`], repo));
   }
-  return heads;
+  return drvs;
 }
 
-function resetTo(repo: string, base: string): void {
-  git(repo, "checkout", "--quiet", "--force", "--detach", base);
-  git(repo, "clean", "-ffdq");
-  // .gitmodules URLs are relative to the remote and may change between bases
-  git(repo, "submodule", "sync", "--recursive", "--quiet");
-  git(repo, "submodule", "update", "--init", "--recursive", "--quiet");
+/** The changelog of the commit checked out in repo. Never fails, so it can't hold up an update. */
+async function changelog(repo: string, base: string, changes: Change[], diffHosts: boolean): Promise<string> {
+  let packages = "";
+  if (diffHosts) {
+    const head = git(repo, "rev-parse", "HEAD");
+    try {
+      packages = packageChanges(hostDrvs(repo, base), hostDrvs(repo, head));
+    } catch (e) {
+      log(`    warn: no package changes: ${(e as Error).message}`);
+    }
+    resetTo(repo, head);
+  }
+  return renderChanges(changes, packages);
 }
 
 const USAGE = `usage: shinyflakes-update [options]
@@ -944,10 +1014,10 @@ async function main(): Promise<number> {
       pulls = null;
     }
   }
-  const syncPull = (branch: string, fn: (p: Pulls) => void) => {
+  const syncPull = async (branch: string, fn: (p: Pulls) => void | Promise<void>) => {
     if (!pulls) return;
     try {
-      fn(pulls);
+      await fn(pulls);
     } catch (e) {
       log(`    pull request FAILED: ${(e as Error).message}`);
       pullFailed.push(branch);
@@ -960,41 +1030,67 @@ async function main(): Promise<number> {
   const pushed: string[] = [];
   const unchanged: string[] = [];
   const empty: string[] = [];
+  const broken: string[] = [];
   for (const g of groups) {
     const branch = prefix + g.name;
     log(`==> ${branch}`);
     try {
       resetTo(repo, base);
-      const subject = await g.apply(repo);
-      if (subject === null || !isDirty(repo)) {
+      const update = await g.apply(repo);
+      if (update === null || !isDirty(repo)) {
         log("    up to date");
         empty.push(branch);
         continue;
       }
+      const { subject, changes, problem = null } = update;
       git(repo, "add", "--update");
       git(repo, ...author, "commit", "--quiet", "--no-verify", "-m", subject, "-m",
         `Generated by shinyflakes-update from ${base.slice(0, 12)}.`);
-      const tree = git(repo, "rev-parse", "HEAD^{tree}");
       const old = heads.get(branch);
-      const body = () => pulls!.body(branch, base, g.details);
+      let fixes: string[] = [];
       if (old) {
         gitMaybe(repo, "fetch", "--quiet", remote, old);
+        const picks = fixCommits(repo, base, old);
+        for (const sha of picks) {
+          try {
+            git(repo, ...author, "cherry-pick", "--empty=drop", sha);
+          } catch (e) {
+            gitMaybe(repo, "cherry-pick", "--abort");
+            throw new Error(
+              `not pushed, fix ${sha.slice(0, 12)} no longer applies to "${subject}"; ` +
+                `rebase it by hand or drop it from ${branch}:\n${(e as Error).message}`,
+            );
+          }
+        }
+        if (picks.length) {
+          fixes = git(repo, "log", "--reverse", "--format=%s", `-${picks.length}`, `${base}..HEAD`)
+            .split("\n")
+            .filter((s) => s && s !== subject);
+          log(`    kept ${fixes.length} fixes`);
+        }
+      }
+      if (problem) broken.push(branch);
+      const tree = git(repo, "rev-parse", "HEAD^{tree}");
+      const body = async () =>
+        pullBody(branch, base, g.details, await changelog(repo, base, changes, g.diffHosts ?? false), problem, fixes);
+      if (old) {
         if (gitMaybe(repo, "rev-parse", `${old}^{tree}`) === tree) {
           log(`    ${subject}: remote branch already has this tree`);
           unchanged.push(branch);
-          syncPull(branch, (p) => p.sync(branch, false, subject, body()));
+          await syncPull(branch, (p) => p.sync(branch, false, subject, body));
           continue;
         }
       }
       log(`    ${subject}`);
       if (dryRun) {
-        log("    (dry run, not pushed)\n" + git(repo, "show", "--stat", "--format=", "HEAD"));
+        log("    (dry run, not pushed)\n" + git(repo, "diff", "--stat", base, "HEAD"));
+        console.log(`${await body()}\n`);
       } else {
         git(repo, "push", "--quiet", `--force-with-lease=refs/heads/${branch}:${old ?? ""}`, remote,
           `HEAD:refs/heads/${branch}`);
       }
       pushed.push(branch);
-      syncPull(branch, (p) => p.sync(branch, true, subject, body()));
+      await syncPull(branch, (p) => p.sync(branch, true, subject, body));
     } catch (e) {
       // keep going; one broken group must not block the rest
       log(`    FAILED: ${(e as Error).message}`);
@@ -1002,19 +1098,25 @@ async function main(): Promise<number> {
     }
   }
 
+  // A renamed or removed group leaves its branch behind; only a full run knows all groups.
+  if (!args.only.length && !args.kind.length) {
+    const known = new Set(groups.map((g) => prefix + g.name));
+    empty.push(...[...heads.keys()].filter((b) => !known.has(b)));
+  }
+
   // A group that ran cleanly and found nothing means its branch landed or is obsolete.
   for (const branch of empty) {
     const sha = heads.get(branch);
     if (!sha || args["no-prune"]) continue;
     gitMaybe(repo, "fetch", "--quiet", remote, sha);
-    const last = gitMaybe(repo, "log", "-1", "--format=%ae", sha);
-    if (last !== email) {
-      log(`keep ${branch}: last commit is by ${last || "unknown"}, not the bot`);
+    const fixes = fixCommits(repo, base, sha);
+    if (fixes.length) {
+      log(`keep ${branch}: ${fixes.length} fixes on it aren't on ${baseBranch}`);
       continue;
     }
     log(`prune ${branch}` + (dryRun ? " (dry run)" : ""));
     if (dryRun) continue;
-    syncPull(branch, (p) => p.close(branch));
+    await syncPull(branch, (p) => p.close(branch));
     git(repo, "push", "--quiet", `--force-with-lease=refs/heads/${branch}:${sha}`, remote, `:refs/heads/${branch}`);
   }
 
@@ -1022,6 +1124,7 @@ async function main(): Promise<number> {
   log(`\n${dryRun ? "would push" : "pushed"} ${pushed.length}, unchanged ${unchanged.length}, ` +
     `up to date ${empty.length}, failed ${failed.length}, pull request failures ${pullFailed.length}`);
   for (const b of failed) log(`  failed: ${b}`);
+  for (const b of broken) log(`  needs fixes: ${b}`);
   for (const b of pullFailed) log(`  pull request failed: ${b}`);
   return failed.length || pullFailed.length ? 1 : 0;
 }

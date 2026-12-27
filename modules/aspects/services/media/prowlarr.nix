@@ -21,6 +21,7 @@
               prowlarr = {
                 containerConfig = {
                   # update: tag_regex='^release-(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?$'
+                  # update: changelog=Prowlarr/Prowlarr
                   image = "ghcr.io/hotio/prowlarr:release-3.2.1.5871";
                   environments = {
                     PUID = "0";

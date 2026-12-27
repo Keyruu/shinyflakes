@@ -15,6 +15,7 @@
             security.enable = false;
             containers.matter = {
               containerConfig = {
+                # update: changelog=matter-js/python-matter-server
                 image = "ghcr.io/matter-js/python-matter-server:8.1.2";
                 environments = {
                   TZ = "Europe/Berlin";

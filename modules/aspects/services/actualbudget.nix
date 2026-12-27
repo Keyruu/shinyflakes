@@ -14,6 +14,7 @@
           containers = {
             actualbudget = {
               containerConfig = {
+                # update: changelog=actualbudget/actual
                 image = "docker.io/actualbudget/actual-server:26.12.0";
                 publishPorts = [ "127.0.0.1:5006:5006" ];
                 volumes = [

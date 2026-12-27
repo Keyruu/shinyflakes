@@ -65,6 +65,7 @@
             containers = {
               radicale = {
                 containerConfig = {
+                  # update: changelog=tomsquest/docker-radicale
                   image = "docker.io/tomsquest/docker-radicale:3.9.4.0";
                   publishPorts = [
                     "127.0.0.1:${toString my.port}:5232"

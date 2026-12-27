@@ -13,12 +13,13 @@ pkgs.writeShellApplication {
     nix
     nix-update
     skopeo
+    dix
     inputs.tack.packages.${system}.default
     # pull requests; must be logged in as the bot (see the service aspect)
     inputs.tangled.packages.${system}.cli
   ];
   # Node runs the TypeScript directly by stripping its types.
   text = ''
-    exec ${pkgs.nodejs}/bin/node ${./update.mts} "$@"
+    exec ${pkgs.nodejs}/bin/node ${./.}/update.mts "$@"
   '';
 }

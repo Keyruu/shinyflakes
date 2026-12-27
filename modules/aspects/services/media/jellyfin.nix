@@ -113,6 +113,7 @@
             containers = {
               jellyfin = {
                 containerConfig = {
+                  # update: changelog=jellyfin/jellyfin
                   image = "ghcr.io/jellyfin/jellyfin:10.11.11";
                   # AMD Renoir iGPU for VAAPI transcoding
                   devices = [ "/dev/dri:/dev/dri" ];

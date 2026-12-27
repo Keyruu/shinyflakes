@@ -21,6 +21,7 @@
               radarr = {
                 containerConfig = {
                   # update: tag_regex='^release-(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?$'
+                  # update: changelog=Radarr/Radarr
                   image = "ghcr.io/hotio/radarr:release-7.1.2.11103";
                   environments = {
                     PUID = "0";

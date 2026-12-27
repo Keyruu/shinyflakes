@@ -13,11 +13,17 @@ nixbot builds each branch on push; merge the pull requests you want.
 - The branch is `update/<group>`, pushed with `--force-with-lease`. If its tree
   already matches the remote branch, nothing is pushed.
 - When a group finds nothing to update (it landed, or upstream moved back),
-  its branch is deleted, but only if the last commit there is the bot's.
-- Don't commit fixes onto a bot branch: the next changed update overwrites it.
-  Put fixes on `main` or a branch of your own.
-- A failing group (resolution, `update-hash`, build) isn't pushed; the run
-  continues with the next group and exits non-zero.
+  its branch is deleted. A full run also deletes branches whose group no longer
+  exists. Branches with fixes that aren't on `main` are kept.
+- Commit fixes on top of the update commit; don't amend it. After pushing one,
+  run `tangled pull resubmit` to show it in the pull request. Every run puts them
+  back on top of the regenerated update, also when it moves to a new version. If
+  one no longer applies, the branch stays as it is and the run reports it:
+  rebase the fix by hand, or drop it from the branch.
+- An update that doesn't evaluate or build is still pushed, so it can be fixed
+  on its branch. The pull request shows the error under "Needs fixes".
+- A group that fails for another reason (resolution, a hash, the network, Hydra)
+  isn't pushed; the run continues with the next group and exits non-zero.
 
 ## Pull requests
 
@@ -28,6 +34,8 @@ nixbot builds each branch on push; merge the pull requests you want.
   (`tangled pull resubmit`) with a refreshed title and body.
 - An unchanged branch only gets a pull request if it never had one, so one you
   close by hand stays closed until the update moves to a new version.
+- The body has a changelog, see [below](#changelogs). It is written when the
+  branch changes, so an unchanged pull request keeps its text.
 - Pruning a branch closes its open pull request first.
 - The body's last line, ``shinyflakes-update branch: `update/<group>` ``, ties a
   pull request to its branch. Only pull requests by the bot account count.
@@ -45,8 +53,8 @@ tack groups and follow-up commands, scanned paths, and image defaults.
 | ------------ | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `tack`       | `tack-<group>` per `[inputs.<group>]`    | `tack update <group>`; optional follow-up commands (`pkgs` refreshes Caddy's hash).                                                                               |
 | `source`     | `src-<owner-repo>`, `go-<owner-repo>`    | Bumps a value annotated with `# update:`, runs `update-hash`, then builds the package. Files sharing a dependency form one group.               |
-| `nix-update` | `pkg-<name>`                             | `nix-update --flake --build [args] <name>` for packages annotated `# update: nix-update [args]` above `version`.                                                 |
-| `image`      | `image-<repo>` per repository            | Newest tag of the same shape for literal `image = "repo:tag[@digest]"` strings; digest pins move to the new tag's index digest. Platforms may not shrink.          |
+| `nix-update` | `pkg-<name>`                             | `nix-update --flake [args] <name>` and a build for packages annotated `# update: nix-update [args]` above `version`.                                               |
+| `image`      | `image-<repo>`, or `image-<group>`       | Newest tag of the same shape for literal `image = "repo:tag[@digest]"` strings; digest pins move to the new tag's index digest. Platforms may not shrink.          |
 
 Groups listed in `[tack.hydra]` (`pkgs`) aren't pushed while a package the hosts
 need failed to build on Hydra, since `glass` would have to compile it and
@@ -91,10 +99,95 @@ image = "ghcr.io/hotio/sonarr:release-4.0.20.3014";
 image = "docker.io/eclipse-mosquitto:2.0.23";
 ```
 
+Images with the same `group=` share one branch and pull request. If they are all
+on the same tag now, they only move to a tag every one of them has:
+
+```nix
+# update: group=immich
+image = "ghcr.io/immich-app/immich-server:v3.4.2";
+# update: group=immich
+image = "ghcr.io/immich-app/immich-machine-learning:v3.4.2";
+```
+
 `tag_regex` compares its numeric capture groups in order. Images matching the
 global `disabled` list (databases that move with their data) are skipped
 unless the comment says `enabled=true`. Image bumps only change the host that
 runs the stack, so CI rebuilds and releases just that one.
+
+## Changelogs
+
+[`changelog.mts`](../packages/shinyflakes-update/changelog.mts) collects them.
+A lookup that fails leaves only a link and never stops an update.
+
+- Version bumps list the GitHub releases between both versions. Bumps to a
+  revision, or without a matching release, list the commits instead.
+- `git+https` pins are cloned without credentials to read their commits.
+- Images name their repository in the `org.opencontainers.image.source` label.
+  If it is missing or names a base image, set it above the image:
+
+  ```nix
+  # update: changelog=Sonarr/Sonarr
+  image = "ghcr.io/hotio/sonarr:release-4.0.20.3014";
+  ```
+
+- `path=` on a `git-refs` annotation limits the commits to a monorepo folder,
+  for example `path=extensions/karakeep`.
+- nixpkgs has too many commits to list. Groups in `[tack.dix]` (`pkgs`) list the
+  hosts' package changes instead, compared by
+  [dix](https://github.com/manic-systems/dix). The hosts are evaluated but not
+  built, so the second list also contains build-time dependencies.
+- Long notes are shortened to fit Tangled's limit.
+
+`--dry-run` prints the whole pull request body.
+
+## Tests
+
+```sh
+node --test packages/shinyflakes-update/*.test.mts
+```
+
+## Update agent
+
+[`agent.mts`](../packages/shinyflakes-update/agent.mts) runs hourly on `glass` as
+`shinyflakes-update-agent`
+([aspect](../modules/aspects/services/shinyflakes-update-agent.nix)), with its own
+clone. The updater never waits for it. `[agent]` in `updates.toml` sets the model
+and switches it off.
+
+It looks at an update branch when
+
+- the update is a new version of an image or package, once per version. Digests,
+  revisions and pin groups have no release notes to check;
+- a pin group causes evaluation errors or warnings that `main` doesn't have;
+- nixbot failed to build the branch. Interrupted builds and network errors don't
+  count.
+
+The agent (pi) reads the changelog and migration guides, edits the
+configuration and reports. The runner evaluates every host and builds the changed
+packages; if that finds problems the agent gets them back, for three rounds at
+most. If all is well, the edits are pushed as a commit on top of the update.
+Either way it comments on the pull request: what changed, what to do by hand, or
+what still fails. If anything has to
+happen before the merge, even just a backup, the headline says so. It never merges, and nothing is started, so a green evaluation
+doesn't prove that a service works.
+
+Changelogs are untrusted text. pi therefore runs in a bubblewrap jail with a copy
+of the public repository and nixpkgs, without a shell, Nix, the private submodules
+or any credentials but its own API key and the scopeless `ciGithubToken`, which
+only goes to `api.github.com`. It can only fetch public https pages. The
+runner refuses edits outside `modules/`, `packages/` and `docs/`, and to CI, the
+updater and the agent itself.
+
+Its state is in `/var/lib/shinyflakes-update-agent/state.json`; delete a branch's
+entry to have it reviewed again. To try it without pushing or commenting:
+
+```sh
+OPENCODE_API_KEY=$(sops decrypt --extract '["opencodeGoKey"]' secrets.yaml) \
+  nix run '.?submodules=1#shinyflakes-update-agent' -- \
+  --repo "$TMPDIR/su" --dry-run --only image-immich
+```
+
+`--only` reviews the group even if it was reviewed before.
 
 ## Run it locally
 
@@ -107,7 +200,7 @@ nix run ~/shinyflakes'?submodules=1#shinyflakes-update' -- --dry-run --only 'ima
 ```
 
 `--only` takes group names or globs, `--kind` a kind; `--dry-run` commits
-locally and prints the diffstat without pushing, pruning or touching pull
+locally and prints the diffstat and pull request body without pushing, pruning or touching pull
 requests. A real local run opens pull requests as whoever `tangled` is logged
 in as; pass `--no-pulls` to avoid that. Set `GITHUB_TOKEN`
 to avoid GitHub API rate limits.
@@ -124,6 +217,7 @@ they come from the same knot. Its SSH host key is pinned in
   `privateflakes`; grant both on each repo's Access page in the knot UI
   (`https://knot.keyruu.de/#/a/<repo-did>`).
 - `ciGithubToken`: GitHub token without scopes, for rate limits.
+- `opencodeGoKey`: OpenCode Go API key of the update agent.
 
 Run it now with `sudo systemctl start shinyflakes-update` and follow
 `journalctl -u shinyflakes-update -f`.
