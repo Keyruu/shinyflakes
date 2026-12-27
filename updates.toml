@@ -7,6 +7,13 @@ email = "ci-bot@keyruu.de"
 base = "main"
 branch_prefix = "update/"
 
+# A Tangled pull request per pushed branch, opened as `author` through the
+# `tangled` CLI; the service logs it in with ci-bot's app password.
+[pulls]
+enabled = true
+repo = "keyruu.de/shinyflakes"
+author = "ci-bot.keyruu.de"
+
 # One group per `[inputs.<group>]` table in .tack/pins.toml.
 [tack]
 enabled = true
@@ -16,6 +23,13 @@ exclude = []
 # nixpkgs changes Caddy's plugin vendor hash.
 [tack.after.pkgs]
 commands = [["nix", "run", ".?submodules=1#update-hash", "--", "caddy"]]
+
+# Don't push these groups while a package our hosts need failed to build on
+# Hydra; glass would compile it and probably fail the same way. `ignore` takes
+# regexes on the derivation name, e.g. "^libreoffice-" for a flaky test.
+[tack.hydra]
+groups = ["pkgs"]
+ignore = []
 
 # Per-dependency metadata lives next to the value as `# update:` comments
 # (see docs/updates.md); this file only holds global defaults.

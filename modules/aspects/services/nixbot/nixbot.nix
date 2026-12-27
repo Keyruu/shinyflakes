@@ -127,7 +127,8 @@
         evalConcurrency = 1;
         evalWorkerCount = 2;
         evalMaxMemorySize = 4096;
-        buildConcurrency = 4;
+        # a build can use 4 of the 8 cores
+        buildConcurrency = 2;
 
         oidc = {
           enable = true;

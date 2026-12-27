@@ -7,6 +7,7 @@
       {
         config,
         pkgs,
+        inputs',
         self',
         ...
       }:
@@ -15,6 +16,8 @@
         home = "/var/lib/${user}";
         # The knot runs on this host; submodules resolve relative to this remote.
         remote = "ssh://git@knot.lab.keyruu.de:2222/keyruu.de/shinyflakes";
+        # opens the pull requests; matches `[pulls].author` in updates.toml
+        botHandle = "ci-bot.keyruu.de";
         # The knot's host key is pinned in /etc/ssh/ssh_known_hosts
         # (tangled/knot.nix).
         gitConfig = pkgs.writeText "shinyflakes-update.gitconfig" ''
@@ -26,6 +29,7 @@
           runtimeInputs = [
             pkgs.git
             pkgs.openssh
+            inputs'.tangled.packages.cli
             self'.packages.shinyflakes-update
           ];
           text = ''
@@ -36,6 +40,13 @@
             GH_TOKEN=$(cat "$CREDENTIALS_DIRECTORY/github")
             GITHUB_TOKEN=$GH_TOKEN
             export GH_TOKEN GITHUB_TOKEN
+            # A fresh session per run, kept in the runtime directory; the
+            # password only reaches this one command. A failed login leaves
+            # the branches updating and fails the pull request steps.
+            if ! TANGLED_PASSWORD=$(cat "$CREDENTIALS_DIRECTORY/tangled") \
+              tangled auth login ${botHandle}; then
+              echo "tangled login as ${botHandle} failed" >&2
+            fi
             exec shinyflakes-update --repo "$repo" --allow-dirty
           '';
         };
@@ -61,6 +72,9 @@
           ciBotKnotKey = { };
           # GitHub API rate limits for tack and release lookups (no scopes needed).
           ciGithubToken = { };
+          # App password of ci-bot.keyruu.de on pds.keyruu.de, for Tangled
+          # pull requests.
+          ciBotAppPassword = { };
         };
 
         systemd.services.shinyflakes-update = {
@@ -77,6 +91,8 @@
             # skopeo looks for auth.json here; its fallback, /run/containers,
             # is only readable by root.
             XDG_RUNTIME_DIR = "/run/${user}";
+            TANGLED_STATE_DIR = "/run/${user}/tangled";
+            TANGLED_INTERACTIVE = "never";
           };
           serviceConfig = {
             Type = "oneshot";
@@ -86,6 +102,7 @@
             LoadCredential = [
               "github:${config.sops.secrets.ciGithubToken.path}"
               "knot-key:${config.sops.secrets.ciBotKnotKey.path}"
+              "tangled:${config.sops.secrets.ciBotAppPassword.path}"
             ];
             StateDirectory = user;
             CacheDirectory = user;

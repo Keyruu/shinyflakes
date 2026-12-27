@@ -1,10 +1,10 @@
 # Automated dependency updates
 
-[`shinyflakes-update`](../packages/shinyflakes-update/update.py) keeps this
+[`shinyflakes-update`](../packages/shinyflakes-update/update.mts) keeps this
 repo's dependencies current. It runs daily on `glass`
-([aspect](../modules/aspects/services/shinyflakes-update.nix)) and pushes one
-branch per update group to the knot. Open or merge a PR from a branch you want;
-nixbot builds it on push.
+([aspect](../modules/aspects/services/shinyflakes-update.nix)), pushes one
+branch per update group to the knot and opens a Tangled pull request for it.
+nixbot builds each branch on push; merge the pull requests you want.
 
 ## Branch model
 
@@ -19,6 +19,22 @@ nixbot builds it on push.
 - A failing group (resolution, `update-hash`, build) isn't pushed; the run
   continues with the next group and exits non-zero.
 
+## Pull requests
+
+- `[pulls]` in `updates.toml` names the repository and the bot account. The
+  service logs `ci-bot.keyruu.de` in with an app password (SOPS
+  `ciBotAppPassword`) and drives the `tangled` CLI from the `tangled` input.
+- A pushed branch gets a new pull request, or a new version of its open one
+  (`tangled pull resubmit`) with a refreshed title and body.
+- An unchanged branch only gets a pull request if it never had one, so one you
+  close by hand stays closed until the update moves to a new version.
+- Pruning a branch closes its open pull request first.
+- The body's last line, ``shinyflakes-update branch: `update/<group>` ``, ties a
+  pull request to its branch. Only pull requests by the bot account count.
+- A pull request failure is reported and makes the run exit non-zero, but
+  never stops the branch updates. `--no-pulls` skips pull requests; `--dry-run`
+  never touches them.
+
 ## Kinds
 
 Update metadata lives next to each value as a `# update:` comment.
@@ -31,6 +47,14 @@ tack groups and follow-up commands, scanned paths, and image defaults.
 | `source`     | `src-<owner-repo>`, `go-<owner-repo>`    | Bumps a value annotated with `# update:`, runs `update-hash`, then builds the package. Files sharing a dependency form one group.               |
 | `nix-update` | `pkg-<name>`                             | `nix-update --flake --build [args] <name>` for packages annotated `# update: nix-update [args]` above `version`.                                                 |
 | `image`      | `image-<repo>` per repository            | Newest tag of the same shape for literal `image = "repo:tag[@digest]"` strings; digest pins move to the new tag's index digest. Platforms may not shrink.          |
+
+Groups listed in `[tack.hydra]` (`pkgs`) aren't pushed while a package the hosts
+need failed to build on Hydra, since `glass` would have to compile it and
+probably fail too. The updater dry-runs every host in `checks`, then looks up
+each derivation no cache has: Hydra keeps a log for everything it built, so a log
+without a cached output means the build failed. The group fails and names the
+packages; it is retried on the next run. Add a regex to `ignore` to push anyway,
+for example for a flaky test.
 
 Annotations go on the line directly above the value:
 
@@ -83,7 +107,9 @@ nix run ~/shinyflakes'?submodules=1#shinyflakes-update' -- --dry-run --only 'ima
 ```
 
 `--only` takes group names or globs, `--kind` a kind; `--dry-run` commits
-locally and prints the diffstat without pushing or pruning. Set `GITHUB_TOKEN`
+locally and prints the diffstat without pushing, pruning or touching pull
+requests. A real local run opens pull requests as whoever `tangled` is logged
+in as; pass `--no-pulls` to avoid that. Set `GITHUB_TOKEN`
 to avoid GitHub API rate limits.
 
 ## On glass

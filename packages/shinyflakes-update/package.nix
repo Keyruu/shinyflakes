@@ -1,8 +1,10 @@
 {
   inputs,
   pkgs,
-  ...
 }:
+let
+  system = pkgs.stdenv.hostPlatform.system;
+in
 pkgs.writeShellApplication {
   name = "shinyflakes-update";
   runtimeInputs = with pkgs; [
@@ -11,9 +13,12 @@ pkgs.writeShellApplication {
     nix
     nix-update
     skopeo
-    inputs.tack.packages.${pkgs.stdenv.hostPlatform.system}.default
+    inputs.tack.packages.${system}.default
+    # pull requests; must be logged in as the bot (see the service aspect)
+    inputs.tangled.packages.${system}.cli
   ];
+  # Node runs the TypeScript directly by stripping its types.
   text = ''
-    exec ${pkgs.python3}/bin/python3 -I ${./update.py} "$@"
+    exec ${pkgs.nodejs}/bin/node ${./update.mts} "$@"
   '';
 }
