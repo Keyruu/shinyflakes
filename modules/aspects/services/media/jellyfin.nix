@@ -108,15 +108,25 @@
               "config"
               "cache"
             ];
-            security.enable = false;
+            security = {
+              enable = true;
+              # idle ~35, ~110 with one transcode; each ffmpeg adds roughly 60-80 threads
+              pidsLimit = 1024;
+            };
 
             containers = {
               jellyfin = {
                 containerConfig = {
                   # update: changelog=jellyfin/jellyfin
                   image = "ghcr.io/jellyfin/jellyfin:10.11.11";
-                  # AMD Renoir iGPU for VAAPI transcoding
-                  devices = [ "/dev/dri:/dev/dri" ];
+                  # AMD Renoir iGPU for VAAPI transcoding; the render node is enough,
+                  # card0 would add modesetting access
+                  devices = [ "/dev/dri/renderD128:/dev/dri/renderD128" ];
+                  # container root has no DAC_OVERRIDE, so it needs the host's `users`
+                  # group (100) for media that is not world-readable
+                  addGroups = [ "100" ];
+                  # shutdown takes 30-50s; the default kills it after 10s
+                  stopTimeout = 60;
                   volumes = [
                     "${my.stack.path}/config:/config"
                     "${my.stack.path}/cache:/cache"
@@ -132,9 +142,14 @@
                 };
                 # copy instead of ro mount — the plugin writes user-link state back into its
                 # config XML during login; declarative config still wins on every restart
-                serviceConfig.ExecStartPre = "${pkgs.coreutils}/bin/install -Dm600 ${
-                  config.sops.templates."jellyfin-sso.xml".path
-                } ${my.stack.path}/config/plugins/configurations/SSO-Auth.xml";
+                serviceConfig.ExecStartPre = [
+                  "${pkgs.coreutils}/bin/install -Dm600 ${
+                    config.sops.templates."jellyfin-sso.xml".path
+                  } ${my.stack.path}/config/plugins/configurations/SSO-Auth.xml"
+                  # C+ keeps the store's read-only modes; without DAC_OVERRIDE jellyfin
+                  # aborts at startup when it can't rewrite the plugin's meta.json
+                  "${pkgs.coreutils}/bin/chmod -R u+w ${my.stack.path}/config/plugins/sso-authentication"
+                ];
               };
             };
           };
