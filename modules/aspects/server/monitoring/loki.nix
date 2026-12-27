@@ -19,16 +19,18 @@
             server = {
               http_listen_address = "0.0.0.0";
               http_listen_port = 3030;
+              # only Loki's own components use gRPC
+              grpc_listen_address = "127.0.0.1";
             };
             auth_enabled = false;
 
             common = {
               replication_factor = 1;
-              path_prefix = "/tmp/loki";
-              ring = {
-                kvstore.store = "inmemory";
-                instance_addr = "127.0.0.1";
-              };
+              path_prefix = "/var/lib/loki";
+              # Otherwise the query frontend advertises the first interface it finds
+              # at startup, and queries hang once that address is gone.
+              instance_addr = "127.0.0.1";
+              ring.kvstore.store = "inmemory";
             };
 
             schema_config = {
@@ -46,7 +48,13 @@
               ];
             };
 
-            storage_config.filesystem.directory = "/tmp/loki/chunks";
+            storage_config.filesystem.directory = "/var/lib/loki/chunks";
+
+            limits_config.retention_period = "30d";
+            compactor = {
+              retention_enabled = true;
+              delete_request_store = "filesystem";
+            };
 
             analytics.reporting_enabled = false;
           };
