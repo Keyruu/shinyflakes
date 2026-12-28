@@ -7,11 +7,11 @@
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "pocket-id";
   # update: nix-update
-  version = "3.4.0";
+  version = "3.5.0";
 
   src = fetchurl {
     url = "https://github.com/pocket-id/pocket-id/releases/download/v${finalAttrs.version}/pocket-id_linux_amd64";
-    hash = "sha256-KKfHZALkEDqIEq6aiKg+G0LrT7calw0EAO3NcvV+gFw=";
+    hash = "sha256-3EZj7bixl4uKP6vEsvybCtDpIBjdOFNXMZYKEt2U0SY=";
   };
 
   dontUnpack = true;
