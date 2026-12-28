@@ -89,5 +89,25 @@
         ip saddr 10.67.0.1 tcp dport ${config.services.restic.server.listenAddress} accept
       '';
     };
+
+    # Covers the restic timers of every host, so it belongs here and not in
+    # options/backup.nix, which each host includes.
+    alerts = [
+      {
+        service = "restic";
+        name = "BackupOverdue";
+        # Timers report 0 after a reboot until they next run. The last two terms
+        # skip removed timers and ones newer than 36 hours.
+        expr = ''
+          time() - max_over_time(node_systemd_timer_last_trigger_seconds{name=~"restic-.+"}[2d]) > 36 * 3600
+          and node_systemd_timer_last_trigger_seconds
+          and node_systemd_timer_last_trigger_seconds offset 36h
+        '';
+        for = "10m";
+        severity = "critical";
+        summary = "Backup overdue: {{ $labels.name }}";
+        description = "{{ $labels.name }} on {{ $labels.instance }} has not started for more than 36 hours.";
+      }
+    ];
   };
 }

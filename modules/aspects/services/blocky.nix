@@ -158,5 +158,17 @@
           };
         };
       };
+
+    scrape =
+      { config, ... }:
+      [
+        {
+          name = "blocky";
+          metricsPath = "/metrics";
+          interval = "15s";
+          scrapePort = config.services.blocky.settings.ports.http;
+          hostIp = config.services.mesh.ip;
+        }
+      ];
   };
 }

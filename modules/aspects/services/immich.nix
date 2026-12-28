@@ -41,7 +41,10 @@
 
           # Cross-cutting concern overrides — only where defaults don't fit.
           monitor.healthPath = "/api/server/ping";
-          scrape.enable = true;
+          scrape = {
+            enable = true;
+            port = 8081;
+          };
           oidc = {
             enable = true;
             # Web login, account linking and the mobile app use different callbacks.
@@ -81,14 +84,20 @@
                 containerConfig = {
                   # update: group=immich
                   image = "ghcr.io/immich-app/immich-server:v3.4.2";
-                  publishPorts = [ "127.0.0.1:${toString my.port}:2283" ];
+                  publishPorts = [
+                    "127.0.0.1:${toString my.port}:2283"
+                    "127.0.0.1:${toString my.scrape.port}:8081"
+                  ];
                   volumes = [
                     "/etc/localtime:/etc/localtime:ro"
                     "/main/immich:/data"
                     "/main:/usr/src/app/extra-main"
                     "${config.sops.templates."immich-config.json".path}:/immich-config.json:ro"
                   ];
-                  environments.IMMICH_CONFIG_FILE = "/immich-config.json";
+                  environments = {
+                    IMMICH_CONFIG_FILE = "/immich-config.json";
+                    IMMICH_TELEMETRY_INCLUDE = "all";
+                  };
                   environmentFiles = [ config.sops.secrets.immichEnv.path ];
                 };
                 dependsOn = [

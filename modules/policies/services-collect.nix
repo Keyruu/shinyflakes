@@ -9,6 +9,9 @@ in
   den.quirks.scrape = {
     description = "Service metrics endpoints for glass's prometheus";
   };
+  den.quirks.alerts = {
+    description = "Alert rules for glass's prometheus";
+  };
   den.quirks.public-proxy = {
     description = "Service reverse-proxy entries for shard's caddy";
   };
@@ -20,6 +23,7 @@ in
   den.policies.collect-service-facts = { host, ... }: [
     (pipe.from "monitor" [ (pipe.collect ({ host, ... }: true)) ])
     (pipe.from "scrape" [ (pipe.collect ({ host, ... }: true)) ])
+    (pipe.from "alerts" [ (pipe.collect ({ host, ... }: true)) ])
     (pipe.from "public-proxy" [ (pipe.collect ({ host, ... }: true)) ])
     (pipe.from "oidc-config" [ (pipe.collect ({ host, ... }: true)) ])
   ];

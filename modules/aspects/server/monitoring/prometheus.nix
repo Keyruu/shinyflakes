@@ -7,7 +7,10 @@
     {
       nixos =
         {
+          config,
           lib,
+          pkgs,
+          alerts,
           scrape,
           ...
         }:
@@ -35,9 +38,27 @@
               };
             };
 
+            ruleFiles = [
+              (pkgs.writeText "service-alerts.rules" (
+                builtins.toJSON {
+                  groups = lib.mapAttrsToList (name: rules: {
+                    inherit name;
+                    rules = map (a: {
+                      alert = a.name;
+                      inherit (a) expr for;
+                      labels = { inherit (a) severity service; };
+                      annotations = { inherit (a) summary description; };
+                    }) rules;
+                  }) (lib.groupBy (a: a.service) alerts);
+                }
+              ))
+            ];
+
             scrapeConfigs =
               let
                 grouped = lib.groupBy (e: e.name) scrape;
+                # Exporters and containers on this host only listen on loopback.
+                address = e: if e.hostIp == null || e.hostIp == hostIp config then "127.0.0.1" else e.hostIp;
               in
               lib.mapAttrsToList (name: entries: {
                 job_name = name;
@@ -45,14 +66,46 @@
                 scrape_interval = (builtins.head entries).interval;
                 static_configs = [
                   {
-                    targets = lib.concatMap (e: [
-                      "${if e.hostIp != null then e.hostIp else "127.0.0.1"}:${toString e.scrapePort}"
-                    ]) entries;
+                    targets = map (e: "${address e}:${toString e.scrapePort}") entries;
                   }
                 ];
               }) grouped;
           };
         };
+
+      alerts = [
+        {
+          service = "smartctl";
+          name = "SmartHealthFailed";
+          expr = "smartctl_device_smart_status == 0";
+          for = "5m";
+          severity = "critical";
+          summary = "SMART health check failed on {{ $labels.device }}";
+          description = "{{ $labels.device }} on {{ $labels.instance }} reports that it is failing. Replace it.";
+        }
+        {
+          service = "smartctl";
+          name = "SmartBadSectors";
+          # The reallocated count never goes down, so only alert when it grows.
+          expr = ''
+            smartctl_device_attribute{attribute_name=~"Current_Pending_Sector|Offline_Uncorrectable",attribute_value_type="raw"} > 0
+            or increase(smartctl_device_attribute{attribute_name=~"Reallocated_Sector_Ct|Reported_Uncorrect",attribute_value_type="raw"}[1d]) > 0
+          '';
+          for = "5m";
+          severity = "critical";
+          summary = "Bad sectors on {{ $labels.device }}";
+          description = "{{ $labels.attribute_name }} on {{ $labels.device }} ({{ $labels.instance }}): {{ $value }}";
+        }
+        {
+          service = "smartctl";
+          name = "SmartDataMissing";
+          expr = "absent(smartctl_device_smart_status)";
+          for = "30m";
+          severity = "warning";
+          summary = "No SMART data";
+          description = "smartctl_exporter reports no drive health, so SMART failures would go unnoticed.";
+        }
+      ];
 
       # Emit scrape entries for the exporters we set up here. The quirk only
       # fires when this aspect is included, so no host without zfs/smartctl
@@ -60,6 +113,13 @@
       scrape =
         { config, ... }:
         [
+          {
+            name = "prometheus";
+            metricsPath = "/prometheus/metrics";
+            interval = "15s";
+            scrapePort = config.services.prometheus.port;
+            hostIp = hostIp config;
+          }
           {
             name = "zfs";
             metricsPath = "/metrics";

@@ -192,6 +192,15 @@
           };
         };
 
+        # Only /metrics: the listener also serves debug endpoints.
+        services.caddy.extraConfig = ''
+          http://:2019/headscale/metrics {
+            bind ${config.services.mesh.ip}
+            rewrite * /metrics
+            reverse_proxy ${config.services.headscale.settings.metrics_listen_addr}
+          }
+        '';
+
         # OIDC discovery reaches the local Pocket ID service through Caddy.
         # Restart=always retries every 5s if discovery isn't ready yet.
         systemd.services.headscale = {
@@ -448,5 +457,17 @@
           };
         };
       };
+
+    scrape =
+      { config, ... }:
+      [
+        {
+          name = "headscale";
+          metricsPath = "/headscale/metrics";
+          interval = "15s";
+          scrapePort = 2019;
+          hostIp = config.services.mesh.ip;
+        }
+      ];
   };
 }

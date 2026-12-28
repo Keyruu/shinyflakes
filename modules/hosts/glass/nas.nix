@@ -68,5 +68,17 @@
       systemd.services.beszel-agent.environment.EXTRA_FILESYSTEMS =
         "/dev/disk/by-id/ata-ST12000VN0007-2GS116_ZJV47ZND,/dev/disk/by-id/ata-ST12000VN0007-2GS116_ZJV4GM17";
     };
+
+    alerts = [
+      {
+        service = "zfs";
+        name = "ZfsPoolNotOnline";
+        expr = ''node_zfs_zpool_state{state="online"} == 0'';
+        for = "1m";
+        severity = "critical";
+        summary = "ZFS pool {{ $labels.zpool }} is not online";
+        description = "Pool {{ $labels.zpool }} on {{ $labels.instance }} is degraded or worse. Check `zpool status`.";
+      }
+    ];
   };
 }

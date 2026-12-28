@@ -224,6 +224,34 @@
                       };
                       default = { };
                     };
+                    alerts = lib.mkOption {
+                      type = lib.types.attrsOf (
+                        lib.types.submodule {
+                          options = {
+                            expr = lib.mkOption { type = lib.types.str; };
+                            for = lib.mkOption {
+                              type = lib.types.str;
+                              default = "5m";
+                            };
+                            severity = lib.mkOption {
+                              type = lib.types.enum [
+                                "warning"
+                                "critical"
+                              ];
+                              default = "warning";
+                              description = "Critical alerts also go out by email.";
+                            };
+                            summary = lib.mkOption { type = lib.types.str; };
+                            description = lib.mkOption {
+                              type = lib.types.str;
+                              default = "";
+                            };
+                          };
+                        }
+                      );
+                      default = { };
+                      description = "Prometheus alerts for this service, by alert name.";
+                    };
                     scrape = lib.mkOption {
                       type = lib.types.submodule {
                         options = {
@@ -473,6 +501,14 @@
             scrapePort = if svc.scrape.port != null then svc.scrape.port else svc.port;
           }
         ) (lib.filterAttrs (_: svc: svc.scrape.enable) config.services.my);
+
+      alerts =
+        { lib, config, ... }:
+        lib.concatLists (
+          lib.mapAttrsToList (
+            service: svc: lib.mapAttrsToList (name: alert: alert // { inherit name service; }) svc.alerts
+          ) config.services.my
+        );
 
       public-proxy =
         {

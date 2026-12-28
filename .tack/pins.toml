@@ -19,8 +19,6 @@ rust-overlay = "rust-overlay"
 nixpkgs        = { url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst", patches = ["https://github.com/NixOS/nixpkgs/pull/607607", "https://github.com/NixOS/nixpkgs/pull/607213"] }
 nixpkgs-small  = { url = "https://channels.nixos.org/nixos-unstable-small/nixexprs.tar.zst" }
 nixpkgs-stable = { url = "https://channels.nixos.org/nixos-26.05/nixexprs.tar.zst" }
-# a set of nixpkgs revisions by design; keeps its own pins
-nixpkgs-multiverse = { url = "gh:fzakaria/nixpkgs-multiverse", exclude_follow = ["*"] }
 
 [inputs.framework]
 den                          = { url = "gh:denful/den" }
@@ -37,7 +35,8 @@ disko              = { url = "gh:nix-community/disko" }
 lanzaboote         = { url = "gh:nix-community/lanzaboote", tag = "v{version}" }
 sops-nix           = { url = "gh:Mic92/sops-nix" }
 nix-index-database = { url = "gh:nix-community/nix-index-database" }
-nixos-hardware     = { url = "gh:nixos/nixos-hardware" }
+# git, not gh: with a token the NixOS org rejects, codeload answers 404
+nixos-hardware     = { url = "git+https://github.com/NixOS/nixos-hardware" }
 nix-on-droid       = { url = "gh:nix-community/nix-on-droid", follows = { home-manager = "home-manager" } }
 
 [inputs.server]
@@ -64,9 +63,7 @@ nixbot       = { url = "gh:Mic92/nixbot", patches = ["https://github.com/Mic92/n
 nixcord             = { url = "gh:4evy/nixcord" }
 high-tide           = { url = "gh:Nokse22/high-tide", tag = "v{version}" }
 nix-gaming          = { url = "gh:fufexan/nix-gaming" }
-nvf                 = { url = "gh:NotAShelf/nvf" }
 nix-wrapper-modules = { url = "gh:nix-community/nix-wrapper-modules" }
-helium              = { url = "gh:schembriaiden/helium-browser-nix-flake" }
 vicinae-extensions  = { url = "gh:Keyruu/vicinae-extensions/integration" }
 dux-files           = { url = "gh:duxlabs-dev/dux-files" }
 # binary-cached: vicinae.cachix.org,

@@ -1,4 +1,4 @@
-{ ... }:
+{ den, ... }:
 {
   den.aspects.server.alertmanager = {
     nixos = { config, ... }: {
@@ -56,23 +56,33 @@
               repeat_interval = "3h";
               receiver = "me";
               routes = [
+                # Gotify runs on shard, so critical alerts also go out by email.
                 {
-                  match = {
-                    severity = "critical";
-                  };
-                  receiver = "me";
+                  matchers = [ ''severity="critical"'' ];
+                  receiver = "email";
+                  repeat_interval = "24h";
+                  continue = true;
                 }
+                { receiver = "me"; }
               ];
             };
 
             receivers = [
               {
                 name = "me";
-                email_configs = [ ];
                 webhook_configs = [
                   {
                     send_resolved = true;
                     url = "http://127.0.0.1:${toString config.services.prometheus.alertmanagerGotify.port}${config.services.prometheus.alertmanagerGotify.webhookPath}";
+                  }
+                ];
+              }
+              {
+                name = "email";
+                email_configs = [
+                  {
+                    to = den.people.lucas.email;
+                    send_resolved = true;
                   }
                 ];
               }
@@ -145,9 +155,58 @@
                     annotations:
                       summary: Comin has been suspended on {{ $labels.hostname }} for 1 hour
                       description: "Comin suspended for too long\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+                  - alert: HostDiskFillingUp
+                    expr: |
+                      predict_linear(node_filesystem_avail_bytes{fstype=~"ext4|xfs|btrfs|zfs",mountpoint!="/nix/store"}[2d], 3 * 86400) < 0
+                      and node_filesystem_avail_bytes / node_filesystem_size_bytes < 0.3
+                    for: 1h
+                    labels:
+                      severity: warning
+                    annotations:
+                      summary: "{{ $labels.mountpoint }} is filling up (instance {{ $labels.instance }})"
+                      description: "At the rate of the last 2 days, {{ $labels.mountpoint }} is full within 3 days."
+                  - alert: RebootPending
+                    # Comin's flag drops to 0 when comin restarts, so `for: 2d` would
+                    # keep resetting. Compare with 2 days ago and rule out a reboot since.
+                    expr: |
+                      label_replace(
+                        comin_need_to_reboot == 1
+                        and max_over_time(comin_need_to_reboot[6h] offset 2d) == 1,
+                        "host", "$1", "instance", "(.*):.*"
+                      )
+                      and on(host) label_replace(
+                        time() - node_boot_time_seconds > 54 * 3600,
+                        "host", "$1", "instance", "(.*):.*"
+                      )
+                    for: 5m
+                    labels:
+                      severity: warning
+                    annotations:
+                      summary: "Reboot pending on {{ $labels.instance }}"
+                      description: "{{ $labels.instance }} has needed a reboot for more than 2 days."
+                  - alert: AlertDeliveryFailing
+                    expr: increase(alertmanager_notifications_failed_total[15m]) > 0
+                    for: 5m
+                    labels:
+                      severity: critical
+                    annotations:
+                      summary: "Alerts are not delivered by {{ $labels.integration }}"
+                      description: "Alertmanager failed to send notifications by {{ $labels.integration }} in the last 15 minutes."
           ''
         ];
       };
     };
+
+    scrape =
+      { config, ... }:
+      [
+        {
+          name = "alertmanager";
+          metricsPath = "/metrics";
+          interval = "15s";
+          scrapePort = config.services.prometheus.alertmanager.port;
+          hostIp = config.services.mesh.ip;
+        }
+      ];
   };
 }
