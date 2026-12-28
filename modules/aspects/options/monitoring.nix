@@ -26,11 +26,6 @@
 
             logs = {
               enable = lib.mkEnableOption "Push logs";
-              instance = lib.mkOption {
-                type = lib.types.str;
-                default = "";
-                description = "instance label to identify machine";
-              };
 
               lokiAddress = lib.mkOption {
                 type = lib.types.str;
@@ -95,7 +90,7 @@
                         Add = [
                           "job systemd-journal"
                           "hostname ${config.networking.hostName}"
-                          "instance ${cfg.logs.instance}"
+                          "instance ${config.networking.hostName}"
                         ];
                       }
                       {
@@ -145,6 +140,7 @@
             interval = "15s";
             scrapePort = config.services.prometheus.exporters.node.port;
             hostIp = hostIp config;
+            inherit (config.networking) hostName;
           }
           {
             name = "cadvisor";
@@ -152,6 +148,7 @@
             interval = "15s";
             scrapePort = config.services.cadvisor.port;
             hostIp = hostIp config;
+            inherit (config.networking) hostName;
           }
           {
             name = "comin";
@@ -159,6 +156,7 @@
             interval = "15s";
             scrapePort = config.services.comin.exporter.port;
             hostIp = hostIp config;
+            inherit (config.networking) hostName;
           }
         ];
     };

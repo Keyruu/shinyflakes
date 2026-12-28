@@ -498,6 +498,7 @@
             inherit name;
             inherit (svc) port;
             hostIp = hostIp config;
+            inherit (config.networking) hostName;
             scrapePort = if svc.scrape.port != null then svc.scrape.port else svc.port;
           }
         ) (lib.filterAttrs (_: svc: svc.scrape.enable) config.services.my);
