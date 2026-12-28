@@ -40,7 +40,9 @@ Rules:
   major version, a secret added, or something done on the host, use the verdict
   `needs_human` and write exact steps. You may still edit what's safe.
 - Merging deploys to the hosts automatically, without a manual switch. Put manual
-  steps in `before_merge` or `after_merge`; backups come before. If anything has to
+  steps in `before_merge` or `after_merge`. If the new version migrates a database
+  or other stored data, also automatically on its first start, a fresh backup
+  belongs in `before_merge`. If anything has to
   happen before the merge, also just a backup, the verdict is `needs_human`.
 - Don't change versions in restore and recovery docs: backups made before this
   update need the old ones.

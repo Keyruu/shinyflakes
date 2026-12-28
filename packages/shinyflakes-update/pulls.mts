@@ -47,9 +47,9 @@ export class Pulls {
   }
 
   /** A new version of the open pull request, from the pushed branch. */
-  resubmit(branch: string): void {
+  resubmit(branch: string, head: string): void {
     const open = this.open(branch);
-    if (open) this.tangled("pull", "resubmit", open.uri, "--source-branch", branch);
+    if (open) this.tangled("pull", "resubmit", open.uri, "--source-branch", branch, "--head", head);
   }
 
   comment(branch: string, text: string): void {

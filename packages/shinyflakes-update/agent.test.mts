@@ -93,3 +93,39 @@ test("usage adds up all model calls", (t) => {
   writeFileSync(join(dir, "s.jsonl"), [{ type: "session" }, call, { message: { role: "user" } }, call].map((l) => JSON.stringify(l)).join("\n"));
   assert.equal(usageOf(dir), "2 model calls, 22 new + 200 cached input tokens, 10 output tokens, $0.500");
 });
+
+test("a submodule left on another commit doesn't stop the next run, but a failed listing does", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "shinyflakes-agent-test-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const [sub, remote, clone, bin] = ["sub", "remote", "clone", "bin"].map((d) => join(dir, d));
+  for (const d of [sub, remote, bin]) mkdirSync(d);
+  const stub = (name: string, script: string) => writeFileSync(join(bin, name), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+  stub("nix-instantiate", `while [ "$1" != s ]; do shift; done; printf %s "$2"`);
+  stub("tangled", "echo '[]'");
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, GIT_CONFIG_GLOBAL: join(dir, "gitconfig") };
+  writeFileSync(env.GIT_CONFIG_GLOBAL, '[user]\nname = t\nemail = t@example.org\n[protocol "file"]\nallow = always\n');
+  const git = (cwd: string, ...args: string[]) => {
+    const res = spawnSync("git", args, { cwd, env, encoding: "utf8" });
+    assert.equal(res.status, 0, res.stderr);
+  };
+  git(sub, "init", "--quiet", "-b", "main");
+  git(sub, "commit", "--quiet", "--allow-empty", "-m", "one");
+  git(remote, "init", "--quiet", "-b", "main");
+  writeFileSync(
+    join(remote, "updates.toml"),
+    JSON.stringify({ agent: { enabled: true }, bot: { base: "main", branch_prefix: "update/" }, pulls: { repo: "r", author: "a" } }),
+  );
+  git(remote, "submodule", "--quiet", "add", sub, "private");
+  git(remote, "add", "--all");
+  git(remote, "commit", "--quiet", "-m", "init");
+  git(remote, "branch", "update/image-app");
+  git(dir, "clone", "--quiet", "--recurse-submodules", remote, clone);
+  git(join(clone, "private"), "commit", "--quiet", "--allow-empty", "-m", "two");
+
+  const agent = () =>
+    spawnSync(process.execPath, [join(import.meta.dirname, "agent.mts"), "--repo", clone], { env, encoding: "utf8" });
+  const first = agent();
+  assert.equal(first.status, 0, first.stderr);
+  stub("tangled", "echo down >&2; exit 1");
+  assert.notEqual(agent().status, 0);
+});

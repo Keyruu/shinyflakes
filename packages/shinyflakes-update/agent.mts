@@ -15,7 +15,6 @@ import { parseArgs } from "node:util";
 import {
   FLAKE,
   git,
-  gitMaybe,
   httpGet,
   log,
   outputTail,
@@ -58,6 +57,8 @@ interface BranchState {
   key: string;
   reviewed: boolean;
   attempts: number;
+  /** Someone has to act before merging; until then CI may fail, e.g. for want of a secret. */
+  waiting?: boolean;
   /** Commits whose evaluation and CI result were handled. */
   checked?: string;
   ci?: string;
@@ -442,7 +443,8 @@ async function main(): Promise<number> {
     if (!dryRun) writeFileSync(stateFile, JSON.stringify(state, null, 2) + "\n");
   };
 
-  if (git(repo, "status", "--porcelain", "--untracked-files=no")) {
+  // an interrupted run may leave submodules on another commit; resetTo moves them back
+  if (git(repo, "status", "--porcelain", "--untracked-files=no", "--ignore-submodules=all")) {
     log(`${repo} has local changes; use a dedicated clone`);
     return 2;
   }
@@ -456,20 +458,18 @@ async function main(): Promise<number> {
   const heads = remoteBranches(repo, args.remote, prefix);
   for (const branch of Object.keys(state)) if (!heads.has(branch)) delete state[branch];
 
-  let pulls: Pulls | null = null;
-  const pullsOf = () => {
-    if (!pulls) {
-      pulls = new Pulls(config.pulls.repo, config.bot.base, config.pulls.author, repo);
-      pulls.load();
-    }
-    return pulls;
-  };
+  // before any review: without the pull requests nobody would see its result
+  const pulls = new Pulls(config.pulls.repo, config.bot.base, config.pulls.author, repo);
+  if (!dryRun) pulls.load();
+  const open = new Set(pulls.openBranches());
 
   let failed = 0;
   for (const [branch, tip] of heads) {
     const group = branch.slice(prefix.length);
     const forced = args.only.includes(group);
     if (args.only.length && !forced) continue;
+    // not opened yet, or closed by hand
+    if (!dryRun && !open.has(branch)) continue;
     try {
       const update = updateCommit(repo, main, tip);
       if (!update) continue;
@@ -481,7 +481,7 @@ async function main(): Promise<number> {
 
       const problems: string[] = [];
       const bump = !st.reviewed && (forced || isVersionBump(group, subject));
-      if (st.ci !== tip) {
+      if (st.ci !== tip && !st.waiting) {
         const failures = await ciFailures(cfg.ci, tip);
         if (failures) st.ci = tip;
         problems.push(...(failures ?? []));
@@ -501,7 +501,7 @@ async function main(): Promise<number> {
       log(`==> ${branch}: ${subject}`);
       st.attempts++;
       save();
-      const body = dryRun ? "" : (pullsOf().body(branch) ?? "");
+      const body = dryRun ? "" : (pulls.body(branch) ?? "");
       const { report, problems: left, commit, files } = review(repo, base, tip, update, body, problems, cfg, author);
       const push = commit !== null && !left.length;
       const text = renderReport(report, cfg.model, files, left, push && !dryRun ? commit : null);
@@ -514,13 +514,12 @@ async function main(): Promise<number> {
         // the updater may have replaced the branch meanwhile; then the next run starts over
         git(repo, "push", "--quiet", `--force-with-lease=refs/heads/${branch}:${tip}`, args.remote, `${commit}:refs/heads/${branch}`);
         st.checked = commit!;
-        // it may fail until the person did their part, e.g. added a secret
-        if (report.verdict === "needs_human") st.ci = commit!;
-        pullsOf().resubmit(branch);
+        pulls.resubmit(branch, commit!);
       }
+      pulls.comment(branch, text);
+      st.waiting = !left.length && report.verdict === "needs_human";
       st.reviewed = true;
       save();
-      pullsOf().comment(branch, text);
     } catch (e) {
       const message = (e as Error).message;
       log(`    ${branch} FAILED: ${message}`);
@@ -538,7 +537,6 @@ async function main(): Promise<number> {
       }
     }
   }
-  gitMaybe(repo, "checkout", "--quiet", "--force", "--detach", main);
   save();
   return failed ? 1 : 0;
 }
