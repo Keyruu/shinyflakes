@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import {
+  fixCommits,
   FLAKE,
   git,
   httpGet,
@@ -28,6 +29,7 @@ import {
   UPDATE_MARKER_RE,
   updateCommit,
 } from "./lib.mts";
+import { brokenIn, type Candidate, candidates, checkedPatch, commitPatch, type HydraFailure, hydraFailures, hydraLog, patchIn } from "./hydra.mts";
 import { Pulls } from "./pulls.mts";
 
 const SYSTEM = "x86_64-linux";
@@ -47,11 +49,13 @@ const PROTECTED = [
 ];
 
 interface Report {
-  verdict: "no_change" | "fixed" | "needs_human";
+  verdict: "no_change" | "fixed" | "needs_human" | "wait_upstream";
   commit_subject: string;
   summary: string;
   before_merge: string[];
   after_merge: string[];
+  /** nixpkgs pull requests to apply. */
+  nixpkgs_patches?: { pin: string; pull: number }[];
 }
 
 interface BranchState {
@@ -64,6 +68,8 @@ interface BranchState {
   /** Commits whose evaluation and CI result were handled. */
   checked?: string;
   ci?: string;
+  /** nixpkgs pull requests the agent has seen, as `number:state`; a new one is worth another look. */
+  candidates?: string[];
 }
 
 // --------------------------------------------------------------------------
@@ -182,6 +188,44 @@ async function ciFailures(api: string, sha: string): Promise<string[] | null> {
     .map((f) => `CI build of ${f.attr}:\n${outputTail(f.text)}`);
   if (res.error && repairable(res.error)) failures.unshift(`CI:\n${outputTail(res.error)}`);
   return failures;
+}
+
+/** What the agent gets to know about packages nixpkgs fails to build. */
+async function upstreamProblem(failures: HydraFailure[], pulls: Candidate[], context: string): Promise<string> {
+  const logs = await Promise.all(
+    failures.map(async (f) => {
+      const file = `hydra-${f.name}.log`;
+      if (!existsSync(join(context, file))) writeFileSync(join(context, file), await hydraLog(f));
+      return `Hydra log of ${f.name}: /context/${file}`;
+    }),
+  );
+  return [
+    `UPSTREAM: with this nixpkgs these packages fail to build on Hydra: ${failures.map((f) => f.name).join(", ")}.`,
+    "Our configuration didn't cause this. Look for a nixpkgs pull request that fixes it.",
+    pulls.length ? "Recent pull requests that name them:" : "No recent pull request names them.",
+    ...pulls.map((p) => `- #${p.number} (${p.state}) ${p.title}`),
+    "",
+    ...logs,
+  ].join("\n");
+}
+
+/** The tip with the reported patches on it, and why some were refused. */
+async function applyPatches(repo: string, tip: string, report: Report, author: string[]): Promise<{ head: string; refused: string[] }> {
+  const refused: string[] = [];
+  let head = tip;
+  for (const { pin, pull } of report.nixpkgs_patches ?? []) {
+    resetTo(repo, head);
+    try {
+      commitPatch(repo, await checkedPatch(pin, pull), author);
+      head = git(repo, "rev-parse", "HEAD");
+    } catch (e) {
+      const message = (e as Error).message;
+      if (TRANSIENT_RE.test(message)) throw e;
+      refused.push(`Patching ${pin} with #${pull} failed:\n${message}`);
+    }
+  }
+  resetTo(repo, head);
+  return { head, refused };
 }
 
 // --------------------------------------------------------------------------
@@ -305,13 +349,14 @@ export function parseReport(json: string): Report {
 }
 
 /** What a person sees first. Without edits, what still fails is what they are asked to solve. */
-export function labelOf(report: Report, files: string[], problems: string[]): "broken" | "needs-you" | "reviewed" {
+export function labelOf(report: Report, files: string[], problems: string[]): "broken" | "needs-you" | "reviewed" | "upstream" {
+  if (report.verdict === "wait_upstream" && !problems.length) return "upstream";
   if (report.verdict === "needs_human" && (!problems.length || !files.length)) return "needs-you";
   return problems.length ? "broken" : "reviewed";
 }
 
 export function renderReport(report: Report, model: string, files: string[], problems: string[], sha: string | null): string {
-  const title = { no_change: "No changes needed", fixed: "Adjusted the configuration", needs_human: "Needs you before merging" };
+  const title = { no_change: "No changes needed", fixed: "Adjusted the configuration", needs_human: "Needs you before merging", wait_upstream: "Waiting for a fix in nixpkgs" };
   const steps = (when: string, list: string[]) =>
     list.length ? [`**${when} merging:**`, "", ...list.map((s, i) => `${i + 1}. ${s}`), ""] : [];
   return [
@@ -326,6 +371,9 @@ export function renderReport(report: Report, model: string, files: string[], pro
       : []),
     ...(problems.length
       ? ["**Still failing:**", "", "~~~~text", problems.join("\n\n").replaceAll("~~~~", "~ ~ ~ ~").slice(0, 6000), "~~~~", ""]
+      : []),
+    ...(report.nixpkgs_patches?.length && sha
+      ? ["The patched packages weren't built yet; nixbot does that now, which can take hours.", ""]
       : []),
     `*Written by ${model}. The hosts were evaluated, but nothing was started: check it before merging.*`,
   ].join("\n");
@@ -350,12 +398,22 @@ function nixpkgsPaths(repo: string, base: string, tip: string): [string, string]
 interface Outcome {
   report: Report;
   problems: string[];
+  /** What still fails on Hydra. */
+  upstream: HydraFailure[];
   /** The fix commit, if the agent changed something. */
   commit: string | null;
   files: string[];
 }
 
-function review(repo: string, base: string, tip: string, update: string, body: string, first: string[], cfg: Toml, author: string[]): Outcome {
+interface Upstream {
+  failures: HydraFailure[];
+  pulls: Candidate[];
+  ignore: string[];
+}
+
+async function review(
+  repo: string, base: string, tip: string, update: string, body: string, first: string[], broken: Upstream, cfg: Toml, author: string[],
+): Promise<Outcome> {
   const scratch = mkdtempSync(join(tmpdir(), "shinyflakes-agent-"));
   const [work, context, session] = ["work", "context", "session"].map((d) => join(scratch, d));
   try {
@@ -375,25 +433,50 @@ function review(repo: string, base: string, tip: string, update: string, body: s
     const nixpkgs = nixpkgsPaths(repo, base, tip);
 
     let problems = first;
+    let upstream = broken.failures;
+    let unpatched: string[] = [];
     let prompt = `Review this update: ${INFO(repo, "%s", update)}`;
     for (let round = 1; ; round++) {
-      writeFileSync(join(context, "problems.txt"), problems.join("\n\n") || "None.");
-      log(`    agent round ${round}, ${problems.length} problems`);
+      const known = upstream.length ? [await upstreamProblem(upstream, broken.pulls, context)] : [];
+      writeFileSync(join(context, "problems.txt"), [...problems, ...unpatched, ...known].join("\n\n") || "None.");
+      log(`    agent round ${round}, ${problems.length} problems, ${upstream.length} broken upstream`);
       const report = runAgent({ work, context, session, nixpkgs }, cfg, prompt);
       log(`    ${report.verdict}: ${report.commit_subject || "(no commit)"}`);
       const { tree, refused } = workspaceTree(repo, work, tip, scratch);
-      const files = git(repo, "diff", "--name-only", tip, tree).split("\n").filter(Boolean);
+      const edited = git(repo, "diff", "--name-only", tip, tree).split("\n").filter(Boolean);
+      const patches = await applyPatches(repo, tip, report, author);
       let commit: string | null = null;
       if (refused.length) problems = [`These paths may not be changed; undo your edits there: ${refused.join(", ")}`];
-      else if (files.length) {
-        commit = git(repo, ...author, "commit-tree", tree, "-p", tip, "-m", commitMessage(report));
+      else if (edited.length || patches.head !== tip) {
+        commit = patches.head;
+        if (edited.length) {
+          const edits = git(repo, ...author, "commit-tree", tree, "-p", tip, "-m", commitMessage(report));
+          // the edits can't touch .tack, so they always apply on top of the patches
+          git(repo, ...author, "cherry-pick", edits);
+          commit = git(repo, "rev-parse", "HEAD");
+        }
         problems = problemsOf(repo, base, commit);
       }
-      // without edits, what failed before still fails
-      if (!problems.length || round === ROUNDS || (!files.length && report.verdict === "needs_human")) {
-        return { report, problems, commit: refused.length ? null : commit, files };
+      // refused patches aren't on the branch, so they only matter to the agent
+      unpatched = patches.refused;
+      upstream = broken.failures;
+      if (patches.head !== tip) {
+        resetTo(repo, patches.head);
+        upstream = await hydraFailures(repo, broken.ignore);
       }
-      prompt = "Your edits were evaluated. Fix what is in /context/problems.txt now, then report again on the whole update.";
+      const files = commit ? git(repo, "diff", "--name-only", tip, commit).split("\n").filter(Boolean) : edited;
+      const waits = report.verdict === "wait_upstream";
+      // without edits, what failed before still fails
+      if (
+        (!problems.length && !unpatched.length && (!upstream.length || waits)) ||
+        round === ROUNDS ||
+        (!files.length && ["needs_human", "wait_upstream"].includes(report.verdict))
+      ) {
+        return { report, problems, upstream, commit: refused.length ? null : commit, files };
+      }
+      prompt =
+        "Your edits and patches were checked. Fix what is in /context/problems.txt now, then report again on the whole update, " +
+        "with every nixpkgs patch it needs: only the ones in your last report are kept.";
     }
   } finally {
     if (existsSync(session)) log(`    used ${usageOf(session)}`);
@@ -487,14 +570,21 @@ async function main(): Promise<number> {
         if (failures) st.ci = tip;
         problems.push(...(failures ?? []));
       }
+      // on hold while nixpkgs is broken and no patch is on the branch
+      const failures = fixCommits(repo, base, tip).some((sha) => patchIn(repo, sha)) ? [] : brokenIn(repo, update);
+      const found = failures.length ? await candidates(failures) : [];
+      const seen = found.map((c) => `${c.number}:${c.state}`);
+      const news = failures.length > 0 && (!st.candidates || seen.some((c) => !st.candidates!.includes(c)));
+      // another pull request is a new chance, whatever was tried before
+      if (news && st.candidates) st.attempts = 0;
       const outOfTries = st.attempts >= (cfg.max_attempts ?? 3);
       // a pin update can break or deprecate anything, so look before CI does
-      if (!outOfTries && st.checked !== tip && (bump || problems.length || group.startsWith("tack-"))) {
+      if (!outOfTries && st.checked !== tip && (bump || news || problems.length || group.startsWith("tack-"))) {
         log(`==> ${branch}: evaluating`);
         problems.unshift(...problemsOf(repo, base, tip));
         st.checked = tip;
       }
-      if (outOfTries || (!bump && !problems.length)) {
+      if (outOfTries || (!bump && !news && !problems.length)) {
         save();
         continue;
       }
@@ -503,8 +593,10 @@ async function main(): Promise<number> {
       st.attempts++;
       save();
       const body = dryRun ? "" : (pulls.body(branch) ?? "");
-      const { report, problems: left, commit, files } = review(repo, base, tip, update, body, problems, cfg, author);
-      const push = commit !== null && !left.length;
+      const broken = { failures, pulls: found, ignore: config.tack?.hydra?.ignore ?? [] };
+      const { report, problems: left, upstream, commit, files } = await review(repo, base, tip, update, body, problems, broken, cfg, author);
+      if (upstream.length && !left.length) report.verdict = "wait_upstream";
+      const push = commit !== null && !left.length && !(upstream.length && report.nixpkgs_patches?.length);
       const text = renderReport(report, cfg.model, files, left, push && !dryRun ? commit : null);
       if (dryRun) {
         console.log(text + "\n");
@@ -513,7 +605,7 @@ async function main(): Promise<number> {
       }
       if (push) {
         // the updater may have replaced the branch meanwhile; then the next run starts over
-        git(repo, "push", "--quiet", `--force-with-lease=refs/heads/${branch}:${tip}`, args.remote, `${commit}:refs/heads/${branch}`);
+        git(repo, "push", "--quiet", ...(upstream.length ? ["--push-option=skip-ci"] : []), `--force-with-lease=refs/heads/${branch}:${tip}`, args.remote, `${commit}:refs/heads/${branch}`);
         st.checked = commit!;
         pulls.resubmit(branch, commit!);
       } else if (remoteBranches(repo, args.remote, prefix).get(branch) !== tip) {
@@ -522,9 +614,10 @@ async function main(): Promise<number> {
       }
       pulls.comment(branch, text);
       const label = labelOf(report, files, left);
-      pulls.label(branch, [label], (["broken", "needs-you", "reviewed"] as const).filter((l) => l !== label));
+      pulls.label(branch, [label], (["broken", "needs-you", "reviewed", "upstream"] as const).filter((l) => l !== label));
       st.waiting = label === "needs-you";
       st.reviewed = true;
+      if (failures.length) st.candidates = [...new Set([...(st.candidates ?? []), ...seen])];
       save();
     } catch (e) {
       const message = (e as Error).message;

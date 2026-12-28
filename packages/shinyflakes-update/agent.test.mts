@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { commitMessage, isVersionBump, labelOf, parseReport, renderReport, repairable, usageOf, warningsIn, workspaceTree } from "./agent.mts";
+import { checkedPatch } from "./hydra.mts";
 import { UPDATE_MARKER_RE } from "./lib.mts";
 
 const report = { verdict: "fixed" as const, commit_subject: "", summary: "s", before_merge: [], after_merge: [] };
@@ -44,6 +45,7 @@ test("a problem only a person can solve isn't a failed repair", () => {
   assert.equal(labelOf(needsHuman, ["modules/a.nix"], []), "needs-you");
   assert.equal(labelOf(report, [], ["boom"]), "broken");
   assert.equal(labelOf(report, [], []), "reviewed");
+  assert.equal(labelOf({ ...report, verdict: "wait_upstream" }, [], []), "upstream");
 });
 
 test("a step before merging needs a person", () => {
@@ -144,4 +146,22 @@ test("a secret nobody added yet isn't a broken build", () => {
   assert.equal(repairable(`error: Cannot build\n${sops}\n`), false);
   assert.equal(repairable("interrupted by the user"), false);
   assert.equal(repairable("error: hash mismatch in fixed-output derivation"), true);
+});
+
+test("only merged or approved nixpkgs pull requests are applied", async (t) => {
+  const sha = "a".repeat(40);
+  const check = (pull: object, reviews: object[] = []) => {
+    const base = { state: "open", merged: false, author_association: "CONTRIBUTOR", head: { sha } };
+    t.mock.method(globalThis, "fetch", async (url: string) => Response.json(url.includes("/reviews") ? reviews : { ...base, ...pull }));
+    return checkedPatch("nixpkgs", 1);
+  };
+  const approval = { state: "APPROVED", author_association: "MEMBER", commit_id: sha };
+  assert.equal((await check({ merged: true, state: "closed" })).head, sha);
+  assert.equal((await check({}, [approval])).head, sha);
+  await assert.rejects(check({}), /no nixpkgs member/);
+  await assert.rejects(check({}, [{ ...approval, author_association: "NONE" }]), /no nixpkgs member/);
+  await assert.rejects(check({}, [{ ...approval, commit_id: "b".repeat(40) }]), /no nixpkgs member/);
+  await assert.rejects(check({ state: "closed" }, [approval]), /closed/);
+  await assert.rejects(check({ draft: true }, [approval]), /draft/);
+  await assert.rejects(checkedPatch("sops-nix", 1), /isn't one of/);
 });

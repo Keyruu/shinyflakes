@@ -37,7 +37,20 @@ for a; do case "$a" in --body=*) printf %s "\${a#--body=}" > "$STATE/body" ;; *)
 echo >> "$STATE/calls"
 [ "$2" = create ] && echo "Created https://tangled.org/at://did:plc:x/org.tangled.track.ticket/1"
 true`,
-  nix: `if [ -e "$STATE/nix-error" ]; then cat "$STATE/nix-error" >&2; exit 1; fi`,
+  tack: `case "$1" in
+  update) cp "$STATE/channel" .tack/pins.lock.json ;;
+  patch) [ -e "$STATE/patch-error" ] && { echo "already applied" >&2; exit 1; }
+    head=$(cat "$STATE/pull-head")
+    printf '{"nixpkgs":{"rev":"%s","patched":{"patches":[{"source":"%s","head":"%s"}]}}}' "$(cat "$STATE/channel" | cut -c 20-23)" "$4" "$head" > .tack/pins.lock.json ;;
+esac`,
+  // one host, which needs a package no cache has until it is patched
+  nix: `if [ -e "$STATE/nix-error" ]; then cat "$STATE/nix-error" >&2; exit 1; fi
+drv=/nix/store/${"a".repeat(32)}-office-1.2.drv
+case "$*" in
+  *attrNames*) echo '["host"]' ;;
+  "build --dry-run"*) grep -q patched .tack/pins.lock.json || echo "  $drv" >&2 ;;
+  "derivation show"*) echo "{\\"$drv\\":{\\"outputs\\":{\\"out\\":{\\"path\\":\\"/nix/store/${"b".repeat(32)}-office-1.2\\"}}}}" ;;
+esac`,
 };
 
 function setup(t: TestContext) {
@@ -54,6 +67,11 @@ function setup(t: TestContext) {
     PATH: `${bin}:${process.env.PATH}`,
     STATE: state,
     GIT_CONFIG_GLOBAL: join(dir, "gitconfig"),
+    // Hydra has a log of every package; the cache has what built
+    NODE_OPTIONS: `--import=data:text/javascript,${encodeURIComponent(
+      `import { existsSync } from "node:fs";
+      globalThis.fetch = async (url) => new Response(null, { status: url.includes("cache.") && !existsSync(process.env.STATE + "/cached") ? 404 : 200 });`,
+    )}`,
   };
   writeFileSync(env.GIT_CONFIG_GLOBAL, "[user]\nname = dev\nemail = dev@example.org\n");
   const sh = (cwd: string, cmd: string, ...args: string[]) => {
@@ -69,6 +87,8 @@ function setup(t: TestContext) {
   };
 
   sh(dir, "git", "init", "--quiet", "--bare", "-b", "main", remote);
+  sh(remote, "git", "config", "receive.advertisePushOptions", "true");
+  writeFileSync(join(remote, "hooks/post-receive"), '#!/bin/sh\nwhile read -r _ _ ref; do echo "$ref $GIT_PUSH_OPTION_0" >> "$STATE/pushes"; done\n', { mode: 0o755 });
   sh(dir, "git", "clone", "--quiet", remote, work);
   for (const d of ["modules", "packages"]) mkdirSync(join(work, d));
   write("updates.toml", JSON.stringify(CONFIG));
@@ -88,13 +108,18 @@ function setup(t: TestContext) {
   const tags = (name: string, list: string) => writeFileSync(join(state, `tags-${name}`), list);
   for (const name of ["app", "server", "ml"]) tags(name, "v1.0");
   const labels = (...keys: string[]) => writeFileSync(join(state, "labels"), JSON.stringify(keys.map((key) => ({ key }))));
-  labels("needs-you", "reviewed", "broken", "major");
+  labels("needs-you", "reviewed", "broken", "upstream", "major");
   return {
     tags,
     npm: (name: string, latest: string, ages: Record<string, number>) => {
       const time = Object.fromEntries(Object.entries(ages).map(([v, days]) => [v, new Date(Date.now() - days * 86_400_000)]));
       writeFileSync(join(state, `npm-${name}`), JSON.stringify({ versions: Object.keys(ages), time, "dist-tags": { latest } }));
     },
+    state: (file: string, text: string | null) =>
+      text === null ? rmSync(join(state, file), { force: true }) : writeFileSync(join(state, file), text),
+    /** The last push and its options. */
+    pushed: () => readFileSync(join(state, "pushes"), "utf8").trim().split("\n").at(-1),
+    mkdir: (d: string) => mkdirSync(join(work, d)),
     npmUpdate: () => readFileSync(join(state, "npm-update"), "utf8"),
     labels,
     brokenLabels: () => writeFileSync(join(state, "labels"), "down"),
@@ -292,7 +317,7 @@ test("labels say what kind of update it is, and only a new version drops the old
   r.tags("app", "v1.0 v1.1 v2.0");
   r.updateWithPulls(...only);
   const calls = r.calls();
-  assert.equal(calls.filter((c) => c.startsWith("label create ")).length, 3, "the missing ones are created");
+  assert.equal(calls.filter((c) => c.startsWith("label create ")).length, 4, "the missing ones are created");
   assert.ok(calls.some((c) => /^pull label \S+ major --remove=needs-you --remove=reviewed --remove=broken /.test(c)), calls.join("\n"));
 });
 
@@ -332,4 +357,52 @@ test("npm updates skip young and unreleased versions, and majors get their own b
   assert.match(r.show("update/npm-app", "packages/package.nix"), /"sha256-new"/);
   assert.match(r.npmUpdate(), /--package-lock-only --ignore-scripts .*--before=/);
   assert.deepEqual(r.log("update/npm-app"), ["bot: chore(deps): update a to 1.1.0 in app"]);
+});
+
+test("a package broken on Hydra is pushed without CI, and a patch for it is kept until Hydra recovers", (t) => {
+  const r = setup(t);
+  const BRANCH = "update/tack-pkgs";
+  const channel = (rev: string) => r.state("channel", `{"nixpkgs":{"rev":"${rev}"}}`);
+  const update = () => r.updateWithPulls("--only", "tack-pkgs");
+  r.write("updates.toml", JSON.stringify({ ...CONFIG, tack: { hydra: { groups: ["pkgs"] } } }));
+  r.mkdir(".tack");
+  r.write(".tack/pins.toml", JSON.stringify({ inputs: { pkgs: { nixpkgs: {} } } }));
+  r.write(".tack/pins.lock.json", '{"nixpkgs":{"rev":"rev0"}}');
+  r.commit("main", "pins");
+
+  channel("rev1");
+  assert.equal(update().status, 0);
+  assert.equal(r.pushed(), `refs/heads/${BRANCH} skip-ci`);
+  assert.match(r.body(), /### Broken in nixpkgs[^]*`office-1\.2`[^]*Don't merge/);
+  assert.match(r.calls().join("\n"), /pull label \S+ upstream /);
+  r.pulls({ state: "open", body: r.body() });
+  assert.match(update().out, /already has this tree/);
+  assert.deepEqual(r.calls(), []);
+
+  // the agent's patch
+  const head = "c".repeat(40);
+  r.state("pull-head", head);
+  r.checkout(BRANCH);
+  r.write(".tack/pins.lock.json", `{"nixpkgs":{"rev":"rev1","patched":{"patches":[{"source":"x","head":"${head}"}]}}}`);
+  r.commit(BRANCH, `fix(deps): patch nixpkgs with NixOS/nixpkgs#7\n\nNixpkgs-Patch: nixpkgs #7 ${head}`);
+  channel("rev2");
+  assert.equal(update().status, 0);
+  assert.match(r.show(BRANCH, ".tack/pins.lock.json"), /rev2.*nixpkgs\/pull\/7/);
+  assert.equal(r.pushed(), `refs/heads/${BRANCH}`, "patched, so CI may build it");
+  assert.equal(r.log(BRANCH).length, 2);
+  assert.ok(!r.body().includes("Broken in nixpkgs"));
+
+  // someone pushed to the pull request since it was checked
+  r.state("pull-head", "d".repeat(40));
+  channel("rev3");
+  assert.match(update().out, /dropped nixpkgs#7: #7 is at dddd/);
+  assert.equal(r.pushed(), `refs/heads/${BRANCH} skip-ci`);
+  assert.equal(r.log(BRANCH).length, 1);
+
+  // Hydra recovers without a new nixpkgs
+  r.pulls({ state: "open", body: r.body() });
+  r.state("cached", "");
+  assert.equal(update().status, 0);
+  assert.equal(r.pushed(), `refs/heads/${BRANCH}`);
+  assert.ok(!r.body().includes("Broken in nixpkgs"));
 });

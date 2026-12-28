@@ -141,10 +141,11 @@ export default function (pi: ExtensionAPI) {
     description: "Finish with your verdict. Call it exactly once, after all edits.",
     parameters: Type.Object({
       verdict: Type.String({
-        enum: ["no_change", "fixed", "needs_human"],
+        enum: ["no_change", "fixed", "needs_human", "wait_upstream"],
         description:
           "no_change: safe to merge as is. fixed: your edits make it safe to merge right away. " +
-          "needs_human: something must be done or decided by hand before merging, with or without edits.",
+          "needs_human: something must be done or decided by hand before merging, with or without edits. " +
+          "wait_upstream: only for UPSTREAM problems that no usable nixpkgs pull request fixes yet.",
       }),
       commit_subject: Type.String({ description: "Conventional commit subject for your edits, or an empty string." }),
       summary: Type.String({ description: "What the update changes for this setup and what you did, in short Markdown." }),
@@ -152,6 +153,15 @@ export default function (pi: ExtensionAPI) {
         description: "What a person must do before merging, in order. Any step here means needs_human. No backups, they run daily.",
       }),
       after_merge: Type.Array(Type.String(), { description: "What a person should do or check after merging, in order." }),
+      nixpkgs_patches: Type.Optional(
+        Type.Array(
+          Type.Object({
+            pin: Type.String({ enum: ["nixpkgs", "nixpkgs-small", "nixpkgs-stable"], description: "nixpkgs unless the package comes from another pin." }),
+            pull: Type.Number({ description: "Number of the pull request in NixOS/nixpkgs." }),
+          }),
+          { description: "Pull requests to apply to nixpkgs, only for UPSTREAM problems. They are applied for you." },
+        ),
+      ),
     }),
     async execute(_id, params) {
       writeFileSync(REPORT, JSON.stringify(params));

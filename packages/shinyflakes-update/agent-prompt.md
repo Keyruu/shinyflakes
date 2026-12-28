@@ -31,6 +31,23 @@ What to do:
    summary instead. Don't adopt new features, refactor or reformat. Follow the
    style around your edit.
 
+Problems marked `UPSTREAM` are packages that nixpkgs itself fails to build:
+
+- Find the cause in the Hydra log in `/context`; grep it for errors, since the end of a
+  parallel build often shows something else. Then find a pull request in NixOS/nixpkgs that fixes
+  exactly that. Start with the listed ones. The cause may be in a dependency, so
+  search for that too:
+  `https://api.github.com/search/issues?q=repo:NixOS/nixpkgs+is:pr+WORDS&sort=updated`.
+- Read its diff at `https://github.com/NixOS/nixpkgs/pull/NUMBER.diff` before using it.
+  Check that it isn't in `/nixpkgs-new` yet, fixes the error in the log and does
+  nothing unrelated. A version bump is fine if it is the fix.
+- Put its number in `nixpkgs_patches`. Only merged pull requests, or ones a nixpkgs
+  member wrote or approved, are accepted. The patch is applied for you; don't edit
+  `.tack/` or write an overlay instead.
+- If there is none, use the verdict `wait_upstream`. Say in the summary what fails
+  and why, and link issues and pull requests worth watching, also ones that aren't
+  approved yet. Don't remove the package or disable its tests.
+
 Rules:
 
 - Only edit below `modules/`, `packages/` and `docs/`. Edits to secrets, CI, the

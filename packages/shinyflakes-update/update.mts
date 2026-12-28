@@ -21,7 +21,6 @@ import {
   gitMaybe,
   httpGet,
   log,
-  outputTail,
   parseToml,
   remoteBranches,
   resetTo,
@@ -29,8 +28,10 @@ import {
   type Toml,
   patchId,
   TRANSIENT_RE,
+  updateCommit,
   type Version,
 } from "./lib.mts";
+import { brokenIn, brokenTrailers, commitPatch, HYDRA_SYSTEM, type HydraFailure, hydraFailures, patchIn } from "./hydra.mts";
 import { type Label, markers, Pulls } from "./pulls.mts";
 
 const UPDATE_COMMENT_RE = /^\s*#\s*update:\s*(.*?)\s*$/;
@@ -286,6 +287,8 @@ interface Update {
   changes: Change[];
   /** Why the update doesn't evaluate or build; it's pushed anyway, to be fixed on its branch. */
   problem?: string | null;
+  /** Packages nixpkgs itself fails to build; pushed anyway, but not to CI, which would compile them. */
+  upstream?: HydraFailure[];
 }
 
 /** The error of a check the update fails. Transient failures are thrown, so the group is retried on the next run. */
@@ -307,103 +310,6 @@ function nixBuild(repo: string, attr: string): void {
 
 function isDirty(repo: string): boolean {
   return git(repo, "status", "--porcelain", "--untracked-files=no") !== "";
-}
-
-// --- Hydra -------------------------------------------------------------------
-
-const HYDRA_SYSTEM = "x86_64-linux";
-
-interface UncachedDrv {
-  drv: string;
-  name: string;
-  /** Hash parts of the output paths. */
-  outputs: string[];
-}
-
-/** Packages the checks would build here because no cache has them. */
-function uncachedDrvs(repo: string): UncachedDrv[] {
-  const checks = `${FLAKE}#checks.${HYDRA_SYSTEM}`;
-  const names = JSON.parse(run(["nix", "eval", "--json", checks, "--apply", "builtins.attrNames"], repo)) as string[];
-  const nix = (args: string[], input?: string) => {
-    const res = spawnSync("nix", args, { cwd: repo, encoding: "utf8", maxBuffer: 1 << 30, input });
-    if (res.status !== 0) throw new Error(`nix ${args.join(" ")} failed (${res.status}):\n${outputTail(res.stderr ?? "")}`);
-    return res;
-  };
-  const drvs = new Set<string>();
-  // one host per process: evaluating all of them at once needs too much memory
-  for (const name of names) {
-    // the plan goes to stderr
-    const plan = nix(["build", "--dry-run", "--no-link", `${checks}.${name}`]).stderr;
-    for (const m of plan.matchAll(/^\s+(\/nix\/store\/\S+\.drv)$/gm)) drvs.add(m[1]);
-  }
-  if (!drvs.size) return [];
-
-  const shown = JSON.parse(nix(["derivation", "show", "--stdin"], [...drvs].join("\n")).stdout);
-  const found: UncachedDrv[] = [];
-  for (const [path, d] of Object.entries((shown.derivations ?? shown) as Record<string, any>)) {
-    const attrs = { ...d.env, ...d.structuredAttrs };
-    const outputs = Object.values(d.outputs ?? {}) as { path?: string; hash?: string }[];
-    // Config files and wrappers are always built locally, cached or not, and
-    // downloads are cheap; neither says anything about Hydra.
-    if ([true, "1"].includes(attrs.preferLocalBuild) || [false, ""].includes(attrs.allowSubstitutes)) continue;
-    if (outputs.some((o) => o.hash)) continue;
-    const drv = path.split("/").pop()!;
-    found.push({
-      drv,
-      name: drv.slice(33, -".drv".length),
-      outputs: outputs.flatMap((o) => (o.path ? [o.path.split("/").pop()!.slice(0, 32)] : [])),
-    });
-  }
-  return found;
-}
-
-/** Whether a URL exists; retries when the server refuses or is unreachable. */
-async function urlExists(url: string): Promise<boolean> {
-  let last = "";
-  for (let attempt = 0; attempt < 4; attempt++) {
-    if (attempt) await new Promise((r) => setTimeout(r, 2000 * 2 ** attempt));
-    try {
-      const res = await fetch(url, {
-        method: "HEAD",
-        headers: { "User-Agent": "shinyflakes-update" },
-        signal: AbortSignal.timeout(30_000),
-      });
-      if (res.ok) return true;
-      if (res.status === 404) return false;
-      last = String(res.status);
-    } catch (e) {
-      last = String(e);
-    }
-  }
-  throw new Error(`HEAD ${url}: ${last}`);
-}
-
-/**
- * Packages that failed on Hydra. Hydra has a log for everything it built, but
- * only successful builds reach the cache: a log without a cached output means
- * the build failed there. Our own and patched packages have no log.
- */
-async function hydraFailures(repo: string, ignore: string[]): Promise<string[]> {
-  const ignored = ignore.map((re) => new RegExp(re));
-  const queue = uncachedDrvs(repo).filter((d) => !ignored.some((re) => re.test(d.name)));
-  const total = queue.length;
-  const failed = new Set<string>();
-  const unknown: string[] = [];
-  const worker = async () => {
-    for (let d = queue.pop(); d; d = queue.pop()) {
-      try {
-        if (!(await urlExists(`https://hydra.nixos.org/log/${d.drv}`))) continue;
-        const cached = await Promise.all(d.outputs.map((h) => urlExists(`https://cache.nixos.org/${h}.narinfo`)));
-        if (cached.includes(false)) failed.add(d.name);
-      } catch (e) {
-        unknown.push(`${d.name} (${e instanceof Error ? e.message : e})`);
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: 3 }, worker));
-  log(`    Hydra: checked ${total} uncached packages, ${failed.size} failed there`);
-  if (unknown.length) log(`    warn: no answer for ${unknown.length} packages, e.g. ${unknown[0]}`);
-  return [...failed].sort();
 }
 
 // --- tack ------------------------------------------------------------------
@@ -450,15 +356,15 @@ function tackGroups(repo: string, cfg: Toml): Group[] {
     apply: async (wt) => {
       run(["tack", "update", name], wt);
       if (!isDirty(wt)) return null;
-      let broken: string[] = [];
+      let upstream: HydraFailure[] = [];
       const problem = await problemOf(async () => {
         for (const cmd of (after[name]?.commands ?? []) as string[][]) run(cmd, wt);
         // evaluates every host
-        if ((hydra.groups ?? []).includes(name)) broken = await hydraFailures(wt, hydra.ignore ?? []);
+        if ((hydra.groups ?? []).includes(name)) upstream = await hydraFailures(wt, hydra.ignore ?? []);
       });
-      if (broken.length) throw new Error(`not pushed, these packages failed on Hydra: ${broken.join(", ")}`);
       return {
         problem,
+        upstream,
         subject: `chore(deps): tack update ${name}`,
         changes: pinChanges(
           JSON.parse(git(wt, "show", `HEAD:${lock}`)),
@@ -938,6 +844,7 @@ function pullBody(
   details: string[],
   changelog: string,
   problem: string | null,
+  upstream: HydraFailure[],
   fixes: string[],
 ): string {
   return [
@@ -950,6 +857,19 @@ function pullBody(
           "~~~~text",
           problem.replaceAll("~~~~", "~ ~ ~ ~"),
           "~~~~",
+          "",
+        ]
+      : []),
+    ...(upstream.length
+      ? [
+          "### Broken in nixpkgs",
+          "",
+          "This is an upstream problem: these packages, which our hosts need, fail to build on Hydra.",
+          "",
+          ...upstream.map((f) => `- \`${f.name}\` ([log](https://hydra.nixos.org/log/${f.drv}))`),
+          "",
+          "**Don't merge this yet**, `glass` would compile them and probably fail too. CI is skipped for the same reason.",
+          "The update agent looks for a nixpkgs pull request that fixes it and applies that here.",
           "",
         ]
       : []),
@@ -1012,6 +932,12 @@ async function changelog(repo: string, base: string, changes: Change[], diffHost
     resetTo(repo, head);
   }
   return renderChanges(changes, packages);
+}
+
+/** Whether a branch was pushed without CI, because nixpkgs is broken and no patch is on it. */
+function wasBlocked(repo: string, base: string, tip: string): boolean {
+  const update = updateCommit(repo, base, tip);
+  return update !== undefined && brokenIn(repo, update).length > 0 && !fixCommits(repo, base, tip).some((sha) => patchIn(repo, sha));
 }
 
 const USAGE = `usage: shinyflakes-update [options]
@@ -1135,16 +1061,36 @@ async function main(): Promise<number> {
         continue;
       }
       const { subject, changes, problem = null } = update;
+      let upstream = update.upstream ?? [];
       git(repo, "add", "--update");
       git(repo, ...author, "commit", "--quiet", "--no-verify", "-m", subject, "-m",
-        `Generated by shinyflakes-update from ${base.slice(0, 12)}.`);
+        `Generated by shinyflakes-update from ${base.slice(0, 12)}.`, ...(upstream.length ? ["-m", brokenTrailers(upstream)] : []));
       const version = patchId(repo, "HEAD");
       const old = heads.get(branch);
       let fixes: string[] = [];
       if (old) {
         gitMaybe(repo, "fetch", "--quiet", remote, old);
         const picks = fixCommits(repo, base, old);
+        let patched = false;
         for (const sha of picks) {
+          const patch = patchIn(repo, sha);
+          if (patch) {
+            // its lock file never applies to another nixpkgs, so patch again
+            if (!upstream.length) {
+              log(`    dropped nixpkgs#${patch.pull}, Hydra builds everything without it`);
+              continue;
+            }
+            const before = git(repo, "rev-parse", "HEAD");
+            try {
+              commitPatch(repo, patch, author);
+              patched = true;
+            } catch (e) {
+              if (TRANSIENT_RE.test((e as Error).message)) throw e;
+              log(`    dropped nixpkgs#${patch.pull}: ${(e as Error).message}`);
+              resetTo(repo, before);
+            }
+            continue;
+          }
           try {
             git(repo, ...author, "cherry-pick", "--empty=drop", sha);
           } catch (e) {
@@ -1155,25 +1101,29 @@ async function main(): Promise<number> {
             );
           }
         }
+        if (patched) upstream = await hydraFailures(repo, config.tack?.hydra?.ignore ?? []);
         if (picks.length) {
-          fixes = git(repo, "log", "--reverse", "--format=%s", `-${picks.length}`, `${base}..HEAD`)
+          fixes = git(repo, "log", "--reverse", "--format=%s", `${base}..HEAD`)
             .split("\n")
             .filter((s) => s && s !== subject);
           log(`    kept ${fixes.length} fixes`);
         }
       }
-      if (problem) broken.push(branch);
+      if (problem || upstream.length) broken.push(branch);
       const tree = git(repo, "rev-parse", "HEAD^{tree}");
+      // Hydra may recover without a change in the tree; then CI and the pull request have to follow
+      const state = upstream.length ? `${tree}-upstream` : tree;
       // the changelog moves the checkout
       const head = git(repo, "rev-parse", "HEAD");
       const body = async () =>
-        pullBody(branch, tree, version, base, g.details, await changelog(repo, base, changes, g.diffHosts ?? false), problem, fixes);
+        pullBody(branch, state, version, base, g.details, await changelog(repo, base, changes, g.diffHosts ?? false), problem, upstream, fixes);
       const labels: Label[] = [];
       if (changes.some(isMajor)) labels.push("major");
       if (problem && !fixes.length) labels.push("broken");
-      const pull = { head, tree, version, title: subject, labels, makeBody: body };
+      if (upstream.length) labels.push("upstream");
+      const pull = { head, tree: state, version, title: subject, labels, makeBody: body };
       if (old) {
-        if (gitMaybe(repo, "rev-parse", `${old}^{tree}`) === tree) {
+        if (gitMaybe(repo, "rev-parse", `${old}^{tree}`) === tree && wasBlocked(repo, base, old) === upstream.length > 0) {
           log(`    ${subject}: remote branch already has this tree`);
           unchanged.push(branch);
           await syncPull(branch, (p) => p.sync(branch, { ...pull, head: old }));
@@ -1185,7 +1135,8 @@ async function main(): Promise<number> {
         log("    (dry run, not pushed)\n" + git(repo, "diff", "--stat", base, "HEAD"));
         console.log(`${await body()}\n`);
       } else {
-        git(repo, "push", "--quiet", `--force-with-lease=refs/heads/${branch}:${old ?? ""}`, remote,
+        git(repo, "push", "--quiet", ...(upstream.length ? ["--push-option=skip-ci"] : []),
+          `--force-with-lease=refs/heads/${branch}:${old ?? ""}`, remote,
           `HEAD:refs/heads/${branch}`);
       }
       pushed.push(branch);

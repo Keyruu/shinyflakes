@@ -22,7 +22,7 @@ nixbot builds each branch on push; merge the pull requests you want.
   rebase the fix by hand, or drop it from the branch.
 - An update that doesn't evaluate or build is still pushed, so it can be fixed
   on its branch. The pull request shows the error under "Needs fixes".
-- A group that fails for another reason (resolution, a hash, the network, Hydra)
+- A group that fails for another reason (resolution, a hash, the network)
   isn't pushed; the run continues with the next group and exits non-zero.
 
 ## Pull requests
@@ -49,6 +49,7 @@ nixbot builds each branch on push; merge the pull requests you want.
   | `needs-you` | agent          | Something has to be done before merging, see its comment |
   | `reviewed`  | agent          | Nothing to do before merging                            |
   | `broken`    | updater, agent | Evaluation or build fails                               |
+  | `upstream`  | updater, agent | nixpkgs itself is broken; waits for a fix there         |
   | `major`     | updater        | New major version                                       |
 
   A new version starts without the old labels; regenerating the same one on a
@@ -73,13 +74,18 @@ defaults.
 | `npm`        | `npm-<package>`, `npm-<package>-major`   | Bumps the direct dependencies of a project in `[npm.projects]` and refreshes its lock file and `npmDepsHash`, then builds the package. New majors get their own branch; versions younger than `min_age_days` wait. |
 | `image`      | `image-<repo>`, or `image-<group>`       | Newest tag of the same shape for literal `image = "repo:tag[@digest]"` strings; digest pins move to the new tag's index digest. Platforms may not shrink.          |
 
-Groups listed in `[tack.hydra]` (`pkgs`) aren't pushed while a package the hosts
-need failed to build on Hydra, since `glass` would have to compile it and
-probably fail too. The updater dry-runs every host in `checks`, then looks up
-each derivation no cache has: Hydra keeps a log for everything it built, so a log
-without a cached output means the build failed. The group fails and names the
-packages; it is retried on the next run. Add a regex to `ignore` to push anyway,
-for example for a flaky test.
+Groups listed in `[tack.hydra]` (`pkgs`) are checked for packages that nixpkgs
+itself fails to build, since `glass` would have to compile them and probably fail
+too. The updater dry-runs every host in `checks`, then looks up each derivation no
+cache has: Hydra keeps a log for everything it built, so a log without a cached
+output means the build failed. Add a regex to `ignore` to accept that, for example
+for a flaky test.
+
+The update is pushed anyway, but with `git push -o skip-ci`, so nixbot doesn't
+build it. The pull request names the packages under "Broken in nixpkgs" and gets
+the label `upstream`; don't merge it like that. The
+[update agent](#broken-in-nixpkgs) looks for a fix. Once Hydra has the packages, or
+a patch replaces them, the next run pushes the branch to CI.
 
 Annotations go on the line directly above the value:
 
@@ -176,6 +182,7 @@ It looks at an update branch with an open pull request when
 - the update is a new version of an image or package, once per version. Digests,
   revisions and pin groups have no release notes to check;
 - a pin group causes evaluation errors or warnings that `main` doesn't have;
+- nixpkgs fails to build a package our hosts need, see [below](#broken-in-nixpkgs);
 - nixbot failed to build the branch. Interrupted builds, network errors and
   secrets missing from `secrets.yaml` don't count; only a person can add those.
 
@@ -195,6 +202,23 @@ or any credentials but its own API key and the scopeless `ciGithubToken`, which
 only goes to `api.github.com`. It can only fetch public https pages. The
 runner refuses edits outside `modules/`, `packages/` and `docs/`, and to CI, the
 updater and the agent itself.
+
+### Broken in nixpkgs
+
+For these updates the agent gets the Hydra log and the recent nixpkgs
+pull requests that name the package. It reports the ones that fix the build, and
+the runner applies them with `tack patch add`, one commit each. It only takes pull
+requests that are merged, or that a nixpkgs member wrote or approved at their last
+commit, since anyone can open one. nixbot then builds the patched package, which can
+take hours on `glass`; if that fails, the agent gets the log.
+
+Without a usable pull request it comments what it found and waits. It looks again
+when nixpkgs moves, or when another pull request naming the package appears or is
+merged.
+
+The updater applies the patch again whenever it regenerates the branch. It drops it
+when Hydra builds the package without it, or when the pull request changed since it
+was checked. After the merge, `tack update` drops it once nixpkgs contains it.
 
 Its state is in `/var/lib/shinyflakes-update-agent/state.json`; delete a branch's
 entry to have it reviewed again. To try it without pushing or commenting:

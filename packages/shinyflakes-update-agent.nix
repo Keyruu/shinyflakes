@@ -23,6 +23,7 @@ pkgs.writeShellApplication {
     gnutar
     nix
     openssh
+    inputs.tack.packages.${system}.default
     inputs.tangled.packages.${system}.cli
   ];
   runtimeEnv = {

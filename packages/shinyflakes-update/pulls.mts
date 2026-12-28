@@ -20,6 +20,8 @@ const LABELS = {
   reviewed: "16a34a",
   /** Evaluation or build fails. */
   broken: "dc2626",
+  /** nixpkgs itself is broken; waits for a fix there. */
+  upstream: "0891b2",
   /** A new major version. */
   major: "7c3aed",
 };

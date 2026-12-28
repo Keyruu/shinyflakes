@@ -34,7 +34,7 @@ exclude = []
 [tack.after.pkgs]
 commands = [["nix", "run", ".?submodules=1#update-hash", "--", "caddy"]]
 
-# Don't push these groups while a package our hosts need failed to build on
+# Push these groups without CI while a package our hosts need fails to build on
 # Hydra; glass would compile it and probably fail the same way. `ignore` takes
 # regexes on the derivation name, e.g. "^libreoffice-" for a flaky test.
 [tack.hydra]
