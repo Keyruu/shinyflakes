@@ -543,9 +543,9 @@
     "type": "github",
     "owner": "Keyruu",
     "repo": "vicinae-extensions",
-    "rev": "25a260fd427d4a41d6df920eeabdcebd160439e9",
-    "narHash": "sha256-05rC2ONZb1umf1/Rqo31oqoy8hFfpfiC/VaMOGBU1sY=",
-    "lastModified": 1798501017,
+    "rev": "bcbc4fcbc9242df84b8a4677e88fcc70dd7acb59",
+    "narHash": "sha256-PZQiXfaZQaFDuOIbtfMOeGH1ZaQ8A1l+aVW4L7ukSF8=",
+    "lastModified": 1798501358,
     "public": true
   },
   "zellij": {
