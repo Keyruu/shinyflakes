@@ -62,13 +62,15 @@ nixbot builds each branch on push; merge the pull requests you want.
 
 Update metadata lives next to each value as a `# update:` comment.
 [`updates.toml`](../updates.toml) only holds global defaults: bot identity,
-tack groups and follow-up commands, scanned paths, and image defaults.
+tack groups and follow-up commands, scanned paths, npm projects, and image
+defaults.
 
 | Kind         | Groups                                   | What happens                                                                                                                                                      |
 | ------------ | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `tack`       | `tack-<group>` per `[inputs.<group>]`    | `tack update <group>`; optional follow-up commands (`pkgs` refreshes Caddy's hash).                                                                               |
 | `source`     | `src-<owner-repo>`, `go-<owner-repo>`    | Bumps a value annotated with `# update:`, runs `update-hash`, then builds the package. Files sharing a dependency form one group.               |
 | `nix-update` | `pkg-<name>`                             | `nix-update --flake [args] <name>` and a build for packages annotated `# update: nix-update [args]` above `version`.                                               |
+| `npm`        | `npm-<package>`, `npm-<package>-major`   | Bumps the direct dependencies of a project in `[npm.projects]` and refreshes its lock file and `npmDepsHash`, then builds the package. New majors get their own branch; versions younger than `min_age_days` wait. |
 | `image`      | `image-<repo>`, or `image-<group>`       | Newest tag of the same shape for literal `image = "repo:tag[@digest]"` strings; digest pins move to the new tag's index digest. Platforms may not shrink.          |
 
 Groups listed in `[tack.hydra]` (`pkgs`) aren't pushed while a package the hosts

@@ -115,7 +115,7 @@
                           match = "*";
                           host = builtins.elemAt parts 0;
                           port = lib.toInt (builtins.elemAt parts 1);
-                          label_keys = "$hostname,$job,$unit,$instance";
+                          label_keys = "$hostname,$job,$unit,$instance,$vhost";
                           drop_single_key = "raw";
                           line_format = "json";
                         }
