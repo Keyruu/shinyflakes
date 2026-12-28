@@ -149,7 +149,7 @@ export default function (pi: ExtensionAPI) {
       commit_subject: Type.String({ description: "Conventional commit subject for your edits, or an empty string." }),
       summary: Type.String({ description: "What the update changes for this setup and what you did, in short Markdown." }),
       before_merge: Type.Array(Type.String(), {
-        description: "What a person must do before merging, in order, backups included. Any step here means needs_human.",
+        description: "What a person must do before merging, in order. Any step here means needs_human. No backups, they run daily.",
       }),
       after_merge: Type.Array(Type.String(), { description: "What a person should do or check after merging, in order." }),
     }),

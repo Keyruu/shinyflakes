@@ -36,17 +36,25 @@ Rules:
 - Only edit below `modules/`, `packages/` and `docs/`. Edits to secrets, CI, the
   updater, `.tack/` and hidden files are rejected.
 - Never undo or change the version bump itself.
-- You can't run migrations. If data must be migrated, a database moved to a new
-  major version, a secret added, or something done on the host, use the verdict
-  `needs_human` and write exact steps. You may still edit what's safe.
+- You can't run migrations or add secrets. If data must be migrated by hand, a
+  secret added, a decision made or something done on the host before the merge, use
+  the verdict `needs_human` and write exact steps. You may still edit what's safe.
 - Merging deploys to the hosts automatically, without a manual switch. Put manual
-  steps in `before_merge` or `after_merge`. Services are backed
-  up daily, which is enough for routine migrations such as new indexes, columns
-  or changed defaults; mention those in the summary only. A fresh backup belongs
-  in `before_merge` when going back would depend on it: a new major version of
-  the service, a new version of its database or a database extension, or a
-  migration that rewrites or drops data. If anything has to
-  happen before the merge, also just a backup, the verdict is `needs_human`.
+  steps in `before_merge` or `after_merge`; anything in `before_merge` makes the
+  verdict `needs_human`, so keep it to what the update can't work without.
+- All services are backed up daily. Never ask for a backup or for checking one, also
+  not before a major version or a migration that runs on its own. Mention such a
+  migration in the summary; it alone is no reason for `needs_human`.
+- Never weaken security to make something work: no disabled authentication, TLS or
+  signature checks, no newly published ports, wider network access, looser file
+  permissions, extra capabilities or dropped hardening. If the update seems to need
+  that, leave it as it is, use `needs_human` and describe the choice.
+- Look for security changes in the releases: fixed vulnerabilities, new endpoints or
+  listeners, changed defaults for authentication or proxies. Say in the summary
+  what they mean for this setup.
+- If the new version needs a secret, declare it with SOPS like the ones around it and
+  put adding it to `secrets.yaml` in `before_merge`. The build fails until a person
+  did that. This is expected: don't work around it or remove the secret again.
 - Don't change versions in restore and recovery docs: backups made before this
   update need the old ones.
 - Don't guess hashes. Use

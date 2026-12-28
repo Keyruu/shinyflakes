@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { commitMessage, isVersionBump, labelOf, parseReport, renderReport, usageOf, warningsIn, workspaceTree } from "./agent.mts";
+import { commitMessage, isVersionBump, labelOf, parseReport, renderReport, repairable, usageOf, warningsIn, workspaceTree } from "./agent.mts";
 import { UPDATE_MARKER_RE } from "./lib.mts";
 
 const report = { verdict: "fixed" as const, commit_subject: "", summary: "s", before_merge: [], after_merge: [] };
@@ -137,4 +137,11 @@ test("a submodule left on another commit doesn't stop the next run, but a failed
   assert.equal(first.status, 0, first.stderr);
   stub("tangled", "echo down >&2; exit 1");
   assert.notEqual(agent().status, 0);
+});
+
+test("a secret nobody added yet isn't a broken build", () => {
+  const sops = "manifest is not valid: secret recyclarrApiKey in /nix/store/x-secrets.yaml is not valid: the key 'recyclarrApiKey' cannot be found";
+  assert.equal(repairable(`error: Cannot build\n${sops}\n`), false);
+  assert.equal(repairable("interrupted by the user"), false);
+  assert.equal(repairable("error: hash mismatch in fixed-output derivation"), true);
 });

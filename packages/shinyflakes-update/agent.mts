@@ -161,6 +161,14 @@ function problemsOf(repo: string, base: string, rev: string): string[] {
 /** Interruptions and network trouble; database warnings are in every log and say nothing. */
 const CI_TRANSIENT_RE = /interrupted by the user|unable to download|name resolution|no space left|out of memory/i;
 
+/** sops-nix checks at build time that secrets.yaml has every declared secret; only a person can add one. */
+const MISSING_SECRET_RE = /secret \S+ in \S+ is not valid: the key '[^']+' cannot be found/;
+
+/** Whether a CI log shows something the agent could repair. */
+export function repairable(text: string): boolean {
+  return !CI_TRANSIENT_RE.test(text) && !MISSING_SECRET_RE.test(text);
+}
+
 /** nixbot's result of a commit: null while there is none, otherwise the failures worth fixing. */
 async function ciFailures(api: string, sha: string): Promise<string[] | null> {
   const json = async (path: string) => (await httpGet(`${api}/builds${path}`, true)).json() as Promise<any>;
@@ -170,9 +178,9 @@ async function ciFailures(api: string, sha: string): Promise<string[] | null> {
   const res = await json(`/${build.number}/failures?tail=80`);
   const failures = ((res.failures ?? []) as { attr: string; error?: string; log_tail?: string }[])
     .map((f) => ({ attr: f.attr, text: `${f.error ?? ""}\n${f.log_tail ?? ""}` }))
-    .filter((f) => !CI_TRANSIENT_RE.test(f.text))
+    .filter((f) => repairable(f.text))
     .map((f) => `CI build of ${f.attr}:\n${outputTail(f.text)}`);
-  if (res.error && !CI_TRANSIENT_RE.test(res.error)) failures.unshift(`CI:\n${outputTail(res.error)}`);
+  if (res.error && repairable(res.error)) failures.unshift(`CI:\n${outputTail(res.error)}`);
   return failures;
 }
 

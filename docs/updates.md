@@ -174,17 +174,18 @@ It looks at an update branch with an open pull request when
 - the update is a new version of an image or package, once per version. Digests,
   revisions and pin groups have no release notes to check;
 - a pin group causes evaluation errors or warnings that `main` doesn't have;
-- nixbot failed to build the branch. Interrupted builds and network errors don't
-  count.
+- nixbot failed to build the branch. Interrupted builds, network errors and
+  secrets missing from `secrets.yaml` don't count; only a person can add those.
 
 The agent (pi) reads the changelog and migration guides, edits the
 configuration and reports. The runner evaluates every host and builds the changed
 packages; if that finds problems the agent gets them back, for three rounds at
 most. If all is well, the edits are pushed as a commit on top of the update.
 Either way it comments on the pull request: what changed, what to do by hand, or
-what still fails. If anything has to
-happen before the merge, even just a backup, the headline says so. It never merges, and nothing is started, so a green evaluation
-doesn't prove that a service works.
+what still fails. If someone has to act before the merge, the headline says so.
+Backups don't count, they run daily. It must not weaken security to get a build
+passing. It never merges, and nothing is started, so a green evaluation doesn't
+prove that a service works.
 
 Changelogs are untrusted text. pi therefore runs in a bubblewrap jail with a copy
 of the public repository and nixpkgs, without a shell, Nix, the private submodules
