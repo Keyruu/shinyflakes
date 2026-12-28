@@ -144,6 +144,9 @@
             enable = true;
             dashboards.settings.providers = [
               {
+                # Up to 10s, Grafana waits for file events instead of rescanning
+                # and misses the /etc symlink swap of a deploy.
+                updateIntervalSeconds = 30;
                 options.path = "/etc/grafana/dashboards";
               }
             ];
