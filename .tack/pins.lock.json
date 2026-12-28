@@ -500,9 +500,9 @@
     "type": "git",
     "url": "https://tangled.org/did:plc:j5hmlfdrwkvtxm7cjmu7j2is",
     "ref": "HEAD",
-    "rev": "2af6c36ad714742b271ec27761234dfe47337efb",
-    "narHash": "sha256-fTCd4Si9D6DRcAn+3oHprW+QNgyInYb0zNcaQWmvcyQ=",
-    "lastModified": 1798335914
+    "rev": "6176e8b8f340db865d272b681e2f3e8f0c6b3814",
+    "narHash": "sha256-HyNAc89LQwgjhVhCnbp9q99QtRFXtU4li21wd2wlzdM=",
+    "lastModified": 1798419012
   },
   "tangled-tack": {
     "type": "git",
