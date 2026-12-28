@@ -53,7 +53,7 @@
           };
           containers = {
             music-assistant.containerConfig = {
-              image = "ghcr.io/music-assistant/server:2.11.2";
+              image = "ghcr.io/music-assistant/server:2.11.3";
               user = "${toString my.stack.user.uid}:${toString my.stack.user.gid}";
               # AirPlay 2 multi-room sync binds the PTP ports, UDP 319 and 320.
               addCapabilities = [ "NET_BIND_SERVICE" ];
