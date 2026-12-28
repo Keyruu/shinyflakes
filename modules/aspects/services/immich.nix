@@ -83,7 +83,7 @@
               server = {
                 containerConfig = {
                   # update: group=immich
-                  image = "ghcr.io/immich-app/immich-server:v3.4.2";
+                  image = "ghcr.io/immich-app/immich-server:v4.0.1";
                   publishPorts = [
                     "127.0.0.1:${toString my.port}:2283"
                     "127.0.0.1:${toString my.scrape.port}:8081"
@@ -111,7 +111,7 @@
               machine-learning = {
                 containerConfig = {
                   # update: group=immich
-                  image = "ghcr.io/immich-app/immich-machine-learning:v3.4.2";
+                  image = "ghcr.io/immich-app/immich-machine-learning:v4.0.1";
                   volumes = [
                     "${my.stack.path}/model-cache:/cache"
                   ];
