@@ -41,7 +41,6 @@
           };
           logs = {
             enable = true;
-            instance = "10.67.0.1";
             lokiAddress = "http://${den.people.lucas.devices.glass.ip}:3030";
           };
         };

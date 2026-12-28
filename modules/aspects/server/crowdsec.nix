@@ -229,6 +229,7 @@
           interval = "15s";
           scrapePort = 2019;
           hostIp = config.services.mesh.ip;
+          inherit (config.networking) hostName;
         }
       ];
   };

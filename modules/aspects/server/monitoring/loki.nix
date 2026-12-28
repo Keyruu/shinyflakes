@@ -72,6 +72,7 @@
             interval = "15s";
             scrapePort = config.services.loki.configuration.server.http_listen_port;
             hostIp = hostIp config;
+            inherit (config.networking) hostName;
           }
         ];
     };

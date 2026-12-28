@@ -97,6 +97,8 @@
                   environments = {
                     IMMICH_CONFIG_FILE = "/immich-config.json";
                     IMMICH_TELEMETRY_INCLUDE = "all";
+                    # The default, ::, makes the metrics endpoint answer 400 to everything.
+                    IMMICH_HOST = "0.0.0.0";
                   };
                   environmentFiles = [ config.sops.secrets.immichEnv.path ];
                 };

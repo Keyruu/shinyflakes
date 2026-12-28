@@ -113,31 +113,31 @@
                     labels:
                       severity: critical
                     annotations:
-                      summary: "Instance {{ $labels.instance }} down"
-                      description: "{{ $labels.instance }} of job {{ $labels.job }} has been down for more than 1 minute."
+                      summary: "{{ $labels.job }} on {{ $labels.host }} is down"
+                      description: "Prometheus could not scrape {{ $labels.instance }} for more than 1 minute."
                   - alert: HostOutOfDiskSpace
-                    expr: ((node_filesystem_avail_bytes * 100) / node_filesystem_size_bytes < 10 and ON (instance, device, mountpoint) node_filesystem_readonly == 0) * on(instance) group_left (nodename) node_uname_info{nodename=~".+"}
+                    expr: ((node_filesystem_avail_bytes * 100) / node_filesystem_size_bytes < 10 and ON (instance, device, mountpoint) node_filesystem_readonly == 0)
                     for: 2m
                     labels:
                       severity: critical
                     annotations:
-                      summary: Host out of disk space (instance {{ $labels.instance }})
+                      summary: "{{ $labels.host }} is out of disk space on {{ $labels.mountpoint }}"
                       description: "Disk is almost full (< 10% left)\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
                   - alert: HostOutOfMemory
-                    expr: (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes * 100 < 10) * on(instance) group_left (nodename) node_uname_info{nodename=~".+"}
+                    expr: (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes * 100 < 10)
                     for: 2m
                     labels:
                       severity: critical
                     annotations:
-                      summary: Host out of memory (instance {{ $labels.instance }})
+                      summary: "{{ $labels.host }} is out of memory"
                       description: "Node memory is filling up (< 10% left)\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
                   - alert: HostSystemdServiceCrashed
-                    expr: (node_systemd_unit_state{state="failed",name!="user@0.service"} == 1) * on(instance) group_left (nodename) node_uname_info{nodename=~".+"}
+                    expr: (node_systemd_unit_state{state="failed",name!="user@0.service"} == 1)
                     for: 1m
                     labels:
                       severity: warning
                     annotations:
-                      summary: Host systemd service crashed (instance {{ $labels.instance }})
+                      summary: "{{ $labels.name }} failed on {{ $labels.host }}"
                       description: "systemd service crashed\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
                   - alert: BlackboxProbeFailed
                     expr: probe_success == 0
@@ -153,7 +153,7 @@
                     labels:
                       severity: critical
                     annotations:
-                      summary: Comin has been suspended on {{ $labels.hostname }} for 1 hour
+                      summary: "Comin has been suspended on {{ $labels.host }} for 1 hour"
                       description: "Comin suspended for too long\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
                   - alert: HostDiskFillingUp
                     expr: |
@@ -163,27 +163,21 @@
                     labels:
                       severity: warning
                     annotations:
-                      summary: "{{ $labels.mountpoint }} is filling up (instance {{ $labels.instance }})"
+                      summary: "{{ $labels.mountpoint }} is filling up on {{ $labels.host }}"
                       description: "At the rate of the last 2 days, {{ $labels.mountpoint }} is full within 3 days."
                   - alert: RebootPending
                     # Comin's flag drops to 0 when comin restarts, so `for: 2d` would
                     # keep resetting. Compare with 2 days ago and rule out a reboot since.
                     expr: |
-                      label_replace(
-                        comin_need_to_reboot == 1
-                        and max_over_time(comin_need_to_reboot[6h] offset 2d) == 1,
-                        "host", "$1", "instance", "(.*):.*"
-                      )
-                      and on(host) label_replace(
-                        time() - node_boot_time_seconds > 54 * 3600,
-                        "host", "$1", "instance", "(.*):.*"
-                      )
+                      comin_need_to_reboot == 1
+                      and max_over_time(comin_need_to_reboot[6h] offset 2d) == 1
+                      and on(host) time() - node_boot_time_seconds > 54 * 3600
                     for: 5m
                     labels:
                       severity: warning
                     annotations:
-                      summary: "Reboot pending on {{ $labels.instance }}"
-                      description: "{{ $labels.instance }} has needed a reboot for more than 2 days."
+                      summary: "Reboot pending on {{ $labels.host }}"
+                      description: "{{ $labels.host }} has needed a reboot for more than 2 days."
                   - alert: AlertDeliveryFailing
                     expr: increase(alertmanager_notifications_failed_total[15m]) > 0
                     for: 5m
@@ -206,6 +200,7 @@
           interval = "15s";
           scrapePort = config.services.prometheus.alertmanager.port;
           hostIp = config.services.mesh.ip;
+          inherit (config.networking) hostName;
         }
       ];
   };

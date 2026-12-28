@@ -173,8 +173,9 @@
             ];
           in
           [
-            # Both also run for hosts already in glass's store (a manual
-            # deploy builds there first); both skip when nothing changed.
+            # Both also run for hosts main didn't build itself: built by an
+            # update branch or a manual deploy first, or a merge or revert
+            # that reuses an earlier build. Both skip when nothing changed.
             {
               name = "publish-release";
               command = [ (lib.getExe publish) ] ++ buildProps ++ map prop [ "out_path" "revision" ];

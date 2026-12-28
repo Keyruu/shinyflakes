@@ -2,8 +2,14 @@
 {
   den.aspects.server.grafana = {
     nixos =
-      { config, pkgs, ... }:
+      {
+        config,
+        lib,
+        pkgs,
+        ...
+      }:
       let
+        my = config.services.my.grafana;
         smallPkgs = import inputs.nixpkgs-small { inherit (pkgs.stdenv.hostPlatform) system; };
       in
       {
@@ -15,9 +21,35 @@
           };
         };
 
-        sops.secrets.grafanaSecretKey = {
-          owner = "grafana";
-          group = "grafana";
+        sops.secrets = {
+          grafanaSecretKey = {
+            owner = "grafana";
+            group = "grafana";
+          };
+          grafanaClientSecret = {
+            owner = "grafana";
+            group = "grafana";
+            restartUnits = [ "grafana.service" ];
+          };
+        };
+
+        services.my.grafana = {
+          title = "Grafana";
+          description = "Explore metrics and logs from all hosts.";
+          domain = "monitoring.lab.keyruu.de";
+          port = 3010;
+          monitor.healthPath = "/api/health";
+          oidc = {
+            enable = true;
+            redirectUris = [ "https://${my.domain}/login/generic_oauth" ];
+            scopes = [
+              "openid"
+              "profile"
+              "email"
+              "groups"
+            ];
+            requirePkce = true;
+          };
         };
 
         environment.etc = {
@@ -64,7 +96,23 @@
           settings = {
             server = {
               http_addr = "127.0.0.1";
-              http_port = 3010;
+              http_port = my.port;
+              root_url = "https://${my.domain}/";
+            };
+
+            # The password form stays as a way in while Pocket ID is down.
+            "auth.generic_oauth" = {
+              enabled = true;
+              name = "Pocket ID";
+              client_id = my.oidc.clientId;
+              client_secret = "$__file{${config.sops.secrets.grafanaClientSecret.path}}";
+              scopes = lib.concatStringsSep " " my.oidc.scopes;
+              auth_url = "https://id.peeraten.net/authorize";
+              token_url = "https://id.peeraten.net/api/oidc/token";
+              api_url = "https://id.peeraten.net/api/oidc/userinfo";
+              use_pkce = my.oidc.requirePkce;
+              login_attribute_path = "preferred_username";
+              role_attribute_path = "contains(groups[*], 'admin') && 'Admin' || 'Viewer'";
             };
 
             analytics = {

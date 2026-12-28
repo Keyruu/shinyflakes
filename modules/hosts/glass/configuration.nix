@@ -50,7 +50,6 @@
         };
         logs = {
           enable = true;
-          instance = "127.0.0.1";
           lokiAddress = "http://127.0.0.1:3030";
         };
       };

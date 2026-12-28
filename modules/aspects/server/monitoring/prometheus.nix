@@ -64,11 +64,13 @@
                 job_name = name;
                 metrics_path = (builtins.head entries).metricsPath;
                 scrape_interval = (builtins.head entries).interval;
-                static_configs = [
-                  {
-                    targets = map (e: "${address e}:${toString e.scrapePort}") entries;
-                  }
-                ];
+                static_configs = map (e: {
+                  targets = [ "${address e}:${toString e.scrapePort}" ];
+                  labels = {
+                    host = e.hostName;
+                    instance = "${e.hostName}:${toString e.scrapePort}";
+                  };
+                }) entries;
               }) grouped;
           };
         };
@@ -81,7 +83,7 @@
           for = "5m";
           severity = "critical";
           summary = "SMART health check failed on {{ $labels.device }}";
-          description = "{{ $labels.device }} on {{ $labels.instance }} reports that it is failing. Replace it.";
+          description = "{{ $labels.device }} on {{ $labels.host }} reports that it is failing. Replace it.";
         }
         {
           service = "smartctl";
@@ -94,7 +96,7 @@
           for = "5m";
           severity = "critical";
           summary = "Bad sectors on {{ $labels.device }}";
-          description = "{{ $labels.attribute_name }} on {{ $labels.device }} ({{ $labels.instance }}): {{ $value }}";
+          description = "{{ $labels.attribute_name }} on {{ $labels.device }} ({{ $labels.host }}): {{ $value }}";
         }
         {
           service = "smartctl";
@@ -119,6 +121,7 @@
             interval = "15s";
             scrapePort = config.services.prometheus.port;
             hostIp = hostIp config;
+            inherit (config.networking) hostName;
           }
           {
             name = "zfs";
@@ -126,6 +129,7 @@
             interval = "15s";
             scrapePort = config.services.prometheus.exporters.zfs.port;
             hostIp = hostIp config;
+            inherit (config.networking) hostName;
           }
           {
             name = "smartctl";
@@ -133,6 +137,7 @@
             interval = "15s";
             scrapePort = config.services.prometheus.exporters.smartctl.port;
             hostIp = hostIp config;
+            inherit (config.networking) hostName;
           }
         ];
     };

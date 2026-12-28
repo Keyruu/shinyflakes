@@ -16,6 +16,7 @@
       logos = {
         gatus.logo_url = icon "gatus";
         gotify.logo_url = icon "gotify";
+        grafana.logo_url = icon "grafana";
         headscale.logo_url = icon "headscale";
         immich.logo_url = icon "immich";
         jellyfin.logo_url = icon "jellyfin";

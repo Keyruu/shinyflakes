@@ -106,7 +106,7 @@
         for = "10m";
         severity = "critical";
         summary = "Backup overdue: {{ $labels.name }}";
-        description = "{{ $labels.name }} on {{ $labels.instance }} has not started for more than 36 hours.";
+        description = "{{ $labels.name }} on {{ $labels.host }} has not started for more than 36 hours.";
       }
     ];
   };

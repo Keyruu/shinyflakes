@@ -77,7 +77,7 @@
         for = "1m";
         severity = "critical";
         summary = "ZFS pool {{ $labels.zpool }} is not online";
-        description = "Pool {{ $labels.zpool }} on {{ $labels.instance }} is degraded or worse. Check `zpool status`.";
+        description = "Pool {{ $labels.zpool }} on {{ $labels.host }} is degraded or worse. Check `zpool status`.";
       }
     ];
   };
