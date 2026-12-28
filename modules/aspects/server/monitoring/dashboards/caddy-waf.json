@@ -5,7 +5,7 @@
   "graphTooltip": 1,
   "id": null,
   "uid": "caddy-waf",
-  "title": "Caddy — Coraza WAF",
+  "title": "Caddy - Coraza WAF",
   "tags": ["caddy", "waf", "coraza", "security"],
   "timezone": "browser",
   "time": { "from": "now-1h", "to": "now" },
@@ -213,9 +213,9 @@
     {
       "id": 11,
       "type": "table",
-      "title": "Top rule IDs",
+      "title": "Top rules",
       "datasource": "Loki",
-      "gridPos": { "h": 10, "w": 8, "x": 0, "y": 11 },
+      "gridPos": { "h": 10, "w": 10, "x": 0, "y": 11 },
       "options": {
         "showHeader": true,
         "sortBy": [{ "displayName": "Hits", "desc": true }],
@@ -235,9 +235,14 @@
           {
             "matcher": { "id": "byName", "options": "rule_id" },
             "properties": [
-              { "id": "displayName", "value": "Rule ID" },
-              { "id": "type", "value": "string" }
+              { "id": "displayName", "value": "ID" },
+              { "id": "type", "value": "string" },
+              { "id": "custom.width", "value": 80 }
             ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "msg" },
+            "properties": [{ "id": "displayName", "value": "Rule" }]
           }
         ]
       },
@@ -245,7 +250,7 @@
         {
           "refId": "A",
           "datasource": "Loki",
-          "expr": "topk(15, sum by (rule_id) (count_over_time({hostname=\"shard\", unit=\"caddy.service\"} |= \"Coraza:\" | regexp `\\[id \\\\\"(?P<rule_id>\\d+)\\\\\"\\]` [$__range])))",
+          "expr": "topk(15, sum by (rule_id, msg) (count_over_time({hostname=\"shard\", unit=\"caddy.service\"} |= \"Coraza:\" | regexp `\\[id \\\\\"(?P<rule_id>\\d+)\\\\\"\\]` | regexp `\\[msg \\\\\"(?P<msg>.*?)\\\\\"\\]` [$__range])))",
           "instant": true,
           "format": "table"
         }
@@ -258,7 +263,8 @@
               "Value #A": "Hits",
               "Time": null
             },
-            "excludeByName": {}
+            "excludeByName": { "Time": true },
+            "indexByName": { "msg": 0, "rule_id": 1, "Value #A": 2 }
           }
         }
       ]
@@ -268,7 +274,7 @@
       "type": "table",
       "title": "Top client IPs",
       "datasource": "Loki",
-      "gridPos": { "h": 10, "w": 8, "x": 8, "y": 11 },
+      "gridPos": { "h": 10, "w": 6, "x": 10, "y": 11 },
       "options": {
         "showHeader": true,
         "sortBy": [{ "displayName": "Hits", "desc": true }],
