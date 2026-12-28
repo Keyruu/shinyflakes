@@ -534,18 +534,18 @@
     "type": "github",
     "owner": "vicinaehq",
     "repo": "vicinae",
-    "rev": "5afeea7ffcd1efb5e9eff67f0b86be2dcf02c103",
-    "narHash": "sha256-Fiuhr8mVemWeTCQVdFJNChl9N6kNePjvjtKxmMlpvKc=",
-    "lastModified": 1798385894,
+    "rev": "ef5b4f42b3b44c21d5d571cc06cc397380fcafc7",
+    "narHash": "sha256-ZjK7Fde4rCV82Fr5yZdCB4JzyuDIJG/0XP4Yl9AWEOA=",
+    "lastModified": 1798493982,
     "public": true
   },
   "vicinae-extensions": {
     "type": "github",
     "owner": "Keyruu",
     "repo": "vicinae-extensions",
-    "rev": "51cefbf4d350527a13a1d7b4ee45a370d50c81da",
-    "narHash": "sha256-o8KOY9JvEQ5SZY6NiwoUukof3Y1vuUkCFbsgF61Ep1Y=",
-    "lastModified": 1797607636,
+    "rev": "0884e70e92e4fefecb33ac86be12298be29094b7",
+    "narHash": "sha256-4Swp0Hxtlvnmv5KXf12MNOQcB//PYuYhxr3eg9dtwmE=",
+    "lastModified": 1798500051,
     "public": true
   },
   "zellij": {
