@@ -30,6 +30,7 @@
         };
         norish.logo_url = "https://raw.githubusercontent.com/norish-recipes/norish/218b597c0dc89d1cd039944344f172860f07ed2a/apps/web/public/brand/icon-512.png";
         paperless.logo_url = icon "paperless-ngx";
+        qui.logo_url = icon "qui";
         seerr.logo_url = icon "seerr";
         silo.logo_url = icon "silo-server";
       };

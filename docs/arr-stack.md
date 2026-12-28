@@ -47,7 +47,7 @@ mounts that same root at `/media`.
 ## Shared network, separate music library
 
 [Gluetun](../modules/aspects/services/media/gluetun.nix) provides a shared
-network namespace for Seerr, the managers, Prowlarr, Recyclarr, Bazarr and
+network namespace for Seerr, the managers, Prowlarr, Recyclarr, Bazarr, qui and
 both download clients. That's why Recyclarr can reach Sonarr and Radarr on
 `localhost` even though each runs in a separate container. The volume mounts,
 not Gluetun, make completed downloads visible to the managers.
