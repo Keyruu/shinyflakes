@@ -179,6 +179,7 @@
               firefox
               tab-reaper
               kde-connect
+              notifications
             ])
             ++ (with self'.packages; [
               raycast-karakeep

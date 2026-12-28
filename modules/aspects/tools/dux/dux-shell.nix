@@ -184,6 +184,11 @@
               enable = true;
               src = ./khal-next-event;
             };
+            # IPC bridge for the vicinae notifications extension; name must match the plugin id
+            vicinaeNotifications = {
+              enable = true;
+              src = "${inputs.vicinae-extensions}/extensions/notifications/dms-plugin";
+            };
           };
 
           settings = {
