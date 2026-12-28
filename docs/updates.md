@@ -156,7 +156,7 @@ node --test packages/shinyflakes-update/*.test.mts
 clone. The updater never waits for it. `[agent]` in `updates.toml` sets the model
 and switches it off.
 
-It looks at an update branch when
+It looks at an update branch with an open pull request when
 
 - the update is a new version of an image or package, once per version. Digests,
   revisions and pin groups have no release notes to check;
