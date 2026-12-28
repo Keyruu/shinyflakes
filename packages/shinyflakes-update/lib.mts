@@ -101,3 +101,19 @@ export function fixCommits(repo: string, base: string, tip: string): string[] {
     .map((l) => l.slice(2))
     .filter((sha) => !UPDATE_MARKER_RE.test(git(repo, "log", "-1", "--format=%B", sha)));
 }
+
+/** The update commit of a branch, or undefined once it landed. */
+export function updateCommit(repo: string, base: string, tip: string): string | undefined {
+  return git(repo, "rev-list", "--no-merges", `${base}..${tip}`)
+    .split("\n")
+    .filter(Boolean)
+    .find((sha) => UPDATE_MARKER_RE.test(git(repo, "log", "-1", "--format=%B", sha)));
+}
+
+/** Identifies an update: the same version keeps its id when the branch is regenerated on a newer main. */
+export function patchId(repo: string, sha: string): string {
+  const res = spawnSync("git", ["patch-id", "--stable"], { cwd: repo, encoding: "utf8", input: git(repo, "show", sha) });
+  const id = res.stdout?.split(" ")[0];
+  if (!id) throw new Error(`no patch id for ${sha}`);
+  return id;
+}

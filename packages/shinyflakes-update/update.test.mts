@@ -25,10 +25,13 @@ case " $* " in
   *) echo '{}' ;;
 esac`,
   "nix-update": `sed -i 's/version = "1"/version = "2"/' packages/tool.nix`,
-  tangled: `if [ "$2" = list ]; then cat "$STATE/pulls" 2>/dev/null || echo "[]"; exit; fi
+  tangled: `if [ "$1 $2" = "label list" ]; then cat "$STATE/labels" 2>/dev/null || echo "[]"; exit; fi
+if [ "$2" = list ]; then cat "$STATE/pulls" 2>/dev/null || echo "[]"; exit; fi
 [ -e "$STATE/tangled-error" ] && { echo down >&2; exit 1; }
 for a; do case "$a" in --body=*) printf %s "\${a#--body=}" > "$STATE/body" ;; *) printf '%s ' "$a" >> "$STATE/calls" ;; esac; done
-echo >> "$STATE/calls"`,
+echo >> "$STATE/calls"
+[ "$2" = create ] && echo "Created https://tangled.org/at://did:plc:x/org.tangled.track.ticket/1"
+true`,
   nix: `if [ -e "$STATE/nix-error" ]; then cat "$STATE/nix-error" >&2; exit 1; fi`,
 };
 
@@ -79,8 +82,12 @@ function setup(t: TestContext) {
   };
   const tags = (name: string, list: string) => writeFileSync(join(state, `tags-${name}`), list);
   for (const name of ["app", "server", "ml"]) tags(name, "v1.0");
+  const labels = (...keys: string[]) => writeFileSync(join(state, "labels"), JSON.stringify(keys.map((key) => ({ key }))));
+  labels("needs-you", "reviewed", "broken", "major");
   return {
     tags,
+    labels,
+    brokenLabels: () => writeFileSync(join(state, "labels"), "down"),
     write,
     commit,
     nixError: (text: string) => writeFileSync(join(state, "nix-error"), text),
@@ -236,9 +243,10 @@ test("pull requests follow their branch, and failed steps are retried", (t) => {
   r.tangledDown(false);
   assert.match(r.updateWithPulls(...only).out, /already has this tree/);
   const calls = r.calls();
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
   assert.ok(calls[0].includes(`--source-branch ${APP} --head ${r.rev(APP)}`), calls[0]);
-  assert.match(calls[1], /^pull edit .*to v3\.0/);
+  assert.match(calls[1], /^pull label \S+ major --remove=needs-you --remove=reviewed --remove=broken /);
+  assert.match(calls[2], /^pull edit .*to v3\.0/);
   assert.notEqual(r.body(), v2);
 });
 
@@ -252,4 +260,44 @@ test("a pull request without a branch is closed", (t) => {
   r.tags("app", "v1.0");
   assert.equal(r.updateWithPulls("--only", "image-app").status, 0);
   assert.match(r.calls().join(), /^pull close at:\/\/did:plc:x\/org\.tangled\.track\.ticket\/1 /);
+});
+
+test("labels say what kind of update it is, and only a new version drops the old ones", (t) => {
+  const r = setup(t);
+  const only = ["--only", "image-app"];
+  r.labels("major");
+  r.tags("app", "v1.0 v1.1");
+  r.updateWithPulls(...only);
+  assert.deepEqual(r.calls().map((c) => c.split(" ").slice(0, 2).join(" ")), ["pull create"], "a minor update gets none");
+
+  // the same version on a newer main
+  r.pulls({ state: "open", body: r.body() });
+  r.write("other", "1");
+  r.commit("main", "other");
+  assert.equal(r.updateWithPulls(...only).status, 0);
+  assert.deepEqual(r.calls().map((c) => c.split(" ")[1]), ["resubmit", "edit"]);
+
+  // a major one
+  r.pulls({ state: "open", body: r.body() });
+  r.tags("app", "v1.0 v1.1 v2.0");
+  r.updateWithPulls(...only);
+  const calls = r.calls();
+  assert.equal(calls.filter((c) => c.startsWith("label create ")).length, 3, "the missing ones are created");
+  assert.ok(calls.some((c) => /^pull label \S+ major --remove=needs-you --remove=reviewed --remove=broken /.test(c)), calls.join("\n"));
+});
+
+test("a broken update is labelled, but labels that can't be listed don't hold it up", (t) => {
+  const r = setup(t);
+  r.nixError("error: attribute 'gone' missing");
+  r.labels("broken", "major", "reviewed", "needs-you");
+  r.updateWithPulls("--only", "pkg-tool");
+  assert.match(r.calls().join("\n"), /^pull create [^]*\npull label \S+ broken /);
+
+  const other = setup(t);
+  other.tags("app", "v1.0 v2.0");
+  other.brokenLabels();
+  const res = other.updateWithPulls("--only", "image-app");
+  assert.equal(res.status, 0);
+  assert.match(res.out, /warn: no labels in this run/);
+  assert.deepEqual(other.calls().map((c) => c.split(" ")[1]), ["create"]);
 });

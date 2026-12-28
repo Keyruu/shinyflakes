@@ -326,8 +326,8 @@
     "lastModified": 1796279545,
     "public": true,
     "patched": {
-      "path": "/nix/store/hlscmngs4hfd9gk56ffmawp89q6rdkcf-source",
-      "narHash": "sha256-E/OLO0MmGi2CbULHSjAPNz/FMJ4s4Wy/s6TJRgP5rBM=",
+      "path": "/nix/store/xd9m34d2syr3jlw49scav9mc6c7d21bj-source",
+      "narHash": "sha256-HTYWjw7A/HjRR2pgOuwRM/oExb+z3RLyNx6ErJ7KeQU=",
       "lastModified": 1796279545,
       "patches": [
         {
@@ -341,8 +341,8 @@
           "source": "https://github.com/Mic92/nixbot/pull/338",
           "url": "https://github.com/Mic92/nixbot/pull/338",
           "file": "patches/nixbot/pr-338.patch",
-          "sha256": "248fc0d2719018baf426112db34848a9e279272152370a60dc15a7eb16b81945",
-          "head": "8810ced41a1d9d1bc72b0bbc358e64996f3da5f7"
+          "sha256": "c9cc7fd70eff7f3e51b28a74abff7662fffced33b9001377178322afbca2e33e",
+          "head": "d14cb7de3052262c54fe3cbf452853972435b26c"
         },
         {
           "source": "https://github.com/Mic92/nixbot/pull/339",
@@ -364,7 +364,7 @@
           "sha256": "44dce083f83007f748a3677675bf9329bff72a44044d7cb221a09d0aca99afd8"
         }
       ],
-      "diff": "8b2d25b9fd207fe605d8d75664968766f211e3dd9c50d9464838b3f795787d40"
+      "diff": "d9a399b1a66eae2eb0b5fec2c1dddc4f11b400910dac7f82808079e4f475900f"
     }
   },
   "nixcord": {

@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { commitMessage, isVersionBump, parseReport, renderReport, usageOf, warningsIn, workspaceTree } from "./agent.mts";
+import { commitMessage, isVersionBump, labelOf, parseReport, renderReport, usageOf, warningsIn, workspaceTree } from "./agent.mts";
 import { UPDATE_MARKER_RE } from "./lib.mts";
 
 const report = { verdict: "fixed" as const, commit_subject: "", summary: "s", before_merge: [], after_merge: [] };
@@ -35,6 +35,15 @@ test("a fix commit can't pass for an update commit", () => {
 
 test("leftover problems win over the verdict", () => {
   assert.match(renderReport(report, "m", ["modules/a.nix"], ["boom"], null), /Couldn't fix this[^]*Not pushed: `modules\/a.nix`[^]*boom/);
+});
+
+test("a problem only a person can solve isn't a failed repair", () => {
+  const needsHuman = { ...report, verdict: "needs_human" as const };
+  assert.equal(labelOf(needsHuman, [], ["CI: secret missing"]), "needs-you");
+  assert.equal(labelOf(needsHuman, ["modules/a.nix"], ["boom"]), "broken");
+  assert.equal(labelOf(needsHuman, ["modules/a.nix"], []), "needs-you");
+  assert.equal(labelOf(report, [], ["boom"]), "broken");
+  assert.equal(labelOf(report, [], []), "reviewed");
 });
 
 test("a step before merging needs a person", () => {

@@ -41,6 +41,19 @@ nixbot builds each branch on push; merge the pull requests you want.
   branch is gone are closed too.
 - The body's last line, ``shinyflakes-update branch: `update/<group>` ``, ties a
   pull request to its branch. Only pull requests by the bot account count.
+- Labels show in the list what is ready. They are only for people: the tools
+  never read them, create missing ones themselves, and log a failure to set one.
+
+  | Label       | Set by         | Meaning                                                 |
+  | ----------- | -------------- | ------------------------------------------------------- |
+  | `needs-you` | agent          | Something has to be done before merging, see its comment |
+  | `reviewed`  | agent          | Nothing to do before merging                            |
+  | `broken`    | updater, agent | Evaluation or build fails                               |
+  | `major`     | updater        | New major version                                       |
+
+  A new version starts without the old labels; regenerating the same one on a
+  newer `main` keeps them. The agent only labels what it reviewed, so digests,
+  revisions and pin groups have none unless something broke.
 - A pull request failure is reported and makes the run exit non-zero, but
   never stops the branch updates. `--no-pulls` skips pull requests; `--dry-run`
   never touches them.

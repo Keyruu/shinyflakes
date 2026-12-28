@@ -243,10 +243,82 @@ diff --git a/nixbot/nixbot/bootstrap.py b/nixbot/nixbot/bootstrap.py
  
      poller: PollingService | None = None
      if config.pull_based is not None:
+diff --git a/nixbot/nixbot/build_reuse.py b/nixbot/nixbot/build_reuse.py
+--- a/nixbot/nixbot/build_reuse.py
++++ b/nixbot/nixbot/build_reuse.py
+@@ -23,6 +23,7 @@
+ from .events import BuildResult, EvalReport
+ from .gcroots import GcrootRegistrationError
+ from .gitrepo import GitError, run_git
++from .post_build import run_steps_on_skipped
+ 
+ if TYPE_CHECKING:
+     from pathlib import Path
+@@ -36,7 +37,7 @@
+ 
+ 
+ async def attach_linked_event(
+-    o: Orchestrator, event: ChangeEvent, build: BuildRecord
++    o: Orchestrator, event: ChangeEvent, build: BuildRecord, worktree_path: Path
+ ) -> None:
+     """In-flight (or recovering) build shared with another context:
+     attach for the final status fan-out."""
+@@ -49,6 +50,8 @@
+     if current is not None and current.status in BuildStatus.TERMINAL:
+         with contextlib.suppress(KeyError, ValueError):
+             o.linked_events[build.id_].remove(event)
++        if current.status != BuildStatus.CANCELLED:
++            await run_steps_on_skipped(o, event, current, worktree_path)
+         await replay_terminal_status(o, event, current)
+         await o.deliver_tag(event, current, current.status)
+         await deliver_branch_push(o, event, current)
+@@ -103,10 +106,14 @@
+     result: BuildResult,
+     *,
+     eval_success: bool | None = None,
++    worktree_path: Path | None = None,
+ ) -> None:
+     """Final status fan-out for second contexts attached to this
+-    build. eval_success is None when no eval result exists."""
++    build. eval_success is None when no eval result exists, and
++    worktree_path when no attribute was built."""
+     for linked in o.linked_events.pop(build.id_, []):
++        if worktree_path is not None and result.status != BuildStatus.CANCELLED:
++            await run_steps_on_skipped(o, linked, build, worktree_path)
+         if eval_success is not None:
+             await o.reporter.eval_finished(
+                 linked, build, EvalReport(success=eval_success)
+@@ -160,7 +167,7 @@
+     the existing result for this context. Still register so an
+     in-flight build of this context's previous content is
+     superseded, and a push reusing a PR build gets its
+-    gcroots/outputs updates."""
++    gcroots/outputs updates and post-build steps."""
+     logger.info(
+         "reusing build for tree hash",
+         extra={"build_id": build.id_, "tree_hash": tree_hash},
+@@ -186,6 +193,8 @@
+             logger.exception(
+                 "gcroots/outputs for reused build failed", extra={"build_id": build.id_}
+             )
++    # Even for a failed build: its good attributes ran their steps too.
++    await run_steps_on_skipped(o, event, build, worktree_path)
+     await after_build(
+         o,
+         event,
 diff --git a/nixbot/nixbot/build_run.py b/nixbot/nixbot/build_run.py
 --- a/nixbot/nixbot/build_run.py
 +++ b/nixbot/nixbot/build_run.py
-@@ -219,9 +219,46 @@
+@@ -35,7 +35,7 @@
+ from .memory import calculate_eval_workers
+ from .models import CacheStatus, NixEvalJobSuccess
+ from .nix_eval import EvalError, EvalResult, EvalSettings
+-from .post_build import build_props, run_post_build_steps
++from .post_build import build_props, run_post_build_steps, run_steps_on_skipped
+ from .repo_config import BranchConfig
+ from .store_token import store_token_file
+ from .workload_identity import identity_from_event
+@@ -219,6 +219,7 @@
          extra_ro_paths=[o.repos.clone_path(event.repo.key)],
          eval_systems=o.config.eval_systems,
          legacy_attr_prefix=o.config.legacy_attr_prefix,
@@ -254,46 +326,7 @@ diff --git a/nixbot/nixbot/build_run.py b/nixbot/nixbot/build_run.py
      )
  
  
-+async def _post_build_skipped(
-+    o: Orchestrator,
-+    event: ChangeEvent,
-+    results: list[AttributeResult],
-+    worktree_path: Path,
-+) -> None:
-+    """Steps with run_on_skipped for skipped-as-local attributes.
-+
-+    An output built outside nixbot (a manual deploy, another branch) is
-+    skipped, yet a release or upload step still has to see it. Skipped
-+    attributes have no log, so the output goes to the service log, and a
-+    failure doesn't change the build's status.
-+    """
-+    steps = [s for s in o.config.post_build_steps if s.run_on_skipped]
-+    if not steps:
-+        return
-+    for result in results:
-+        if result.status != AttributeStatus.skipped_local or not isinstance(
-+            result.job, NixEvalJobSuccess
-+        ):
-+            continue
-+        for step in await run_post_build_steps(
-+            steps, build_props(event, result.job), worktree_path
-+        ):
-+            logger.log(
-+                logging.ERROR if step.failed else logging.INFO,
-+                "post-build step for skipped attribute",
-+                extra={
-+                    "attr": result.attr,
-+                    "step": step.name,
-+                    "success": step.success,
-+                    "output": step.output[-2000:],
-+                },
-+            )
-+
-+
- async def _settle_aborted(
-     o: Orchestrator,
-     event: ChangeEvent,
-@@ -301,6 +338,7 @@
+@@ -301,6 +302,7 @@
                  o.gcroots_dir(build),
                  credentials=credentials,
                  cache_dir=o.config.state_dir / "cache" / "nix",
@@ -301,16 +334,27 @@ diff --git a/nixbot/nixbot/build_run.py b/nixbot/nixbot/build_run.py
              )
      except TimeoutError:
          msg = (
-@@ -591,6 +629,9 @@
+@@ -591,6 +593,12 @@
          )
          post_process_error = str(e)
  
-+    if event.pr_number is None:
-+        await _post_build_skipped(o, event, schedule_result.results, worktree_path)
++    # From the rows, not schedule_result: a run resumed after a crash
++    # doesn't schedule the attributes skipped before it.
++    await run_steps_on_skipped(
++        o, event, build, worktree_path, {AttributeStatus.skipped_local}
++    )
 +
      status, generation = await db.aggregate_build(o.pool, build.id_)
      if post_process_error is not None:
          status = BuildStatus.FAILED
+@@ -615,6 +623,7 @@
+         build,
+         BuildResult(status, generation, schedule_result.results),
+         eval_success=True,
++        worktree_path=worktree_path,
+     )
+     o.release_run(build.id_)
+     await after_build(
 diff --git a/nixbot/nixbot/config.py b/nixbot/nixbot/config.py
 --- a/nixbot/nixbot/config.py
 +++ b/nixbot/nixbot/config.py
@@ -364,8 +408,8 @@ diff --git a/nixbot/nixbot/config.py b/nixbot/nixbot/config.py
      environment: Mapping[str, str | Interpolate]
      command: list[str | Interpolate]
      warn_only: bool = False
-+    # Also run for attributes skipped because their output is already in
-+    # the local store (push events only). The step must be idempotent.
++    # Also run for attributes a push didn't build itself: already in the
++    # local store, or from a reused build. The step must be idempotent.
 +    run_on_skipped: bool = False
  
  
@@ -1081,6 +1125,133 @@ diff --git a/nixbot/nixbot/nix_eval.py b/nixbot/nixbot/nix_eval.py
          "--gc-roots-dir",
          str(settings.gc_roots_dir),
          "--force-recurse",
+diff --git a/nixbot/nixbot/orchestrator.py b/nixbot/nixbot/orchestrator.py
+--- a/nixbot/nixbot/orchestrator.py
++++ b/nixbot/nixbot/orchestrator.py
+@@ -434,7 +434,7 @@
+                 )
+             return
+         if not rebuild:
+-            await build_reuse.attach_linked_event(self, event, build)
++            await build_reuse.attach_linked_event(self, event, build, worktree_path)
+             return
+         try:
+             await self.run_build(event, build, worktree_path, credentials)
+@@ -629,10 +629,17 @@
+         result: BuildResult,
+         *,
+         eval_success: bool | None = None,
++        worktree_path: Path | None = None,
+     ) -> None:
+         """Final status fan-out for second contexts attached to this
+         build. eval_success is None when no eval result exists."""
+-        await build_reuse.finish_linked(self, build, result, eval_success=eval_success)
++        await build_reuse.finish_linked(
++            self,
++            build,
++            result,
++            eval_success=eval_success,
++            worktree_path=worktree_path,
++        )
+ 
+     async def post_process_skipped(
+         self, event: ChangeEvent, skipped: list[tuple[str, str]]
+diff --git a/nixbot/nixbot/post_build.py b/nixbot/nixbot/post_build.py
+--- a/nixbot/nixbot/post_build.py
++++ b/nixbot/nixbot/post_build.py
+@@ -12,6 +12,7 @@
+ from __future__ import annotations
+ 
+ import asyncio
++import json
+ import logging
+ import os
+ import re
+@@ -21,17 +22,24 @@
+ 
+ from nixbot_effects.proc import ProcessGroup
+ 
++from .build_scheduler import AttributeStatus
++from .db_gen import maintenance as q
+ from .gcroots import safe_attr_filename
++from .models import NixEvalJobSuccess
+ 
+ if TYPE_CHECKING:
+-    from collections.abc import Mapping
++    from collections.abc import Collection, Mapping
+ 
+     from .config import Interpolate, PostBuildStep
++    from .db import BuildRecord
+     from .events import ChangeEvent
+-    from .models import NixEvalJobSuccess
++    from .orchestrator import Orchestrator
+ 
+ logger = logging.getLogger(__name__)
+ 
++# Attributes whose output exists once their build settled.
++BUILT = frozenset({AttributeStatus.succeeded, AttributeStatus.skipped_local})
++
+ # Hard cap on one post-build step: a hung cachix/upload step must not
+ # block the attribute forever.
+ POST_BUILD_STEP_TIMEOUT = 60 * 60
+@@ -187,3 +195,57 @@
+         result = await run_post_build_step(step, props, cwd)
+         results.append(result)
+     return results
++
++
++async def run_steps_on_skipped(
++    o: Orchestrator,
++    event: ChangeEvent,
++    build: BuildRecord,
++    worktree_path: Path,
++    statuses: Collection[str] = BUILT,
++) -> None:
++    """Steps with run_on_skipped for attributes this event didn't build:
++    outputs already in the local store, or (all of BUILT) a build shared
++    with another context, whose steps saw that context's branch.
++
++    A release or upload step still has to see them. There is no log to
++    write to, so the output goes to the service log, and a failure
++    doesn't change the build's status. Never raises.
++    """
++    steps = [s for s in o.config.post_build_steps if s.run_on_skipped]
++    if not steps or event.pr_number is not None:
++        return
++    try:
++        rows = await q.attributes_for_builds(o.pool, build_ids=[build.id_])
++        for row in rows:
++            if row.status not in statuses or not row.drv_path:
++                continue
++            job = NixEvalJobSuccess(
++                attr=row.attr,
++                attr_path=row.attr.split("."),
++                needed_builds=[],
++                needed_substitutes=[],
++                drv_path=row.drv_path,
++                name=row.attr,
++                outputs=json.loads(row.outputs) if row.outputs else {},
++                system=row.system or "",
++            )
++            for step in await run_post_build_steps(
++                steps, build_props(event, job), worktree_path
++            ):
++                logger.log(
++                    logging.ERROR if step.failed else logging.INFO,
++                    "post-build step for skipped attribute",
++                    extra={
++                        "build_id": build.id_,
++                        "attr": row.attr,
++                        "step": step.name,
++                        "success": step.success,
++                        "output": step.output[-2000:],
++                    },
++                )
++    except Exception:
++        logger.exception(
++            "post-build steps for skipped attributes failed",
++            extra={"build_id": build.id_},
++        )
 diff --git a/nixbot/nixbot/queries/projects.sql b/nixbot/nixbot/queries/projects.sql
 --- a/nixbot/nixbot/queries/projects.sql
 +++ b/nixbot/nixbot/queries/projects.sql
@@ -1352,7 +1523,24 @@ diff --git a/nixbot/nixbot/service.py b/nixbot/nixbot/service.py
          finally:
              # A deferred same-key item may be claimable now.
              self._work_event.set()
-@@ -924,6 +939,9 @@
+@@ -796,8 +811,15 @@
+         rows) re-evaluate via the rerun path."""
+         settled_effects = await fail_interrupted_effects(self.pool, self._started_at)
+         await self._report_interrupted_effects(settled_effects)
++        # An attribute interrupted after its build may have missed its
++        # post-build steps: leave it to the rerun, whose build is a no-op.
++        settle = not any(s.run_on_skipped for s in self.config.post_build_steps)
+         for resumable in await find_unfinished_builds(self.pool):
+-            remaining, settled = await settle_already_built(self.pool, resumable)
++            remaining, settled = (
++                await settle_already_built(self.pool, resumable)
++                if settle
++                else (resumable.pending_jobs, [])
++            )
+             if settled:
+                 # Recovered results still need gcroots/outputs updates.
+                 event = await restart_dispatch.change_event_for(self, resumable)
+@@ -924,6 +946,9 @@
                  )
                  await cleanup_orphan_log_dirs(self.pool, self.config.state_dir)
                  await WorkQueue(self.pool).cleanup(self.config.retention_days)
@@ -1759,6 +1947,81 @@ new file mode 100644
 +        return await self.forge.advance(
 +            event, build, FAILED if failed else _BUILD_STATES.get(build.status, PASSED)
 +        )
+diff --git a/nixbot/nixbot/tests/test_control.py b/nixbot/nixbot/tests/test_control.py
+--- a/nixbot/nixbot/tests/test_control.py
++++ b/nixbot/nixbot/tests/test_control.py
+@@ -8,6 +8,7 @@
+ import time
+ from dataclasses import dataclass, field
+ from datetime import UTC, datetime, timedelta
++from functools import partial
+ from typing import TYPE_CHECKING, Any
+ 
+ import httpx
+@@ -16,9 +17,11 @@
+ from nixbot.api_tokens import ApiTokenStore
+ from nixbot.auth import AuthzConfig, User
+ from nixbot.bootstrap import build_service
++from nixbot.config import PostBuildStep
+ from nixbot.db_gen import builds as builds_q
+ from nixbot.events import BuildResult, ChangeEvent, NullStatusReporter
+ from nixbot.executor import attribute_log_path
++from nixbot.recovery import settle_already_built
+ from nixbot.service import RetryingReporter, repo_info
+ from nixbot.status import StatusPostError, _raise_for_status
+ from nixbot.visibility import AccessCache, VisibilityService
+@@ -1098,6 +1101,51 @@
+         await pool.close()
+ 
+ 
++@pytest.mark.parametrize("opt_in", [False, True])
++async def test_recovery_leaves_built_attributes_to_post_build_steps(
++    postgres_dsn: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, opt_in: bool
++) -> None:
++    """An attribute interrupted after its build but before its steps must
++    not be settled as succeeded when a step wants every output."""
++
++    async def all_valid(paths: list[str]) -> set[str]:
++        return set(paths)
++
++    monkeypatch.setattr(
++        "nixbot.service.settle_already_built",
++        partial(settle_already_built, path_checker=all_valid),
++    )
++    config = make_config(postgres_dsn, tmp_path / "state")
++    config.gcroots_dir = tmp_path / "gcroots"
++    config.post_build_steps = [
++        PostBuildStep(
++            name="release", environment={}, command=["true"], run_on_skipped=opt_in
++        )
++    ]
++    service, _app = await build_service(config)
++    pool = service.pool
++    try:
++        project_id = await insert_project(
++            pool, forge_repo_id=f"86-{opt_in}", url="http://x"
++        )
++        build_id = await insert_build(
++            pool, project_id, commit_sha="c1", tree_hash="t1", status="building"
++        )
++        await pool.execute(
++            "INSERT INTO build_attributes (build_id, attr, system, drv_path, outputs, status) "
++            "VALUES ($1, 'a', 'x86_64-linux', '/nix/store/a.drv', "
++            """'{"out": "/nix/store/a-out"}', 'building')""",
++            build_id,
++        )
++        await service.recover_unfinished_builds()
++        status = await pool.fetchval(
++            "SELECT status FROM build_attributes WHERE build_id = $1", build_id
++        )
++        assert status == ("building" if opt_in else "succeeded")
++    finally:
++        await pool.close()
++
++
+ async def test_work_dispatch(postgres_dsn: str, tmp_path: Path) -> None:
+     """The dispatcher reconstructs payloads and fails unknown kinds."""
+ 
 diff --git a/nixbot/nixbot/tests/test_executor.py b/nixbot/nixbot/tests/test_executor.py
 --- a/nixbot/nixbot/tests/test_executor.py
 +++ b/nixbot/nixbot/tests/test_executor.py
@@ -1830,7 +2093,7 @@ diff --git a/nixbot/nixbot/tests/test_orchestrator.py b/nixbot/nixbot/tests/test
  from nixbot.db import BuildStatus
  from nixbot.db_gen import builds as builds_q
  from nixbot.effects import EffectMeta, EffectsContext
-@@ -2836,6 +2836,40 @@
+@@ -2836,6 +2836,155 @@
      assert "github" in output_calls[0]
  
  
@@ -1866,6 +2129,121 @@ diff --git a/nixbot/nixbot/tests/test_orchestrator.py b/nixbot/nixbot/tests/test
 +    )
 +    assert build is not None
 +    assert seen.read_text().splitlines() == ["release /nix/store/a-out"]
++
++
++def record_steps(orchestrator: Orchestrator, seen: Path) -> None:
++    """A "release" step opted in to skipped attributes, "notify" not."""
++    orchestrator.config.post_build_steps = [
++        PostBuildStep(
++            name=name,
++            environment={
++                "LINE": Interpolate(
++                    f"{name} %(prop:branch)s %(prop:revision)s %(prop:out_path)s"
++                )
++            },
++            command=["sh", "-c", f'echo "$LINE" >> {seen}'],
++            run_on_skipped=opt_in,
++        )
++        for name, opt_in in (("release", True), ("notify", False))
++    ]
++
++
++async def test_post_build_steps_run_for_reused_build(
++    make_env: EnvFactory, tmp_path: Path, upstream: Path
++) -> None:
++    """A push reusing another branch's build runs the opted-in steps
++    with its own branch and revision; a pull request doesn't."""
++    branch_sha = add_commit(upstream, "reused-steps")
++    orchestrator, _, project = await make_env(
++        FakeEvalRunner(
++            [
++                mk_job("a", out="/nix/store/a-out"),
++                mk_job("b", cache_status=CacheStatus.local, out="/nix/store/b-out"),
++            ]
++        ),
++        FakeExecutor(),
++        name="reused-steps",
++    )
++    seen = tmp_path / "seen"
++    record_steps(orchestrator, seen)
++    first = await orchestrator.handle_change_event(
++        ChangeEvent(repo=project, branch="update/x", commit_sha=branch_sha)
++    )
++    seen.unlink()
++
++    git(upstream, "commit", "--allow-empty", "-m", "reused-steps-merge")
++    main_sha = git(upstream, "rev-parse", "HEAD")
++    await orchestrator.handle_change_event(
++        ChangeEvent(repo=project, branch="main", commit_sha=main_sha, pr_number=3)
++    )
++    assert not seen.exists()
++    second = await orchestrator.handle_change_event(
++        ChangeEvent(repo=project, branch="main", commit_sha=main_sha)
++    )
++    assert first is not None
++    assert second is not None
++    assert first.id_ == second.id_
++    assert sorted(seen.read_text().splitlines()) == [
++        f"release main {main_sha} /nix/store/a-out",
++        f"release main {main_sha} /nix/store/b-out",
++    ]
++
++
++async def test_post_build_steps_run_for_linked_push(
++    make_env: EnvFactory, tmp_path: Path, upstream: Path
++) -> None:
++    """Same for a push attached to a build that is still running."""
++    sha = add_commit(upstream, "linked-steps")
++    executor = FakeExecutor(gate=asyncio.Event())
++    orchestrator, _, project = await make_env(
++        FakeEvalRunner([mk_job("a", out="/nix/store/a-out")]),
++        executor,
++        name="linked-steps",
++    )
++    seen = tmp_path / "seen"
++    record_steps(orchestrator, seen)
++    task = asyncio.create_task(
++        orchestrator.handle_change_event(
++            ChangeEvent(repo=project, branch="update/x", commit_sha=sha)
++        )
++    )
++    await wait_started(executor.started, task)
++    await orchestrator.handle_change_event(
++        ChangeEvent(repo=project, branch="main", commit_sha=sha)
++    )
++    assert not seen.exists()
++    assert executor.gate is not None
++    executor.gate.set()
++    await task
++    assert seen.read_text().splitlines() == [
++        f"release update/x {sha} /nix/store/a-out",
++        f"notify update/x {sha} /nix/store/a-out",
++        f"release main {sha} /nix/store/a-out",
++    ]
++
++
++async def test_post_build_steps_run_for_attributes_skipped_before_a_crash(
++    pool: asyncpg.Pool, make_env: EnvFactory, tmp_path: Path, upstream: Path
++) -> None:
++    """A resumed build has no job for an attribute that was already
++    recorded as skipped, but still runs its steps."""
++    sha = add_commit(upstream, "resumed-steps")
++    orchestrator, _, project = await make_env(
++        FakeEvalRunner(
++            [mk_job("a", cache_status=CacheStatus.local, out="/nix/store/a-out")]
++        ),
++        FakeExecutor(),
++        name="resumed-steps",
++    )
++    build = await orchestrator.handle_change_event(
++        ChangeEvent(repo=project, branch="main", commit_sha=sha)
++    )
++    assert build is not None
++    seen = tmp_path / "seen"
++    record_steps(orchestrator, seen)
++    await pool.execute("UPDATE builds SET status = 'building' WHERE id = $1", build.id_)
++    await orchestrator.rerun_pending_attributes(project, build, [])
++    assert seen.read_text().splitlines() == [f"release main {sha} /nix/store/a-out"]
 +
 +
  async def test_effects_phase_error_keeps_succeeded_build(
@@ -2983,7 +3361,7 @@ diff --git a/nixosModules/nixbot.nix b/nixosModules/nixbot.nix
      postBuildSteps = lib.mkOption {
        default = [ ];
        description = "Steps to execute after every successful build.";
-@@ -930,6 +1044,19 @@
+@@ -930,6 +1044,22 @@
                default = false;
                description = "Failures only warn instead of failing the build.";
              };
@@ -2992,10 +3370,13 @@ diff --git a/nixosModules/nixbot.nix b/nixosModules/nixbot.nix
 +              type = lib.types.bool;
 +              default = false;
 +              description = ''
-+                Also run for attributes skipped because their output is
-+                already in the local store, on pushes only: an output
-+                built outside nixbot (a manual deploy, another branch)
-+                then still reaches the step. The step must be idempotent.
++                Also run for attributes a push didn't build itself: the
++                output is already in the local store (a manual deploy,
++                another branch), or the push has the same content as an
++                earlier build and reuses it (a merged pull request, a
++                revert). Never runs for pull requests. Steps interrupted
++                by a service restart run again. The step must be
++                idempotent.
 +                Its output goes to the service log; a failure is logged
 +                and doesn't fail the build.
 +              '';
@@ -3003,7 +3384,7 @@ diff --git a/nixosModules/nixbot.nix b/nixosModules/nixbot.nix
            };
          }
        );
-@@ -1258,6 +1385,10 @@
+@@ -1258,6 +1388,10 @@
              cfg.gitea.enable && cfg.gitea.sshPrivateKeyFile != null
            ) "gitea-ssh-key:${cfg.gitea.sshPrivateKeyFile}"
            ++ lib.optional cfg.gitlab.enable "gitlab-token:${cfg.gitlab.tokenFile}"

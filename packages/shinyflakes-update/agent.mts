@@ -19,12 +19,14 @@ import {
   log,
   outputTail,
   parseToml,
+  patchId,
   remoteBranches,
   resetTo,
   run,
   type Toml,
   TRANSIENT_RE,
   UPDATE_MARKER_RE,
+  updateCommit,
 } from "./lib.mts";
 import { Pulls } from "./pulls.mts";
 
@@ -280,21 +282,6 @@ export function runAgent(jail: Jail, cfg: Toml, prompt: string): Report {
 
 const INFO = (repo: string, format: string, sha: string) => git(repo, "log", "-1", `--format=${format}`, sha);
 
-/** The update commit of a branch, or undefined once it landed. */
-function updateCommit(repo: string, base: string, tip: string): string | undefined {
-  return git(repo, "rev-list", "--no-merges", `${base}..${tip}`)
-    .split("\n")
-    .filter(Boolean)
-    .find((sha) => UPDATE_MARKER_RE.test(INFO(repo, "%B", sha)));
-}
-
-function patchId(repo: string, sha: string): string {
-  const res = spawnSync("git", ["patch-id", "--stable"], { cwd: repo, encoding: "utf8", input: git(repo, "show", sha) });
-  const id = res.stdout?.split(" ")[0];
-  if (!id) throw new Error(`no patch id for ${sha}`);
-  return id;
-}
-
 /** New versions have release notes to check; pin groups, digests and revisions only matter if they break something. */
 export function isVersionBump(group: string, subject: string): boolean {
   return !group.startsWith("tack-") && !/ digest$| to [0-9a-f]{12}$/.test(subject);
@@ -309,12 +296,18 @@ export function parseReport(json: string): Report {
   return report;
 }
 
+/** What a person sees first. Without edits, what still fails is what they are asked to solve. */
+export function labelOf(report: Report, files: string[], problems: string[]): "broken" | "needs-you" | "reviewed" {
+  if (report.verdict === "needs_human" && (!problems.length || !files.length)) return "needs-you";
+  return problems.length ? "broken" : "reviewed";
+}
+
 export function renderReport(report: Report, model: string, files: string[], problems: string[], sha: string | null): string {
   const title = { no_change: "No changes needed", fixed: "Adjusted the configuration", needs_human: "Needs you before merging" };
   const steps = (when: string, list: string[]) =>
     list.length ? [`**${when} merging:**`, "", ...list.map((s, i) => `${i + 1}. ${s}`), ""] : [];
   return [
-    `### Update agent: ${problems.length ? "Couldn't fix this" : title[report.verdict]}`,
+    `### Update agent: ${labelOf(report, files, problems) === "broken" ? "Couldn't fix this" : title[report.verdict]}`,
     "",
     report.summary.trim(),
     "",
@@ -515,9 +508,14 @@ async function main(): Promise<number> {
         git(repo, "push", "--quiet", `--force-with-lease=refs/heads/${branch}:${tip}`, args.remote, `${commit}:refs/heads/${branch}`);
         st.checked = commit!;
         pulls.resubmit(branch, commit!);
+      } else if (remoteBranches(repo, args.remote, prefix).get(branch) !== tip) {
+        // the lease above notices this only when there is something to push
+        throw new Error("the branch changed during the review");
       }
       pulls.comment(branch, text);
-      st.waiting = !left.length && report.verdict === "needs_human";
+      const label = labelOf(report, files, left);
+      pulls.label(branch, [label], (["broken", "needs-you", "reviewed"] as const).filter((l) => l !== label));
+      st.waiting = label === "needs-you";
       st.reviewed = true;
       save();
     } catch (e) {
