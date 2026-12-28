@@ -97,17 +97,41 @@
               gid = 100;
             };
             directories = [
-              "config"
+              # The image keeps /config root-owned so its bundled postgres (uid 999)
+              # can get in. Anything tighter crashes the database on the next switch.
+              {
+                path = "config";
+                mode = "0755";
+                owner = "root";
+                group = "root";
+              }
               "transcode"
               "download-artifacts"
             ];
-            security.enable = false;
+            security = {
+              enable = true;
+              # two-week peak was 2.5 GB; leaves room for parallel transcodes
+              memoryLimit = "8g";
+              pidsLimit = 1024;
+            };
 
             containers.silo = {
+              # s6-overlay init maps the silo account onto PUID in /etc/passwd
+              security.readOnlyRootFilesystem = false;
               containerConfig = {
                 image = "ghcr.io/silo-server/silo-server:build-3956";
-                # needs NET_ADMIN for its TCP tuning of remote viewer connections
-                addCapabilities = [ "NET_ADMIN" ];
+                addCapabilities = [
+                  # init chowns /config and drops to one account per service
+                  "CHOWN"
+                  "DAC_OVERRIDE"
+                  "FOWNER"
+                  "SETGID"
+                  "SETUID"
+                  # root's supervisor stops postgres and silo; without it they get killed
+                  "KILL"
+                  # TCP tuning of remote viewer connections
+                  "NET_ADMIN"
+                ];
                 # bundled postgres needs time to shut down; podman kills after 10s
                 stopTimeout = 120;
                 # AMD Renoir iGPU for VAAPI transcoding
