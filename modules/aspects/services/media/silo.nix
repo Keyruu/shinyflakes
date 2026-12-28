@@ -105,7 +105,7 @@
 
             containers.silo = {
               containerConfig = {
-                image = "ghcr.io/silo-server/silo-server:build-2624";
+                image = "ghcr.io/silo-server/silo-server:build-3956";
                 # needs NET_ADMIN for its TCP tuning of remote viewer connections
                 addCapabilities = [ "NET_ADMIN" ];
                 # bundled postgres needs time to shut down; podman kills after 10s
