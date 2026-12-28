@@ -30,6 +30,7 @@
       den.aspects.workstation.tailmux
       den.aspects.workstation.secure-boot
       den.aspects.workstation.fprintd
+      den.aspects.workstation.xe-backports
       # Disabled: the iGPU inference froze the desktop. tool-guardian now uses a
       # cloud model (/guardian-model); re-add to run the local one again.
       # den.aspects.workstation.guard-model
@@ -46,12 +47,10 @@
           ./_disk.nix
           ./_aikido.nix
           ./_firefox-policies.nix
-          ./_xe-modules.nix
         ];
 
         nixpkgs.hostPlatform = "x86_64-linux";
         boot.kernelPackages = lib.mkForce pkgs.linuxPackages_7_3;
-        specialisation.stock-kernel.configuration.disabledModules = [ ./_xe-modules.nix ];
 
         hardware.facter.reportPath = ./facter.json;
         hardware.graphics.extraPackages = [ pkgs.intel-media-driver ];

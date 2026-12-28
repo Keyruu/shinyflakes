@@ -10,7 +10,7 @@ let
   inherit (config.boot.kernelPackages) kernel;
   dir = "lib/modules/${kernel.modDirVersion}";
   modules = pkgs.stdenv.mkDerivation {
-    pname = "powder-xe-modules";
+    pname = "xe-modules";
     inherit (kernel) version src;
     patches = kernel.patches ++ [
       (pkgs.fetchurl {
