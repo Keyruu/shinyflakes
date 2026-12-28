@@ -32,11 +32,13 @@ nixbot builds each branch on push; merge the pull requests you want.
   `ciBotAppPassword`) and drives the `tangled` CLI from the `tangled` input.
 - A pushed branch gets a new pull request, or a new version of its open one
   (`tangled pull resubmit`) with a refreshed title and body.
-- An unchanged branch only gets a pull request if it never had one, so one you
-  close by hand stays closed until the update moves to a new version.
+- The body records the branch's tree. If it doesn't match, for example because
+  the last run failed halfway, the next run catches up. A pull request you close
+  by hand stays closed until its branch changes.
 - The body has a changelog, see [below](#changelogs). It is written when the
   branch changes, so an unchanged pull request keeps its text.
-- Pruning a branch closes its open pull request first.
+- Pruning a branch closes its open pull request first. Open pull requests whose
+  branch is gone are closed too.
 - The body's last line, ``shinyflakes-update branch: `update/<group>` ``, ties a
   pull request to its branch. Only pull requests by the bot account count.
 - A pull request failure is reported and makes the run exit non-zero, but

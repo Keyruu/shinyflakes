@@ -6,6 +6,18 @@ interface Pull {
   uri: string;
   state: string;
   body: string;
+  /** The branch's tree it was last brought up to date with. */
+  tree?: string;
+}
+
+/** Last lines of a body, which tie a pull request to its branch and version. */
+export function markers(branch: string, tree: string): string {
+  return `shinyflakes-update tree: \`${tree}\`\n\nshinyflakes-update branch: \`${branch}\``;
+}
+
+/** The last match counts: the changelog above quotes text we don't control. */
+function marker(body: string, key: string): string | undefined {
+  return [...body.matchAll(new RegExp(`^shinyflakes-update ${key}: \`([^\`]+)\`$`, "gm"))].at(-1)?.[1];
 }
 
 /**
@@ -16,7 +28,6 @@ interface Pull {
  */
 export class Pulls {
   private byBranch = new Map<string, Pull[]>();
-  private readonly marker = /^shinyflakes-update branch: `([^`]+)`$/gm;
   private readonly repo: string;
   private readonly target: string;
   private readonly author: string;
@@ -55,15 +66,21 @@ export class Pulls {
       uri: string;
       state: string;
       author?: { did?: string; handle?: string };
-      value?: { body?: string };
+      value?: { body?: { text?: string } };
     }[];
     for (const p of all) {
       if (p.author?.handle !== this.author && p.author?.did !== this.author) continue;
-      // the last one: the changelog above it quotes text we don't control
-      const m = [...(p.value?.body ?? "").matchAll(this.marker)].at(-1);
-      if (!m) continue;
-      this.byBranch.set(m[1], [...(this.byBranch.get(m[1]) ?? []), { uri: p.uri, state: p.state, body: p.value?.body ?? "" }]);
+      const body = p.value?.body?.text ?? "";
+      const branch = marker(body, "branch");
+      if (!branch) continue;
+      const pull = { uri: p.uri, state: p.state, body, tree: marker(body, "tree") };
+      this.byBranch.set(branch, [...(this.byBranch.get(branch) ?? []), pull]);
     }
+  }
+
+  /** Branches with an open pull request. */
+  openBranches(): string[] {
+    return [...this.byBranch.keys()].filter((b) => this.open(b));
   }
 
   private open(branch: string): Pull | undefined {
@@ -71,21 +88,23 @@ export class Pulls {
   }
 
   /**
-   * After a push: a new version of the open pull request, or a new one. An
-   * unchanged branch only gets one if it never had any, so a pull request
-   * closed by hand stays closed until the update moves on.
+   * Brings the pull request up to date with the pushed branch: a new version
+   * of the open one, or a new one. The body, written last, records the tree, so
+   * whatever failed is retried on the next run, and a pull request closed by
+   * hand stays closed until the branch changes.
    */
-  async sync(branch: string, pushed: boolean, title: string, makeBody: () => Promise<string>): Promise<void> {
+  async sync(branch: string, head: string, tree: string, title: string, makeBody: () => Promise<string>): Promise<void> {
     const open = this.open(branch);
     if (open) {
-      if (!pushed) return;
+      if (open.tree === tree) return;
       log(`    resubmit ${open.uri}`);
-      this.tangled("pull", "resubmit", open.uri, "--source-branch", branch);
+      // naming the commit fails, instead of doing nothing, if Tangled hasn't seen the push yet
+      this.tangled("pull", "resubmit", open.uri, "--source-branch", branch, "--head", head);
       const body = await makeBody();
       this.tangled("pull", "edit", open.uri, `--title=${title}`, `--body=${body}`);
       return;
     }
-    if (!pushed && this.byBranch.has(branch)) return;
+    if (this.byBranch.get(branch)?.some((p) => p.tree === tree)) return;
     log("    open pull request");
     const body = await makeBody();
     const out = this.tangled("pull", "create", "--from", branch, "--to", this.target, `--title=${title}`, `--body=${body}`);

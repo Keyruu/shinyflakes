@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -10,6 +10,7 @@ import { test, type TestContext } from "node:test";
 const CONFIG = {
   bot: { name: "bot", email: "bot@example.org", base: "main", branch_prefix: "update/" },
   tack: { enabled: false },
+  pulls: { enabled: true, repo: "example.org/repo", author: "bot.example.org" },
   sources: { paths: ["packages"] },
   images: { paths: ["modules"] },
 };
@@ -24,6 +25,10 @@ case " $* " in
   *) echo '{}' ;;
 esac`,
   "nix-update": `sed -i 's/version = "1"/version = "2"/' packages/tool.nix`,
+  tangled: `if [ "$2" = list ]; then cat "$STATE/pulls" 2>/dev/null || echo "[]"; exit; fi
+[ -e "$STATE/tangled-error" ] && { echo down >&2; exit 1; }
+for a; do case "$a" in --body=*) printf %s "\${a#--body=}" > "$STATE/body" ;; *) printf '%s ' "$a" >> "$STATE/calls" ;; esac; done
+echo >> "$STATE/calls"`,
   nix: `if [ -e "$STATE/nix-error" ]; then cat "$STATE/nix-error" >&2; exit 1; fi`,
 };
 
@@ -67,6 +72,11 @@ function setup(t: TestContext) {
   commit("main", "init");
   sh(dir, "git", "clone", "--quiet", remote, clone);
 
+  const run = (...args: string[]) => {
+    const script = join(import.meta.dirname, "update.mts");
+    const res = spawnSync(process.execPath, [script, "--repo", clone, ...args], { env, encoding: "utf8" });
+    return { status: res.status, out: res.stderr + res.stdout };
+  };
   const tags = (name: string, list: string) => writeFileSync(join(state, `tags-${name}`), list);
   for (const name of ["app", "server", "ml"]) tags(name, "v1.0");
   return {
@@ -83,10 +93,29 @@ function setup(t: TestContext) {
     show: (branch: string, file: string) => sh(remote, "git", "show", `${branch}:${file}`),
     rev: (branch: string) => sh(remote, "git", "rev-parse", branch),
     log: (branch: string) => sh(remote, "git", "log", "--format=%an: %s", `main..${branch}`).split("\n"),
-    update: (...args: string[]) => {
-      const script = join(import.meta.dirname, "update.mts");
-      const res = spawnSync(process.execPath, [script, "--repo", clone, "--no-pulls", ...args], { env, encoding: "utf8" });
-      return { status: res.status, out: res.stderr + res.stdout };
+    deleteBranch: (branch: string) => sh(remote, "git", "update-ref", "-d", `refs/heads/${branch}`),
+    update: (...args: string[]) => run("--no-pulls", ...args),
+    updateWithPulls: (...args: string[]) => run(...args),
+    /** What `tangled pull list` returns; bodies and titles are markdown objects. */
+    pulls: (...list: { state: string; body: string }[]) => {
+      const markdown = (text: string) => ({ $type: "org.tangled.markup.markdown", text });
+      const records = list.map(({ state, body }, i) => ({
+        uri: `at://did:plc:x/org.tangled.track.ticket/${i + 1}`,
+        state,
+        author: { did: "did:plc:bot", handle: "bot.example.org" },
+        value: { title: markdown("title"), body: markdown(body) },
+      }));
+      writeFileSync(join(state, "pulls"), JSON.stringify(records));
+    },
+    tangledDown: (down: boolean) =>
+      down ? writeFileSync(join(state, "tangled-error"), "") : rmSync(join(state, "tangled-error")),
+    body: () => readFileSync(join(state, "body"), "utf8"),
+    /** Write commands since the last call. */
+    calls: () => {
+      const file = join(state, "calls");
+      const text = existsSync(file) ? readFileSync(file, "utf8") : "";
+      rmSync(file, { force: true });
+      return text.split("\n").filter(Boolean);
     },
   };
 }
@@ -176,4 +205,51 @@ test("branches of landed updates and removed groups are pruned, unless they carr
   assert.equal(r.branches().length, 3);
   assert.match(r.update().out, /keep update\/image-pair: 1 fixes/);
   assert.deepEqual(r.branches(), ["update/image-pair", "update/pkg-tool"]);
+});
+
+test("pull requests follow their branch, and failed steps are retried", (t) => {
+  const r = setup(t);
+  const only = ["--only", "image-app"];
+  r.tags("app", "v1.0 v2.0");
+  r.tangledDown(true);
+  assert.equal(r.updateWithPulls(...only).status, 1);
+  assert.deepEqual(r.branches(), [APP], "the branch is pushed anyway");
+
+  r.tangledDown(false);
+  assert.equal(r.updateWithPulls(...only).status, 0);
+  assert.match(r.calls().join(), /^pull create --from update\/image-app /);
+  const v2 = r.body();
+  assert.match(v2, /\n\nshinyflakes-update branch: `update\/image-app`$/);
+
+  // up to date, or closed by hand
+  for (const state of ["open", "closed"]) {
+    r.pulls({ state, body: v2 });
+    assert.equal(r.updateWithPulls(...only).status, 0);
+    assert.deepEqual(r.calls(), []);
+  }
+
+  // a new version whose pull request steps fail is caught up later
+  r.pulls({ state: "open", body: v2 });
+  r.tags("app", "v1.0 v2.0 v3.0");
+  r.tangledDown(true);
+  assert.equal(r.updateWithPulls(...only).status, 1);
+  r.tangledDown(false);
+  assert.match(r.updateWithPulls(...only).out, /already has this tree/);
+  const calls = r.calls();
+  assert.equal(calls.length, 2);
+  assert.ok(calls[0].includes(`--source-branch ${APP} --head ${r.rev(APP)}`), calls[0]);
+  assert.match(calls[1], /^pull edit .*to v3\.0/);
+  assert.notEqual(r.body(), v2);
+});
+
+test("a pull request without a branch is closed", (t) => {
+  const r = setup(t);
+  r.tags("app", "v1.0 v2.0");
+  r.updateWithPulls("--only", "image-app");
+  r.pulls({ state: "open", body: r.body() });
+  r.calls();
+  r.deleteBranch(APP);
+  r.tags("app", "v1.0");
+  assert.equal(r.updateWithPulls("--only", "image-app").status, 0);
+  assert.match(r.calls().join(), /^pull close at:\/\/did:plc:x\/org\.tangled\.track\.ticket\/1 /);
 });
