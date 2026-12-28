@@ -12,6 +12,8 @@ pkgs.writeShellApplication {
     openssh
     nix
     nix-update
+    nodejs # npm
+    prefetch-npm-deps
     skopeo
     dix
     inputs.tack.packages.${system}.default

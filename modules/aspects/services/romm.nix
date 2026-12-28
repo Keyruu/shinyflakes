@@ -69,6 +69,9 @@
             {
               path = "db";
               mode = "0700";
+              # mysql in the image. As root, a switch would lock out the running database.
+              owner = "999";
+              group = "999";
             }
           ];
 

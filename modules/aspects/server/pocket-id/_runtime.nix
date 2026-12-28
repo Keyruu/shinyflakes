@@ -16,7 +16,7 @@ let
     inherit pkgs;
     inherit (runtime.inputs) nix-tf-schema;
   };
-  provider = import ./_provider/pkg.nix { inherit pkgs; };
+  provider = import ../../../../packages/terraform-provider-pocketid.nix { inherit pkgs; };
   providerSource = "pocket-id/pocketid";
   runtimePrefix = "services.pocket-id.runtime";
   tokenVar = "pocketid_api_token";

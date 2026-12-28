@@ -54,6 +54,18 @@ groups = ["pkgs"]
 enabled = true
 paths = ["packages"]
 
+# npm projects: the flake package that uses one, and the folder of its
+# package.json. Versions younger than `min_age_days` wait, because malicious
+# releases are usually found within days.
+[npm]
+enabled = true
+min_age_days = 3
+
+[npm.projects]
+knot-ui = "packages/knot-ui"
+service-map = "docs/likec4"
+zs = "packages/zs"
+
 # Literal `image = "repo:tag[@sha256:…]"` strings in Nix files. Per-image
 # overrides go in a `# update:` comment directly above the image line:
 #   enabled=false  allow_major=false  tag_regex='^v(\d+)\.(\d+)$'

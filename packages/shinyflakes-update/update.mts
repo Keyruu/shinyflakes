@@ -9,7 +9,7 @@
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { type Change, packageChanges, renderChanges, repoOfUrl } from "./changelog.mts";
@@ -635,6 +635,88 @@ function nixUpdateGroups(repo: string, cfg: Toml): Group[] {
   return groups;
 }
 
+// --- npm ---------------------------------------------------------------------
+
+const NPM_DEPS = ["dependencies", "devDependencies"];
+
+interface NpmInfo {
+  versions: string | string[];
+  time: Record<string, string>;
+  "dist-tags": { latest: string };
+  "repository.url"?: string;
+}
+
+/** Newest version that isn't above the `latest` tag and was published before the cutoff. */
+function newestNpm(current: string, info: NpmInfo, before: Date, allowMajor: boolean): string | null {
+  const latest = shape(info["dist-tags"].latest)?.nums;
+  const versions = [info.versions].flat().filter((v) => {
+    const nums = shape(v)?.nums;
+    return nums && latest && cmpVersion(nums, latest) <= 0 && new Date(info.time[v]) <= before;
+  });
+  return newest(current, versions, allowMajor, null);
+}
+
+/**
+ * Two groups per project: updates within a major version, and new majors, so
+ * one that breaks the build doesn't hold up the others.
+ */
+function npmGroups(cfg: Toml): Group[] {
+  if (cfg.enabled === false) return [];
+  return Object.entries((cfg.projects ?? {}) as Record<string, string>).flatMap(([pkg, dir]) =>
+    [false, true].map((major): Group => ({
+      name: `npm-${sanitize(pkg)}${major ? "-major" : ""}`,
+      kind: "npm",
+      title: `npm ${pkg}${major ? " (majors)" : ""}`,
+      details: [`${dir}/package.json`],
+      apply: async (wt) => {
+        const cwd = join(wt, dir);
+        const manifest = join(cwd, "package.json");
+        const text = readFileSync(manifest, "utf8");
+        const json = JSON.parse(text);
+        const lock = JSON.parse(readFileSync(join(cwd, "package-lock.json"), "utf8"));
+        const before = new Date(Date.now() - (cfg.min_age_days ?? 0) * 86_400_000);
+        const changes: Change[] = [];
+        for (const section of NPM_DEPS) {
+          for (const [dep, range] of Object.entries((json[section] ?? {}) as Record<string, string>)) {
+            const from: string | undefined = lock.packages[`node_modules/${dep}`]?.version;
+            const prefix = /^([~^]?)\d+\.\d+\.\d+$/.exec(range)?.[1];
+            if (!from || prefix === undefined) {
+              log(`    skip ${dep}: ${from ? `unsupported range ${range}` : "not in the lock file"}`);
+              continue;
+            }
+            const info: NpmInfo = JSON.parse(
+              run(["npm", "view", dep, "versions", "time", "dist-tags", "repository.url", "--json"], cwd),
+            );
+            const to = newestNpm(from, info, before, major);
+            if (!to || (major && shape(to)!.nums[0] === shape(from)!.nums[0])) continue;
+            json[section][dep] = prefix + to;
+            changes.push({ name: dep, from, to, repo: repoOfUrl(info["repository.url"] ?? ""), versioned: true });
+          }
+        }
+        if (!changes.length) return null;
+        writeFileSync(manifest, JSON.stringify(json, null, 2) + "\n");
+        const problem = await problemOf(() => {
+          // also refreshes indirect dependencies; --before keeps young ones out
+          run(["npm", "update", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund",
+            `--before=${before.toISOString()}`], cwd);
+          const nix = join(cwd, "package.nix");
+          if (existsSync(nix)) {
+            const hash = run(["prefetch-npm-deps", "package-lock.json"], cwd);
+            writeFileSync(nix, readFileSync(nix, "utf8").replace(/(npmDepsHash = ")[^"]*"/, (_, head: string) => `${head}${hash}"`));
+          }
+          nixBuild(wt, pkg);
+        });
+        const [first] = changes;
+        return {
+          problem,
+          subject: `chore(deps): update ${changes.length === 1 ? `${first.name} to ${first.to} in ${pkg}` : `npm packages of ${pkg}`}`,
+          changes,
+        };
+      },
+    })),
+  );
+}
+
 // --- container images ----------------------------------------------------------
 
 const IMAGE_RE = /(\bimage\s*=\s*")([^"$\s]+)(")/g;
@@ -889,6 +971,7 @@ function discover(repo: string, config: Toml, registry: Registry): Group[] {
     ...tackGroups(repo, config.tack ?? {}),
     ...annotationGroups(repo, config.sources ?? {}),
     ...nixUpdateGroups(repo, config.sources ?? {}),
+    ...npmGroups(config.npm ?? {}),
     ...imageGroups(repo, config.images ?? {}, registry),
   ];
   const seen = new Map<string, number>();
@@ -937,7 +1020,7 @@ const USAGE = `usage: shinyflakes-update [options]
   --remote NAME    default: origin
   --config PATH    path inside the repo (default: updates.toml)
   --only GLOB      group name or glob (repeatable)
-  --kind KIND      tack, source, nix-update, image (repeatable)
+  --kind KIND      tack, source, nix-update, npm, image (repeatable)
   --list           list groups and exit
   --dry-run        apply and commit locally; never push or touch pull requests
   --no-prune       keep update branches that became empty

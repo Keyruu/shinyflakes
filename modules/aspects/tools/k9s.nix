@@ -185,7 +185,7 @@
             confirm = true;
             args = [
               "-c"
-              "kubectl debug -it --context $CONTEXT -n=$NAMESPACE $POD --target=$NAME --image=nicolaka/netshoot:v0.12 --share-processes -- bash"
+              "kubectl debug -it --context $CONTEXT -n=$NAMESPACE $POD --target=$NAME --image=nicolaka/netshoot:v0.17 --share-processes -- bash"
             ];
           };
           stern = {

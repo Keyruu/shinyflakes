@@ -29,6 +29,7 @@
       den.aspects.server.webpages
       den.aspects.server.frp
       den.aspects.server.edge-protection
+      den.aspects.server.access-logs
       den.aspects.server.crowdsec
       den.aspects.server.monitoring-watchdog
       den.aspects.server.blog-redirects

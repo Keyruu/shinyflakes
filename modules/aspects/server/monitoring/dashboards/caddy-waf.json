@@ -5,7 +5,7 @@
   "graphTooltip": 1,
   "id": null,
   "uid": "caddy-waf",
-  "title": "Caddy - Coraza WAF",
+  "title": "Caddy - Visitors & WAF",
   "tags": ["caddy", "waf", "coraza", "security"],
   "timezone": "browser",
   "time": { "from": "now-1h", "to": "now" },
@@ -16,7 +16,52 @@
   "refresh": "30s",
   "schemaVersion": 39,
   "version": 1,
-  "templating": { "list": [] },
+  "templating": {
+    "list": [
+      {
+        "name": "vhost",
+        "label": "Site",
+        "type": "query",
+        "datasource": "Loki",
+        "query": {
+          "refId": "vhost",
+          "type": 1,
+          "label": "vhost",
+          "stream": "{job=\"caddy-access\"}"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".+",
+        "current": { "text": ["All"], "value": ["$__all"] }
+      },
+      {
+        "name": "traffic",
+        "label": "Visitors",
+        "type": "custom",
+        "query": "Everyone : .*, Without bots : App|Desktop|Mobile|Tablet|Unknown, Only bots : Bot",
+        "options": [
+          { "selected": true, "text": "Everyone", "value": ".*" },
+          {
+            "selected": false,
+            "text": "Without bots",
+            "value": "App|Desktop|Mobile|Tablet|Unknown"
+          },
+          { "selected": false, "text": "Only bots", "value": "Bot" }
+        ],
+        "current": { "selected": true, "text": "Everyone", "value": ".*" }
+      },
+      {
+        "name": "ip",
+        "label": "Visitor IP",
+        "type": "textbox",
+        "query": "",
+        "options": [],
+        "current": { "text": "", "value": "" }
+      }
+    ]
+  },
   "panels": [
     {
       "type": "row",
@@ -377,18 +422,606 @@
     },
     {
       "type": "row",
-      "id": 20,
-      "title": "Live",
+      "id": 30,
+      "title": "Visitors",
       "collapsed": false,
       "gridPos": { "h": 1, "w": 24, "x": 0, "y": 21 },
       "panels": []
+    },
+    {
+      "id": 31,
+      "type": "stat",
+      "title": "Requests",
+      "datasource": "Loki",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 22 },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "0",
+          "color": { "mode": "fixed", "fixedColor": "blue" }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": "Loki",
+          "expr": "sum(count_over_time({job=\"caddy-access\", vhost=~\"$vhost\"} | json | device=~\"$traffic\" | client_ip=~\"$ip.*\" [$__range]))",
+          "instant": true
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "type": "stat",
+      "title": "Unique visitors",
+      "datasource": "Loki",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 22 },
+      "description": "Distinct client IPs.",
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "0",
+          "color": { "mode": "fixed", "fixedColor": "purple" }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": "Loki",
+          "expr": "count(count by (client_ip) (count_over_time({job=\"caddy-access\", vhost=~\"$vhost\"} | json | device=~\"$traffic\" | client_ip=~\"$ip.*\" [$__range])))",
+          "instant": true
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "type": "stat",
+      "title": "Data served",
+      "datasource": "Loki",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 22 },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "noValue": "0",
+          "color": { "mode": "fixed", "fixedColor": "green" }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": "Loki",
+          "expr": "sum(sum_over_time({job=\"caddy-access\", vhost=~\"$vhost\"} | json | device=~\"$traffic\" | client_ip=~\"$ip.*\" | unwrap bytes [$__range]))",
+          "instant": true
+        }
+      ]
+    },
+    {
+      "id": 34,
+      "type": "stat",
+      "title": "Server errors",
+      "datasource": "Loki",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 22 },
+      "description": "Responses with a 5xx status.",
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "0",
+          "color": { "mode": "fixed", "fixedColor": "red" }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": "Loki",
+          "expr": "sum(count_over_time({job=\"caddy-access\", vhost=~\"$vhost\"} | json | device=~\"$traffic\" | client_ip=~\"$ip.*\" | status>=500 [$__range]))",
+          "instant": true
+        }
+      ]
+    },
+    {
+      "id": 35,
+      "type": "geomap",
+      "title": "Requests by country",
+      "datasource": "Loki",
+      "gridPos": { "h": 10, "w": 12, "x": 0, "y": 26 },
+      "options": {
+        "view": { "id": "zero", "lat": 25, "lon": 10, "zoom": 1.5 },
+        "basemap": { "type": "default", "name": "Basemap" },
+        "controls": {
+          "showZoom": true,
+          "mouseWheelZoom": false,
+          "showAttribution": true
+        },
+        "tooltip": { "mode": "details" },
+        "layers": [
+          {
+            "type": "markers",
+            "name": "Requests",
+            "tooltip": true,
+            "location": {
+              "mode": "lookup",
+              "lookup": "country",
+              "gazetteer": "public/gazetteer/countries.json"
+            },
+            "config": {
+              "showLegend": false,
+              "style": {
+                "size": {
+                  "field": "Requests",
+                  "fixed": 5,
+                  "min": 4,
+                  "max": 24
+                },
+                "color": { "fixed": "blue" },
+                "opacity": 0.6,
+                "symbol": {
+                  "mode": "fixed",
+                  "fixed": "img/icons/marker/circle.svg"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "fieldConfig": {
+        "defaults": { "unit": "short" },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": "Loki",
+          "expr": "topk(250, sum by (country) (count_over_time({job=\"caddy-access\", vhost=~\"$vhost\"} | json | device=~\"$traffic\" | client_ip=~\"$ip.*\" | country!=\"\" [$__range])))",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": { "Value #A": "Requests" },
+            "excludeByName": { "Time": true }
+          }
+        }
+      ]
+    },
+    {
+      "id": 36,
+      "type": "timeseries",
+      "title": "Requests over time (by device)",
+      "datasource": "Loki",
+      "gridPos": { "h": 10, "w": 12, "x": 12, "y": 26 },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "stacking": { "mode": "normal", "group": "A" },
+            "fillOpacity": 80,
+            "lineWidth": 0
+          },
+          "color": { "mode": "palette-classic-by-name" },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": ["sum"]
+        },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": "Loki",
+          "expr": "sum by (device) (count_over_time({job=\"caddy-access\", vhost=~\"$vhost\"} | json | device=~\"$traffic\" | client_ip=~\"$ip.*\" [$__interval]))",
+          "legendFormat": "{{device}}"
+        }
+      ]
+    },
+    {
+      "id": 37,
+      "type": "bargauge",
+      "title": "Browsers",
+      "datasource": "Loki",
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 36 },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": false,
+        "valueMode": "text",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": true
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": { "mode": "fixed", "fixedColor": "blue" }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": "Loki",
+          "expr": "sort_desc(topk(8, sum by (browser) (count_over_time({job=\"caddy-access\", vhost=~\"$vhost\"} | json | device=~\"$traffic\" | client_ip=~\"$ip.*\" [$__range]))))",
+          "instant": true,
+          "legendFormat": "{{browser}}"
+        }
+      ]
+    },
+    {
+      "id": 38,
+      "type": "bargauge",
+      "title": "Operating systems",
+      "datasource": "Loki",
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 36 },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": false,
+        "valueMode": "text",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": true
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": { "mode": "fixed", "fixedColor": "blue" }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": "Loki",
+          "expr": "sort_desc(topk(8, sum by (os) (count_over_time({job=\"caddy-access\", vhost=~\"$vhost\"} | json | device=~\"$traffic\" | client_ip=~\"$ip.*\" [$__range]))))",
+          "instant": true,
+          "legendFormat": "{{os}}"
+        }
+      ]
+    },
+    {
+      "id": 39,
+      "type": "bargauge",
+      "title": "Devices",
+      "datasource": "Loki",
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 36 },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": false,
+        "valueMode": "text",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": true
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": { "mode": "fixed", "fixedColor": "blue" }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": "Loki",
+          "expr": "sort_desc(topk(8, sum by (device) (count_over_time({job=\"caddy-access\", vhost=~\"$vhost\"} | json | device=~\"$traffic\" | client_ip=~\"$ip.*\" [$__range]))))",
+          "instant": true,
+          "legendFormat": "{{device}}"
+        }
+      ]
+    },
+    {
+      "id": 40,
+      "type": "table",
+      "title": "Top visitors",
+      "datasource": "Loki",
+      "gridPos": { "h": 10, "w": 12, "x": 0, "y": 44 },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          { "displayName": "Requests", "desc": true }
+        ],
+        "footer": { "show": false }
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Requests" },
+            "properties": [
+              { "id": "unit", "value": "short" },
+              { "id": "custom.width", "value": 100 }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Client IP" },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Show only this visitor",
+                    "url": "/d/caddy-waf?${__url_time_range}&${vhost:queryparam}&${traffic:queryparam}&var-ip=${__value.raw}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": "Loki",
+          "expr": "topk(15, sum by (client_ip, country, browser, os) (count_over_time({job=\"caddy-access\", vhost=~\"$vhost\"} | json | device=~\"$traffic\" | client_ip=~\"$ip.*\" [$__range])))",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "client_ip": "Client IP",
+              "country": "Country",
+              "browser": "Browser",
+              "os": "OS",
+              "Value #A": "Requests"
+            },
+            "excludeByName": { "Time": true },
+            "indexByName": {
+              "client_ip": 0,
+              "country": 1,
+              "browser": 2,
+              "os": 3,
+              "Value #A": 4
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 41,
+      "type": "table",
+      "title": "Top pages",
+      "datasource": "Loki",
+      "gridPos": { "h": 10, "w": 12, "x": 12, "y": 44 },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          { "displayName": "Requests", "desc": true }
+        ],
+        "footer": { "show": false }
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Requests" },
+            "properties": [
+              { "id": "unit", "value": "short" },
+              { "id": "custom.width", "value": 100 }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": "Loki",
+          "expr": "topk(15, sum by (vhost, path) (count_over_time({job=\"caddy-access\", vhost=~\"$vhost\"} | json | device=~\"$traffic\" | client_ip=~\"$ip.*\" [$__range])))",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "vhost": "Site",
+              "path": "Path",
+              "Value #A": "Requests"
+            },
+            "excludeByName": { "Time": true },
+            "indexByName": { "vhost": 0, "path": 1, "Value #A": 2 }
+          }
+        }
+      ]
+    },
+    {
+      "id": 42,
+      "type": "table",
+      "title": "User agents",
+      "datasource": "Loki",
+      "gridPos": { "h": 10, "w": 16, "x": 0, "y": 54 },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          { "displayName": "Requests", "desc": true }
+        ],
+        "footer": { "show": false }
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Requests" },
+            "properties": [
+              { "id": "unit", "value": "short" },
+              { "id": "custom.width", "value": 100 }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": "Loki",
+          "expr": "topk(15, sum by (user_agent) (count_over_time({job=\"caddy-access\", vhost=~\"$vhost\"} | json | device=~\"$traffic\" | client_ip=~\"$ip.*\" [$__range])))",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "user_agent": "User agent",
+              "Value #A": "Requests"
+            },
+            "excludeByName": { "Time": true },
+            "indexByName": { "user_agent": 0, "Value #A": 1 }
+          }
+        }
+      ]
+    },
+    {
+      "id": 43,
+      "type": "table",
+      "title": "Referrers",
+      "datasource": "Loki",
+      "gridPos": { "h": 10, "w": 8, "x": 16, "y": 54 },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          { "displayName": "Requests", "desc": true }
+        ],
+        "footer": { "show": false }
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Requests" },
+            "properties": [
+              { "id": "unit", "value": "short" },
+              { "id": "custom.width", "value": 100 }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": "Loki",
+          "expr": "topk(15, sum by (referer) (count_over_time({job=\"caddy-access\", vhost=~\"$vhost\"} | json | device=~\"$traffic\" | client_ip=~\"$ip.*\" | referer!=\"\" [$__range])))",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": { "referer": "Referrer", "Value #A": "Requests" },
+            "excludeByName": { "Time": true },
+            "indexByName": { "referer": 0, "Value #A": 1 }
+          }
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "id": 20,
+      "title": "Live",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 64 },
+      "panels": []
+    },
+    {
+      "id": 22,
+      "type": "logs",
+      "title": "Recent requests",
+      "datasource": "Loki",
+      "gridPos": { "h": 12, "w": 24, "x": 0, "y": 65 },
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "sortOrder": "Descending"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": "Loki",
+          "expr": "{job=\"caddy-access\", vhost=~\"$vhost\"} | json | device=~\"$traffic\" | client_ip=~\"$ip.*\" | line_format \"{{.status}} {{.client_ip}} {{.country}} {{.method}} {{.vhost}}{{.path}} · {{.browser}} on {{.os}}\""
+        }
+      ]
     },
     {
       "id": 21,
       "type": "logs",
       "title": "Recent blocks",
       "datasource": "Loki",
-      "gridPos": { "h": 12, "w": 24, "x": 0, "y": 22 },
+      "gridPos": { "h": 12, "w": 24, "x": 0, "y": 77 },
       "options": {
         "showTime": true,
         "showLabels": false,

@@ -25,6 +25,11 @@ case " $* " in
   *) echo '{}' ;;
 esac`,
   "nix-update": `sed -i 's/version = "1"/version = "2"/' packages/tool.nix`,
+  npm: `case "$1" in
+  view) cat "$STATE/npm-$2" ;;
+  update) echo "$*" > "$STATE/npm-update"; echo '{"packages":{}}' > package-lock.json ;;
+esac`,
+  "prefetch-npm-deps": "echo sha256-new",
   tangled: `if [ "$1 $2" = "label list" ]; then cat "$STATE/labels" 2>/dev/null || echo "[]"; exit; fi
 if [ "$2" = list ]; then cat "$STATE/pulls" 2>/dev/null || echo "[]"; exit; fi
 [ -e "$STATE/tangled-error" ] && { echo down >&2; exit 1; }
@@ -86,6 +91,11 @@ function setup(t: TestContext) {
   labels("needs-you", "reviewed", "broken", "major");
   return {
     tags,
+    npm: (name: string, latest: string, ages: Record<string, number>) => {
+      const time = Object.fromEntries(Object.entries(ages).map(([v, days]) => [v, new Date(Date.now() - days * 86_400_000)]));
+      writeFileSync(join(state, `npm-${name}`), JSON.stringify({ versions: Object.keys(ages), time, "dist-tags": { latest } }));
+    },
+    npmUpdate: () => readFileSync(join(state, "npm-update"), "utf8"),
     labels,
     brokenLabels: () => writeFileSync(join(state, "labels"), "down"),
     write,
@@ -300,4 +310,26 @@ test("a broken update is labelled, but labels that can't be listed don't hold it
   assert.equal(res.status, 0);
   assert.match(res.out, /warn: no labels in this run/);
   assert.deepEqual(other.calls().map((c) => c.split(" ")[1]), ["create"]);
+});
+
+test("npm updates skip young and unreleased versions, and majors get their own branch", (t) => {
+  const r = setup(t);
+  r.write("updates.toml", JSON.stringify({ ...CONFIG, npm: { min_age_days: 3, projects: { app: "packages" } } }));
+  r.write("packages/package.json", JSON.stringify({ dependencies: { a: "^1.0.0", b: "1.0.0" }, devDependencies: { c: "^1.0.0" } }));
+  const locked = Object.fromEntries(["a", "b", "c"].map((n) => [`node_modules/${n}`, { version: "1.0.0" }]));
+  r.write("packages/package-lock.json", JSON.stringify({ packages: locked }));
+  r.write("packages/package.nix", '{\n  npmDepsHash = "sha256-old";\n}\n');
+  r.commit("main", "npm project");
+  r.npm("a", "1.2.0", { "1.0.0": 90, "1.1.0": 10, "1.2.0": 1, "1.2.0-rc.1": 20 });
+  r.npm("b", "2.0.0", { "1.0.0": 90, "2.0.0": 10, "3.0.0": 5 });
+  r.npm("c", "1.0.0", { "1.0.0": 90 });
+
+  assert.equal(r.update("--kind", "npm").status, 0);
+  assert.deepEqual(r.branches(), ["update/npm-app", "update/npm-app-major"]);
+  const deps = (branch: string) => JSON.parse(r.show(branch, "packages/package.json"));
+  assert.deepEqual(deps("update/npm-app"), { dependencies: { a: "^1.1.0", b: "1.0.0" }, devDependencies: { c: "^1.0.0" } });
+  assert.deepEqual(deps("update/npm-app-major").dependencies, { a: "^1.0.0", b: "2.0.0" });
+  assert.match(r.show("update/npm-app", "packages/package.nix"), /"sha256-new"/);
+  assert.match(r.npmUpdate(), /--package-lock-only --ignore-scripts .*--before=/);
+  assert.deepEqual(r.log("update/npm-app"), ["bot: chore(deps): update a to 1.1.0 in app"]);
 });

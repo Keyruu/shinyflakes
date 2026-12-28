@@ -50,7 +50,11 @@
 
             storage_config.filesystem.directory = "/var/lib/loki/chunks";
 
-            limits_config.retention_period = "30d";
+            limits_config = {
+              retention_period = "30d";
+              # Counting requests per client IP makes one series per IP.
+              max_query_series = 50000;
+            };
             compactor = {
               retention_enabled = true;
               delete_request_store = "filesystem";

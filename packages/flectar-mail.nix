@@ -1,6 +1,7 @@
 { pkgs, ... }:
 let
   pname = "flectar-mail";
+  # update: nix-update --version=unstable
   version = "0.1.0-beta.1";
   src = pkgs.fetchurl {
     url = "https://github.com/flectar/mail/releases/download/v${version}/flectar-mail-${version}-linux-x64.AppImage";
