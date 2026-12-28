@@ -1,8 +1,9 @@
 { inputs, ... }:
 {
   # nixbot CI: Tangled → Mitchell's tack (./tack.nix) → nixbot's
-  # Buildkite-compatible API. nixbot evaluates `checks` with iets's
-  # nix-eval-jobs on glass's own store, only builds attributes that are not cached yet, and
+  # Buildkite-compatible API. nixbot rebuilds missing patched pins, evaluates
+  # `checks` with iets's nix-eval-jobs on glass's own store, only builds
+  # attributes that are not cached yet, and
   # publishes Comin releases for host builds on main, and pushes the
   # public-cache package set to cache.keyruu.de.
   den.aspects.services.nixbot.nixos =
@@ -10,6 +11,7 @@
       config,
       lib,
       pkgs,
+      inputs',
       self',
       ...
     }:
@@ -40,16 +42,26 @@
       # iets answers to `nix-eval-jobs` with the same flags and JSON lines,
       # and caches evaluations across runs. The nixbot package takes the
       # evaluator's `nix` from `.nix`.
-      nixEvalJobs =
-        pkgs.runCommand "nix-eval-jobs-iets"
-          {
-            passthru.nix = config.nix.package;
-            meta.mainProgram = "nix-eval-jobs";
-          }
-          ''
-            mkdir -p $out/bin
-            ln -s ${config.nix.package}/bin/nix-eval-jobs $out/bin/nix-eval-jobs
-          '';
+      #
+      # Patched pins are locked as store paths that evaluation never builds, so
+      # a patch changed on another machine is missing here until tack rebuilds
+      # it. This runs in the eval sandbox, in the checkout. A failure only
+      # warns: evaluation still fails if a tree it needs is missing.
+      nixEvalJobs = pkgs.writeShellApplication {
+        name = "nix-eval-jobs";
+        runtimeInputs = [
+          inputs'.tack.packages.default
+          config.nix.package
+        ];
+        passthru.nix = config.nix.package;
+        text = ''
+          if [[ -e .tack/pins.toml ]]; then
+            # stdout is for the evaluator's JSON lines
+            tack materialize >&2 || echo 'warning: tack materialize failed' >&2
+          fi
+          exec ${config.nix.package}/bin/nix-eval-jobs "$@"
+        '';
+      };
 
       publish = pkgs.writeShellApplication {
         name = "nixbot-publish-release";
