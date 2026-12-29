@@ -23,7 +23,7 @@ buildNpmPackage {
     ];
   };
 
-  npmDepsHash = "sha256-286Uow7zDguYJxV/Zwteuhp0oaiHYXWRzKOwtCdzYlw=";
+  npmDepsHash = "sha256-9brS9xcxn7lSY3xb3s1NGacS52JNi8G/vWL8qRM9hxA=";
 
   # type-check and unit tests gate the build
   preBuild = ''

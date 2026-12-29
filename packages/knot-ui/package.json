@@ -20,6 +20,7 @@
     "shiki": "^4.8.2"
   },
   "devDependencies": {
+    "@sveltejs/ts-content-mapper": "^0.2.2",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "jsdom": "^31.3.0",
     "svelte": "^5.63.0",
