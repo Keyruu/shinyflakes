@@ -9,35 +9,48 @@ frontend:
 
 automation: !include automations.yaml
 script: !include scripts.yaml
+# Tools for the voice assistant. Expose them to Assist to make them available.
+script assistant:
+  web_search:
+    alias: Websuche
+    description: >-
+      Search the web for current events, facts and anything you don't know or
+      are unsure about. Returns titles, text snippets and URLs. Search again
+      with other words if the results don't answer the question.
+    mode: parallel
+    fields:
+      query:
+        name: Query
+        description: The search terms
+        required: true
+        selector:
+          text:
+    sequence:
+      - action: rest_command.web_search
+        data:
+          query: "{{ query }}"
+        response_variable: response
+      - variables:
+          result: >-
+            {% set ns = namespace(results=[]) %}
+            {% if response.status == 200 %}
+              {% for r in response.content.results[:6] %}
+                {% set ns.results = ns.results + [{
+                  'title': r.title,
+                  'snippet': (r.content or '')[:500],
+                  'url': r.url,
+                }] %}
+              {% endfor %}
+            {% endif %}
+            {{ {'status': response.status, 'results': ns.results} }}
+      - stop: Done
+        response_variable: result
 scene: !include scenes.yaml
 
-http:
-  use_x_forwarded_for: true
-  trusted_proxies:
-    - 127.0.0.1
-    - 10.67.0.1
-    - 173.245.48.0/20
-    - 103.21.244.0/22
-    - 103.22.200.0/22
-    - 103.31.4.0/22
-    - 141.101.64.0/18
-    - 108.162.192.0/18
-    - 190.93.240.0/20
-    - 188.114.96.0/20
-    - 197.234.240.0/22
-    - 198.41.128.0/17
-    - 162.158.0.0/15
-    - 104.16.0.0/13
-    - 104.24.0.0/14
-    - 172.64.0.0/13
-    - 131.0.72.0/22
-    - 2400:cb00::/32
-    - 2606:4700::/32
-    - 2803:f800::/32
-    - 2405:b500::/32
-    - 2405:8100::/32
-    - 2a06:98c0::/29
-    - 2c0f:f248::/32
+rest_command:
+  web_search:
+    url: "http://127.0.0.1:4899/search?format=json&q={{ query | urlencode }}"
+    timeout: 15
 
 shell_command:
   get_entity_alias: jq '[.data.entities[] | select(.options.conversation.should_expose == true and (.aliases | length > 0)) | {aliases, entity_id}]' ./.storage/core.entity_registry

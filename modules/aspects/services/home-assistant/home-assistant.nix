@@ -9,6 +9,8 @@
       den.aspects.services.home-assistant.music-assistant
       den.aspects.services.home-assistant.openthread
       den.aspects.services.home-assistant.zigbee2mqtt
+      # Web search for the voice assistant
+      den.aspects.services.searxng
     ];
 
     nixos =
