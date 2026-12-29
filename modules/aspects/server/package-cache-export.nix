@@ -19,7 +19,7 @@
           iets = inputs.self.nixosConfigurations.glass.config.nix.package;
           inherit (inputs'.niks3.packages) niks3;
           inherit (inputs'.nixcord.packages) discord-phoenix-sunbird;
-          tangled-cli = inputs'.tangled.packages.cli;
+          tangled-cli = self'.packages.tangled-cli;
           powder-kernel = kernel.out;
           powder-kernel-modules = kernel.modules;
         };
