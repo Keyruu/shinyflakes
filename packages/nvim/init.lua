@@ -16,7 +16,6 @@ require("cfg.editor")
 require("cfg.diffview")
 require("cfg.snacks")
 require("cfg.fzf")
-require("cfg.jira")
 require("cfg.orgmode")
 
 require("cfg.theme")

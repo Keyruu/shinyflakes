@@ -1,7 +1,6 @@
 {
   inputs,
   pkgs,
-  jira-nvim,
   pi-guardian-nvim,
   ...
 }:
@@ -110,7 +109,6 @@ inputs.nix-wrapper-modules.lib.evalPackage [
         orgmode.data = orgmode;
         diffview.data = diffview-plus-nvim;
         # perSystem custom plugins
-        jira.data = jira-nvim;
         piguard.data = pi-guardian-nvim;
       };
     }

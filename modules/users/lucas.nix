@@ -225,7 +225,6 @@
           })
           # FIXME: winboat fails to compile
           # winboat
-          jira-cli-go
           kdePackages.kdenlive
           kdePackages.kwave
           plezy
