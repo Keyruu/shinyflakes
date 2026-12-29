@@ -7,7 +7,6 @@
       {
         config,
         pkgs,
-        inputs',
         self',
         ...
       }:
@@ -29,7 +28,7 @@
           runtimeInputs = [
             pkgs.git
             pkgs.openssh
-            inputs'.tangled.packages.cli
+            self'.packages.tangled-cli
             self'.packages.shinyflakes-update
           ];
           text = ''

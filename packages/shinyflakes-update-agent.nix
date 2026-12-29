@@ -24,7 +24,7 @@ pkgs.writeShellApplication {
     nix
     openssh
     inputs.tack.packages.${system}.default
-    inputs.tangled.packages.${system}.cli
+    (import ./tangled-cli.nix { inherit inputs pkgs; })
   ];
   runtimeEnv = {
     AGENT_IETS = "${inputs.iets.packages.${system}.default}/bin/iets";
