@@ -1,8 +1,7 @@
 /**
  * The knot's event stream (com.atproto.sync.subscribeRepos), decoded and
- * handed to handlers. Each handler has its own queue and cursor, so one that
- * fails neither blocks the others nor loses events: the process exits, systemd
- * restarts it, and the knot replays what that handler has not finished.
+ * handed to one handler. Any failure exits; systemd restarts the service, and
+ * the knot replays what the handler has not finished.
  */
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -165,56 +164,25 @@ function save(file: string, saved: Saved): void {
   renameSync(`${file}.tmp`, file);
 }
 
-export function run(knot: string, stateDir: string, handlers: Handler[]): void {
-  let ws: WebSocket | undefined;
-  let stopping = false;
+export function run(knot: string, stateDir: string, handler: Handler): void {
+  const file = join(stateDir, `${handler.name}.json`);
+  const saved = load(file);
+  // A new handler starts at the present. Sequence numbers are Unix microseconds.
+  // Saved right away, so a restart before its first event doesn't skip any.
+  const current: Saved = saved ?? { cursor: Date.now() * 1000, state: {} };
+  if (!saved) save(file, current);
 
-  /** Lets the other handlers finish their queue, then exits for a restart. */
-  function stop(reason: string): void {
-    console.error(reason);
-    if (stopping) return;
-    stopping = true;
-    ws?.close();
-    void Promise.all(workers.map((worker) => worker.queue)).then(() => process.exit(1));
+  function fail(what: string, error: unknown): never {
+    console.error(`${what}: ${error instanceof Error ? error.message : error}`);
+    process.exit(1);
   }
 
-  const workers = handlers.map((handler) => {
-    const file = join(stateDir, `${handler.name}.json`);
-    const saved = load(file);
-    // A new handler starts at the present. Sequence numbers are Unix microseconds.
-    // Saved right away, so a restart before its first event doesn't skip any.
-    const current: Saved = saved ?? { cursor: Date.now() * 1000, state: {} };
-    if (!saved) save(file, current);
-    let failed = false;
-    const worker = {
-      resumeAt: saved?.cursor,
-      queue: Promise.resolve(),
-      enqueue(job: () => Promise<void> | void) {
-        worker.queue = worker.queue.then(async () => {
-          if (failed) return;
-          try {
-            await job();
-          } catch (error) {
-            failed = true;
-            stop(`${handler.name} failed: ${error instanceof Error ? error.message : error}`);
-          }
-        });
-      },
-      accept(events: KnotEvent[]) {
-        // a commit's events share one sequence number, so they are saved together
-        const seq = events[0].seq;
-        worker.enqueue(async () => {
-          if (seq <= current.cursor) return;
-          for (const event of events) await handler.handle(event, current.state);
-          current.cursor = seq;
-          save(file, current);
-        });
-      },
-    };
-    if (handler.start) worker.enqueue(() => handler.start!());
-    return worker;
-  });
+  let queue = Promise.resolve();
+  function enqueue(job: () => Promise<void>): void {
+    queue = queue.then(job).catch((error) => fail(`${handler.name} failed`, error));
+  }
 
+  let ws: WebSocket;
   function connect(cursor?: number): void {
     const query = cursor === undefined ? "" : `?cursor=${cursor}`;
     const socket = new WebSocket(`${knot.replace(/^http/, "ws")}/xrpc/com.atproto.sync.subscribeRepos${query}`);
@@ -222,25 +190,35 @@ export function run(knot: string, stateDir: string, handlers: Handler[]): void {
     socket.binaryType = "arraybuffer";
     socket.onopen = () => console.log(`connected to the knot${query && `, resuming at ${cursor}`}`);
     socket.onmessage = ({ data }: MessageEvent<ArrayBuffer>) => {
-      if (stopping || ws !== socket) return;
+      if (ws !== socket) return;
+      let events: KnotEvent[];
       try {
-        const events = decodeFrame(Buffer.from(data));
-        if (events.length > 0) for (const worker of workers) worker.accept(events);
+        events = decodeFrame(Buffer.from(data));
       } catch (error) {
         if (error instanceof StreamError && error.code === "FutureCursor" && cursor !== undefined) {
-          // Nothing has happened since a handler first started: go live.
+          // Nothing has happened since the handler first started: go live.
           connect();
           socket.close();
           return;
         }
-        stop(`reading the event stream failed: ${error instanceof Error ? error.message : error}`);
+        fail("reading the event stream failed", error);
       }
+      if (events.length === 0) return;
+      // a commit's events share one sequence number, so they are saved together
+      const { seq } = events[0];
+      enqueue(async () => {
+        if (seq <= current.cursor) return;
+        for (const event of events) await handler.handle(event, current.state);
+        current.cursor = seq;
+        save(file, current);
+      });
     };
     socket.onclose = ({ code }) => {
-      if (ws === socket) stop(`event stream closed (${code})`);
+      // what is queued already need not wait for the restart
+      if (ws === socket) enqueue(async () => fail("event stream closed", code));
     };
   }
 
-  const cursors = workers.flatMap(({ resumeAt }) => (resumeAt === undefined ? [] : [resumeAt]));
-  connect(cursors.length > 0 ? Math.min(...cursors) : undefined);
+  if (handler.start) enqueue(() => handler.start!());
+  connect(saved?.cursor);
 }

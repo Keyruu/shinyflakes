@@ -1,8 +1,9 @@
 { ... }:
 {
-  # Acts on the knot's event stream: mirrors selected repos to GitHub (main and
-  # tags) and sends pull requests, issues and comments to Gotify. Each is a
-  # handler in ./events/main.mts.
+  # Services acting on the knot's event stream: knot-github-mirror mirrors
+  # selected repos to GitHub (main and tags), knot-gotify sends pull requests,
+  # issues and comments to Gotify. Each runs one handler of ./events/main.mts,
+  # so one failing doesn't stop the other.
   den.aspects.services.tangled.events = {
     nixos =
       {
@@ -12,7 +13,6 @@
         ...
       }:
       let
-        name = "knot-events";
         # GitHub owner/name = knot repo DID. The knot is read anonymously, so
         # private repos can't be mirrored.
         mirrorRepos = {
@@ -30,59 +30,85 @@
           Keyruu = "knotGithubMirrorToken";
           quacksterparty = "quacksterGithubMirrorToken";
         };
+
+        mkService =
+          handler:
+          {
+            description,
+            environment,
+            credentials,
+            path ? [ ],
+          }:
+          {
+            inherit description path;
+            wantedBy = [ "multi-user.target" ];
+            after = [
+              "network-online.target"
+              "knot-rs.service"
+            ];
+            wants = [ "network-online.target" ];
+            environment = {
+              KNOT_URL = "http://${config.services.tangled.knot-rs.settings.server.listen_addr}";
+            }
+            // environment;
+            # Retries cover knot restarts and short outages; after about half an
+            # hour of them the unit fails, which alerts. It resumes where it
+            # stopped, so nothing is lost meanwhile.
+            startLimitIntervalSec = 2 * 60 * 60;
+            startLimitBurst = 30;
+            serviceConfig = {
+              ExecStart = "${lib.getExe pkgs.nodejs} ${./events}/main.mts ${handler}";
+              Restart = "always";
+              RestartSec = "1min";
+              # reconnects daily, in case the stream dies without closing
+              RuntimeMaxSec = "1d";
+              DynamicUser = true;
+              LoadCredential = lib.mapAttrsToList (
+                name: secret: "${name}:${config.sops.secrets.${secret}.path}"
+              ) credentials;
+              StateDirectory = "knot-${handler}";
+              StateDirectoryMode = "0700";
+              ProtectHome = true;
+              ProtectKernelTunables = true;
+              ProtectKernelModules = true;
+              ProtectControlGroups = true;
+              PrivateDevices = true;
+              RestrictNamespaces = true;
+              LockPersonality = true;
+              CapabilityBoundingSet = "";
+            };
+          };
       in
       {
-        # tangledGotifyToken belongs to the "Tangled" application in Gotify
-        sops.secrets = lib.genAttrs (lib.attrValues mirrorTokens ++ [ "tangledGotifyToken" ]) (_: {
-          restartUnits = [ "${name}.service" ];
-        });
-
-        systemd.services.${name} = {
-          description = "Mirror to GitHub and notify on knot events";
-          wantedBy = [ "multi-user.target" ];
-          after = [
-            "network-online.target"
-            "knot-rs.service"
-          ];
-          wants = [ "network-online.target" ];
-          path = [ pkgs.git ];
-          environment = {
-            KNOT_URL = "http://${config.services.tangled.knot-rs.settings.server.listen_addr}";
-            MIRROR_TARGET = "https://github.com";
-            MIRROR_REPOS = builtins.toJSON mirrorRepos;
-            GOTIFY_URL = "https://notify.keyruu.de";
-            # no notifications about my own actions
-            GOTIFY_IGNORE = builtins.toJSON config.services.tangled.knot-rs.settings.server.admins;
-            GIT_TERMINAL_PROMPT = "0";
+        sops.secrets =
+          lib.genAttrs (lib.attrValues mirrorTokens) (_: {
+            restartUnits = [ "knot-github-mirror.service" ];
+          })
+          // {
+            # token of the "Tangled" application in Gotify
+            tangledGotifyToken.restartUnits = [ "knot-gotify.service" ];
           };
-          # Retries cover knot restarts and short GitHub or Gotify outages; after
-          # about half an hour of them the unit fails, which alerts. Handlers
-          # resume where they stopped, so nothing is lost meanwhile.
-          startLimitIntervalSec = 2 * 60 * 60;
-          startLimitBurst = 30;
-          serviceConfig = {
-            ExecStart = "${lib.getExe pkgs.nodejs} ${./events}/main.mts";
-            Restart = "always";
-            RestartSec = "1min";
-            # reconnects daily, in case the stream dies without closing
-            RuntimeMaxSec = "1d";
-            DynamicUser = true;
-            LoadCredential = [
-              "gotify:${config.sops.secrets.tangledGotifyToken.path}"
-            ]
-            ++ lib.mapAttrsToList (
-              owner: secret: "github-${owner}:${config.sops.secrets.${secret}.path}"
-            ) mirrorTokens;
-            StateDirectory = name;
-            StateDirectoryMode = "0700";
-            ProtectHome = true;
-            ProtectKernelTunables = true;
-            ProtectKernelModules = true;
-            ProtectControlGroups = true;
-            PrivateDevices = true;
-            RestrictNamespaces = true;
-            LockPersonality = true;
-            CapabilityBoundingSet = "";
+
+        systemd.services = {
+          knot-github-mirror = mkService "github-mirror" {
+            description = "Mirror knot repositories to GitHub";
+            path = [ pkgs.git ];
+            environment = {
+              MIRROR_TARGET = "https://github.com";
+              MIRROR_REPOS = builtins.toJSON mirrorRepos;
+              GIT_TERMINAL_PROMPT = "0";
+            };
+            credentials = lib.mapAttrs' (owner: lib.nameValuePair "github-${owner}") mirrorTokens;
+          };
+
+          knot-gotify = mkService "gotify" {
+            description = "Send knot activity to Gotify";
+            environment = {
+              GOTIFY_URL = "https://notify.keyruu.de";
+              # no notifications about my own actions
+              GOTIFY_IGNORE = builtins.toJSON config.services.tangled.knot-rs.settings.server.admins;
+            };
+            credentials.gotify = "tangledGotifyToken";
           };
         };
       };
