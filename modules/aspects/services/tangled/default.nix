@@ -5,7 +5,7 @@
   den.aspects.services.tangled = {
     includes = [
       den.aspects.services.tangled.knot
-      den.aspects.services.tangled.github-mirror
+      den.aspects.services.tangled.events
     ];
   };
 }
