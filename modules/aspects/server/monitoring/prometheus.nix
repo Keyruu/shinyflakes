@@ -81,7 +81,7 @@
           name = "SmartHealthFailed";
           expr = "smartctl_device_smart_status == 0";
           for = "5m";
-          severity = "critical";
+          severity = "emergency";
           summary = "SMART health check failed on {{ $labels.device }}";
           description = "{{ $labels.device }} on {{ $labels.host }} reports that it is failing. Replace it.";
         }

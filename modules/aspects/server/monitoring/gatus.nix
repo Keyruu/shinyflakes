@@ -1,4 +1,7 @@
 { lib, ... }:
+let
+  backupWindow = import ./_backup-window.nix;
+in
 {
   den.aspects.server.gatus = {
     nixos =
@@ -80,6 +83,10 @@
               header = "Uptime monitoring across all hosts";
               logo = "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/gatus.png";
               primaryColor = "#6ea8fe";
+            };
+            # Checks keep running, only alerts are held back.
+            maintenance = {
+              inherit (backupWindow) start duration timezone;
             };
             alerting.gotify = {
               server-url = "https://notify.keyruu.de";

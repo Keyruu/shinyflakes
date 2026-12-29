@@ -1,4 +1,7 @@
 { den, ... }:
+let
+  backupWindow = import ./_backup-window.nix;
+in
 {
   den.aspects.server.alertmanager = {
     nixos = { config, ... }: {
@@ -56,16 +59,37 @@
               repeat_interval = "3h";
               receiver = "me";
               routes = [
-                # Gotify runs on shard, so critical alerts also go out by email.
+                # Only for data loss, or when Gotify itself is unreachable.
                 {
-                  matchers = [ ''severity="critical"'' ];
+                  matchers = [ ''severity="emergency"'' ];
                   receiver = "email";
                   repeat_interval = "24h";
                   continue = true;
                 }
-                { receiver = "me"; }
+                # Alerts still firing after the window are sent then.
+                {
+                  receiver = "me";
+                  mute_time_intervals = [ "backups" ];
+                }
               ];
             };
+
+            time_intervals = [
+              {
+                name = "backups";
+                time_intervals = [
+                  {
+                    times = [
+                      {
+                        start_time = backupWindow.start;
+                        end_time = backupWindow.end;
+                      }
+                    ];
+                    location = backupWindow.timezone;
+                  }
+                ];
+              }
+            ];
 
             receivers = [
               {
@@ -179,13 +203,15 @@
                       summary: "Reboot pending on {{ $labels.host }}"
                       description: "{{ $labels.host }} has needed a reboot for more than 2 days."
                   - alert: AlertDeliveryFailing
+                    # One failure keeps this true for 15 minutes, so 30m means
+                    # deliveries keep failing.
                     expr: increase(alertmanager_notifications_failed_total[15m]) > 0
-                    for: 5m
+                    for: 30m
                     labels:
-                      severity: critical
+                      severity: emergency
                     annotations:
                       summary: "Alerts are not delivered by {{ $labels.integration }}"
-                      description: "Alertmanager failed to send notifications by {{ $labels.integration }} in the last 15 minutes."
+                      description: "Alertmanager has been failing to send notifications by {{ $labels.integration }} for more than 30 minutes."
           ''
         ];
       };

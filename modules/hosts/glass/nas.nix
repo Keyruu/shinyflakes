@@ -75,7 +75,7 @@
         name = "ZfsPoolNotOnline";
         expr = ''node_zfs_zpool_state{state="online"} == 0'';
         for = "1m";
-        severity = "critical";
+        severity = "emergency";
         summary = "ZFS pool {{ $labels.zpool }} is not online";
         description = "Pool {{ $labels.zpool }} on {{ $labels.host }} is degraded or worse. Check `zpool status`.";
       }

@@ -237,9 +237,10 @@
                               type = lib.types.enum [
                                 "warning"
                                 "critical"
+                                "emergency"
                               ];
                               default = "warning";
-                              description = "Critical alerts also go out by email.";
+                              description = "Emergency alerts also go out by email and ignore the backup window there.";
                             };
                             summary = lib.mkOption { type = lib.types.str; };
                             description = lib.mkOption {
