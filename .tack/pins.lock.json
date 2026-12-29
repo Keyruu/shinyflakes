@@ -65,9 +65,9 @@
     "type": "git",
     "url": "https://git.keyruu.de/lucas/buymeaspezi",
     "ref": "HEAD",
-    "rev": "5ad06261258360cacfb921a0b4a6f946b8170c02",
-    "narHash": "sha256-0SuT5TN66K5W3piwW31Bwf3hld4KaR6vvwUcb5cGhQY=",
-    "lastModified": 1797660015
+    "rev": "17cf3487fe413b49ef1f929120946868c965b91f",
+    "narHash": "sha256-UAy5tz35vkMJZrVY3ZZgaeeAExRWGH1oGNbpSLDguAU=",
+    "lastModified": 1798557882
   },
   "comin": {
     "type": "github",
@@ -219,9 +219,9 @@
     "type": "git",
     "url": "https://git.keyruu.de/lucas/homepage",
     "ref": "HEAD",
-    "rev": "99212b026dbef90cb4a42b171e6d7e25d00977e5",
-    "narHash": "sha256-bMLMtfh7llWP8Ayj08G2KzmvM7y4eQ39tvrjpTiSo6s=",
-    "lastModified": 1797660032
+    "rev": "cf96bd7e71116015eb7733be29a9920be2f446b2",
+    "narHash": "sha256-V8QT+RcZM2Q66+r2zZb7AqtkuRgNJsCOUpXy0mDW7Ps=",
+    "lastModified": 1798557882
   },
   "iets": {
     "type": "github",
