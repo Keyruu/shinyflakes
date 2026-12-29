@@ -7,6 +7,14 @@ frontend:
   extra_module_url:
     - /hacsfiles/custom-sidebar/custom-sidebar-yaml.js
 
+lovelace:
+  dashboards:
+    zuhause-home:
+      mode: yaml
+      filename: dashboards/zuhause.yaml
+      title: Zuhause
+      icon: mdi:home-heart
+
 automation: !include automations.yaml
 script: !include scripts.yaml
 # Tools for the voice assistant. Expose them to Assist to make them available.

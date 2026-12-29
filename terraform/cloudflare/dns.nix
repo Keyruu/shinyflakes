@@ -171,5 +171,11 @@
         };
       };
     };
+
+    "quackster.party" = {
+      zoneId = lib.tfRef "cloudflare_zone.quackster-party.id";
+      # atproto account on pds.keyruu.de
+      records.txt."_atproto".handle.content = "did=did:plc:apvdfae4ei4q3chztbyot7fo";
+    };
   };
 }

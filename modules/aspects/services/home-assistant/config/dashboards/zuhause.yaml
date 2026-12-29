@@ -1,0 +1,326 @@
+# Mobile-first home dashboard, also usable on desktop. Built-in cards only.
+# Order: doors, lights, windows, media, so the most used controls need no scrolling.
+title: Zuhause
+views:
+  - title: Zuhause
+    path: home
+    icon: mdi:home
+    type: sections
+    max_columns: 4
+    # Only things that need attention, plus the weather.
+    badges:
+      - type: entity
+        entity: lock.wohnungstur_2
+        name: Wohnungstür
+        color: red
+        visibility:
+          - condition: state
+            entity: lock.wohnungstur_2
+            state_not: locked
+      - type: entity
+        entity: sensor.offene_fenster
+        name: Offene Fenster
+        icon: mdi:window-open-variant
+        color: orange
+        show_name: true
+        visibility:
+          - condition: numeric_state
+            entity: sensor.offene_fenster
+            above: 0
+      - type: entity
+        entity: weather.forecast_home
+        state_content:
+          - state
+          - temperature
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Türen
+            icon: mdi:door
+          - type: tile
+            entity: button.vordereingang_intercom_open_door
+            name: Vordereingang öffnen
+            icon: mdi:door-open
+            color: green
+            hide_state: true
+            grid_options:
+              columns: full
+            tap_action: &open_front_door
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.vordereingang_intercom_open_door
+              confirmation:
+                text: Vordereingang wirklich öffnen?
+            icon_tap_action: *open_front_door
+          - type: tile
+            entity: lock.wohnungstur_2
+            name: Wohnungstür
+            state_content:
+              - state
+              - last_changed
+            grid_options:
+              columns: full
+            features:
+              - type: lock-commands
+              - type: lock-open-door
+      - type: grid
+        cards:
+          - type: heading
+            heading: Lichter
+            icon: mdi:lightbulb-group
+            badges:
+              - type: button
+                icon: mdi:lightbulb-off
+                text: Alle aus
+                tap_action:
+                  action: perform-action
+                  perform_action: light.turn_off
+                  target:
+                    entity_id:
+                      - light.wohnzimmer_deckenlampe
+                      - light.beide_couchlampen
+                      - light.kuchenlichtschalter
+                      - light.ganglichtschalter
+                      - light.buro_deckenlampe
+                      - light.switchbot_rgbicww_floor_lamp_2
+          - type: tile
+            entity: light.wohnzimmer_deckenlampe
+            name: Wohnzimmer
+            icon: mdi:ceiling-light
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+            features:
+              - type: light-brightness
+          - type: tile
+            entity: light.beide_couchlampen
+            name: Couch
+            icon: mdi:floor-lamp
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+            features:
+              - type: light-brightness
+          - type: tile
+            entity: light.buro_deckenlampe
+            name: Büro Decke
+            icon: mdi:ceiling-light
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+            features:
+              - type: light-brightness
+          - type: tile
+            entity: light.switchbot_rgbicww_floor_lamp_2
+            name: Büro Stehlampe
+            icon: mdi:floor-lamp
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+            features:
+              - type: light-brightness
+          - type: tile
+            entity: light.kuchenlichtschalter
+            name: Küche
+            icon: mdi:countertop
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+          - type: tile
+            entity: light.ganglichtschalter
+            name: Gang
+            icon: mdi:coat-rack
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+      - type: grid
+        cards:
+          - type: heading
+            heading: Fenster & Rolladen
+            icon: mdi:window-closed-variant
+          - type: tile
+            entity: binary_sensor.wohnbereichfenster_contact
+            name: Wohnbereich
+            icon: mdi:window-closed-variant
+            color: orange
+          - type: tile
+            entity: binary_sensor.schlafzimmerfenster_contact
+            name: Schlafzimmer
+            icon: mdi:window-closed-variant
+            color: orange
+          - type: tile
+            entity: binary_sensor.burofenster_contact
+            name: Büro
+            icon: mdi:window-closed-variant
+            color: orange
+          - type: tile
+            entity: binary_sensor.badfenster_contact
+            name: Bad
+            icon: mdi:window-closed-variant
+            color: orange
+          - type: tile
+            entity: cover.wohnbereich_rolladen_links
+            name: Rolladen Wohnbereich
+            grid_options:
+              columns: full
+            features:
+              - type: cover-open-close
+              - type: cover-position
+      - type: grid
+        cards:
+          - type: heading
+            heading: Musik & TV
+            icon: mdi:speaker-multiple
+          # Players in use come first, with controls. The others are small tiles.
+          - type: tile
+            entity: media_player.wohnzimmer_tv
+            name: Fernseher
+            icon: mdi:television
+            show_entity_picture: true
+            state_content:
+              - media_title
+              - media_artist
+            grid_options:
+              columns: full
+            features:
+              - type: media-player-playback
+                controls:
+                  - media_previous_track
+                  - media_play_pause
+                  - media_next_track
+              - type: media-player-volume-slider
+            visibility:
+              - condition: state
+                entity: media_player.wohnzimmer_tv
+                state:
+                  - playing
+                  - paused
+                  - buffering
+          - type: tile
+            entity: media_player.voice_wohnbereich_media_player_2
+            name: Wohnbereich
+            icon: mdi:speaker
+            show_entity_picture: true
+            state_content:
+              - media_title
+              - media_artist
+            grid_options:
+              columns: full
+            features:
+              - type: media-player-playback
+                controls:
+                  - media_previous_track
+                  - media_play_pause
+                  - media_next_track
+              - type: media-player-volume-slider
+            visibility:
+              - condition: state
+                entity: media_player.voice_wohnbereich_media_player_2
+                state:
+                  - playing
+                  - paused
+                  - buffering
+          - type: tile
+            entity: media_player.voice_buro_media_player_2
+            name: Büro
+            icon: mdi:speaker
+            show_entity_picture: true
+            state_content:
+              - media_title
+              - media_artist
+            grid_options:
+              columns: full
+            features:
+              - type: media-player-playback
+                controls:
+                  - media_previous_track
+                  - media_play_pause
+                  - media_next_track
+              - type: media-player-volume-slider
+            visibility:
+              - condition: state
+                entity: media_player.voice_buro_media_player_2
+                state:
+                  - playing
+                  - paused
+                  - buffering
+          - type: tile
+            entity: media_player.voice_box_schlafzimmer
+            name: Schlafzimmer
+            icon: mdi:speaker
+            show_entity_picture: true
+            state_content:
+              - media_title
+              - media_artist
+            grid_options:
+              columns: full
+            features:
+              - type: media-player-playback
+                controls:
+                  - media_previous_track
+                  - media_play_pause
+                  - media_next_track
+              - type: media-player-volume-slider
+            visibility:
+              - condition: state
+                entity: media_player.voice_box_schlafzimmer
+                state:
+                  - playing
+                  - paused
+                  - buffering
+          - type: tile
+            entity: media_player.wohnzimmer_tv
+            name: Fernseher
+            icon: mdi:television
+            color: disabled
+            visibility:
+              - condition: state
+                entity: media_player.wohnzimmer_tv
+                state_not:
+                  - playing
+                  - paused
+                  - buffering
+          - type: tile
+            entity: media_player.voice_wohnbereich_media_player_2
+            name: Wohnbereich
+            icon: mdi:speaker
+            color: disabled
+            visibility:
+              - condition: state
+                entity: media_player.voice_wohnbereich_media_player_2
+                state_not:
+                  - playing
+                  - paused
+                  - buffering
+          - type: tile
+            entity: media_player.voice_buro_media_player_2
+            name: Büro
+            icon: mdi:speaker
+            color: disabled
+            visibility:
+              - condition: state
+                entity: media_player.voice_buro_media_player_2
+                state_not:
+                  - playing
+                  - paused
+                  - buffering
+          - type: tile
+            entity: media_player.voice_box_schlafzimmer
+            name: Schlafzimmer
+            icon: mdi:speaker
+            color: disabled
+            visibility:
+              - condition: state
+                entity: media_player.voice_box_schlafzimmer
+                state_not:
+                  - playing
+                  - paused
+                  - buffering

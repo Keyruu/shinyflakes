@@ -77,10 +77,13 @@
                   "host"
                 ];
               };
-              # A copy, not a mount: restoring a backup empties /config and fails
+              # Copies, not mounts: restoring a backup empties /config and fails
               # halfway on a mounted file. After a restore, the backup's version
               # is used until the service restarts.
-              serviceConfig.ExecStartPre = "${pkgs.coreutils}/bin/install -m644 ${./config/configuration.yaml} ${my.stack.path}/config/configuration.yaml";
+              serviceConfig.ExecStartPre = [
+                "${pkgs.coreutils}/bin/install -m644 ${./config/configuration.yaml} ${my.stack.path}/config/configuration.yaml"
+                "${pkgs.coreutils}/bin/install -Dm644 ${./config/dashboards/zuhause.yaml} ${my.stack.path}/config/dashboards/zuhause.yaml"
+              ];
             };
           };
         };
