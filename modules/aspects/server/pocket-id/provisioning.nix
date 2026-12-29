@@ -14,6 +14,7 @@
         name:
         "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/${name}.png";
       logos = {
+        calibre-web.logo_url = icon "calibre-web";
         gatus.logo_url = icon "gatus";
         gotify.logo_url = icon "gotify";
         grafana.logo_url = icon "grafana";
@@ -32,6 +33,7 @@
         paperless.logo_url = icon "paperless-ngx";
         qui.logo_url = icon "qui";
         seerr.logo_url = icon "seerr";
+        shelfmark.logo_url = icon "shelfmark";
         silo.logo_url = icon "silo-server";
       };
       secrets = config.sops.secrets;

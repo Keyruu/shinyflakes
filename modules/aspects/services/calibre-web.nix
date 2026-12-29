@@ -19,6 +19,22 @@
           zfs = true;
           port = 8083;
           inherit domain;
+          title = "Calibre-Web";
+          description = "Browse the shared book library and send books to your e-reader.";
+          # The client is configured in Calibre-Web's admin UI and stored in its app.db.
+          oidc = {
+            enable = true;
+            clientId = "calibreWeb";
+            redirectUris = [ "https://${domain}/login/generic/authorized" ];
+            # The admin group grants the admin role in Calibre-Web.
+            scopes = [
+              "openid"
+              "email"
+              "profile"
+              "groups"
+            ];
+            tokenEndpointAuthMethod = "client_secret_basic";
+          };
           proxy = {
             enable = true;
             cert = {
@@ -69,6 +85,7 @@
                     PUID = toString my.stack.user.uid;
                     PGID = toString config.users.groups.books.gid;
                     TZ = "Europe/Berlin";
+                    CWA_OAUTH_AUTO_LOGIN_HOSTS = domain;
                     CWA_INGEST_DIR = "/ingest";
                   };
                   volumes = [
