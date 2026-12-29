@@ -6,7 +6,7 @@
       packages.service-map =
         let
           src = ../docs/likec4;
-          sourceBase = "https://git.keyruu.de/lucas/shinyflakes/src/branch/main";
+          sourceBase = "https://tangled.org/keyruu.de/shinyflakes/tree/main";
           icons = pkgs.callPackage (src + "/icons.nix") { };
           symbols = {
             karaoke = "mic";

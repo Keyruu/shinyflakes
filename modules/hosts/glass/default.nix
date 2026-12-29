@@ -22,13 +22,11 @@
       den.aspects.services.harmonia
       den.aspects.services.shinyflakes-update
       den.aspects.services.print
-      den.aspects.services.forgejo-notify
       den.aspects.services.blocky
       den.aspects.services.actualbudget
       den.aspects.services.backrest
       den.aspects.services.calibre-web
       den.aspects.services.changedetection
-      den.aspects.services.forgejo
       den.aspects.services.hermes
       den.aspects.services.hytale
       den.aspects.services.home-assistant.default

@@ -228,14 +228,12 @@
           jira-cli-go
           kdePackages.kdenlive
           kdePackages.kwave
-          tea
           plezy
 
           # self'.packages.numr
           self'.packages.mesh-expose
           self'.packages.mdbook-to-epub
           self'.packages.llms-to-epub
-          self'.packages.forge-pr
           self'.packages.hx
         ];
       };

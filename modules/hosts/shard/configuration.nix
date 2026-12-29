@@ -19,8 +19,6 @@
       networking = {
         nftables.enable = true;
 
-        hosts."10.67.0.2" = [ "git.lab.keyruu.de" ];
-
         interfaces.eth0.ipv6.addresses = [
           {
             address = "2a01:4f8:1c1c:f355::1";

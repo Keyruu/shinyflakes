@@ -108,5 +108,5 @@ enrolled does not need a new key just to reboot.
    ```
 
    Use the generated Quadlet unit name, including the stack prefix for a
-   multi-container stack. See the [Forgejo aspect](../modules/aspects/services/forgejo.nix)
+   multi-container stack. See the [Immich aspect](../modules/aspects/services/immich.nix)
    for a template used as a mounted config file instead of an environment file.

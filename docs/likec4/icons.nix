@@ -24,7 +24,6 @@ in
     copyparty = icon "svg/copyparty.svg" "sha256-3gXFpBW2y1FIdTwSYRePrDdsWiWy7QeYdJKOGDHfV5g=";
     dispatcharr = icon "svg/dispatcharr.svg" "sha256-0IjWhZZFcpE0lsMnuEuSCKly+BtnPSz94xy63CRNT3A=";
     esphome = icon "svg/esphome.svg" "sha256-/HkTZbv65Fo/FWyUf0LlhwVoTPrfc8/7zcLCSUGByLA=";
-    forgejo = icon "svg/forgejo.svg" "sha256-rFqblD/6KwswWk6iHdi3VkyKjswI0uPWEnT35hlz56U=";
     gatus = icon "svg/gatus.svg" "sha256-kB4HLK/TDC1ZoXEHdKlz6YNwadUuN/6WlXT9uzQrRQE=";
     glance = icon "svg/glance.svg" "sha256-/2wEV4BLZ1kZ1soPr4JWo54kEw2xW1jP5FZ2HLlhtKQ=";
     gotify = icon "png/gotify.png" "sha256-ndU9MydmUjWNuIHtfX3MSxci7ig+h3FpkxatuSBi5GI=";

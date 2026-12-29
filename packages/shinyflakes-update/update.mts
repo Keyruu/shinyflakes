@@ -1,5 +1,5 @@
 /**
- * Renovate-like updater for Shinyflakes that publishes `update/*` branches.
+ * Dependency updater for Shinyflakes that publishes `update/*` branches.
  *
  * Every group is regenerated from a fresh base each run, committed by a bot
  * identity and pushed to `<prefix><group>`. A branch whose tree is unchanged is

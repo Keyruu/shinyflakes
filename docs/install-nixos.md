@@ -11,10 +11,12 @@ NixOS flake output name, which may be different from the system hostname.
 scan`, `station <device> get-networks`, and `station <device> connect <SSID>`.
    Check network access before cloning.
 
-2. **Clone the repo and define the host.** From a writable shell:
+2. **Clone the repo and define the host.** The private submodule needs an SSH
+   key with access to the knot, and `knot.lab.keyruu.de` is only reachable from
+   the LAN. From a writable shell:
 
    ```sh
-   git clone --recurse-submodules https://git.keyruu.de/lucas/shinyflakes.git
+   git clone --recurse-submodules ssh://git@knot.lab.keyruu.de:2222/keyruu.de/shinyflakes
    cd shinyflakes
    sudo nixos-generate-config --show-hardware-config --no-filesystems
    ```

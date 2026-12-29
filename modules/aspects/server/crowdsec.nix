@@ -94,7 +94,7 @@
                   labels.type = "caddy";
                 }
               ];
-              # Log only: normal use of Jellyfin, Forgejo or CI pages requests many
+              # Log only: normal use of Jellyfin or CI pages requests many
               # distinct paths and can look like this.
               simulation = {
                 simulation = false;

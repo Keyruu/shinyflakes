@@ -1,5 +1,4 @@
-# Bespoke reverse-proxy routes for shard — coraza waf rules with custom
-# directives on git.keyruu.de, geoblock + websocket splits on tv/hass,
+# Bespoke reverse-proxy routes for shard — geoblock + websocket splits on tv/hass,
 # Gatus session checks on status.peeraten.net, and plain cloudflare-only
 # reverse proxies for the rest.
 #
@@ -72,81 +71,6 @@ in
               reverse_proxy http://${glass}:8044 {
                 header_down Set-Cookie "^(.+)$" "$1; Secure; HttpOnly"
               }
-            }
-          '';
-        };
-
-        # forgejo with bespoke coraza waf directives — runner API + git
-        # operations + gitea/forgejo API + issue content paths bypass
-        # specific CRS rules that false-positive on those request shapes.
-        #
-        # Detection only: code in issues, PRs and web edits looks like attacks.
-        "git.keyruu.de" = {
-          extraConfig = ''
-            import login-ratelimit /user/login /user/sign_up /user/forgot_password
-            coraza_waf {
-              load_owasp_crs
-              directives `
-                # disable rules for Git operations (.git/ paths)
-                SecRule REQUEST_URI "@rx \.git/" \
-                  "id:1001,\
-                  phase:1,\
-                  pass,\
-                  nolog,\
-                  ctl:ruleRemoveById=930130,\
-                  ctl:ruleRemoveById=920270,\
-                  ctl:ruleRemoveById=920450,\
-                  ctl:ruleRemoveById=921150,\
-                  ctl:ruleRemoveById=942100,\
-                  ctl:ruleRemoveById=942540"
-
-                # disable rules for Gitea/Forgejo API (issues, PRs, markdown bodies from Renovate)
-                SecRule REQUEST_URI "@beginsWith /api/v1/" \
-                  "id:1002,\
-                  phase:1,\
-                  pass,\
-                  nolog,\
-                  ctl:ruleRemoveById=932140,\
-                  ctl:ruleRemoveById=932230,\
-                  ctl:ruleRemoveById=932235,\
-                  ctl:ruleRemoveById=932250,\
-                  ctl:ruleRemoveById=932260,\
-                  ctl:ruleRemoveById=941160,\
-                  ctl:ruleRemoveById=941180"
-
-                # disable rules for issue content paths
-                SecRule REQUEST_URI "@rx /.*/issues/.*/content" \
-                  "id:1003,\
-                  phase:1,\
-                  pass,\
-                  nolog,\
-                  ctl:ruleRemoveById=932140,\
-                  ctl:ruleRemoveById=932230,\
-                  ctl:ruleRemoveById=932235,\
-                  ctl:ruleRemoveById=932250,\
-                  ctl:ruleRemoveById=932260,\
-                  ctl:ruleRemoveById=941160,\
-                  ctl:ruleRemoveById=941180"
-
-                Include @coraza.conf-recommended
-                SecRuleEngine DetectionOnly
-                SecRequestBodyLimit 1048576
-                SecRequestBodyLimitAction ProcessPartial
-                SecRule REQUEST_HEADERS:Content-Type "!@rx (?i)^(?:$|text/|multipart/|application/(?:[a-z0-9.+-]*(?:json|xml)|x-www-form-urlencoded))" "id:1000,phase:1,pass,nolog,ctl:requestBodyAccess=Off"
-                SecResponseBodyAccess Off
-                Include @crs-setup.conf.example
-                Include @owasp_crs/*.conf
-
-                SecRuleRemoveById 932370
-                SecRuleRemoveById 911100
-                SecRuleRemoveById 920420
-                SecRuleRemoveById 200002
-                SecRuleRemoveById 200003
-              `
-            }
-            import cloudflare-only
-            reverse_proxy http://${glass}:3004 {
-              header_up X-Real-Ip {remote_host}
             }
           '';
         };

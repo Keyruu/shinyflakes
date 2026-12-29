@@ -18,7 +18,7 @@ terminal. Because if it's not in Git, did it even happen?
 
 | Flake output                        | What it does                                                                                                                   |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| [`glass`](modules/hosts/glass/)     | Home server and ZFS NAS. Runs Immich, Forgejo, Copyparty, Home Assistant, Jellyfin, Navidrome, the *arr stack, and monitoring. |
+| [`glass`](modules/hosts/glass/)     | Home server and ZFS NAS. Runs Immich, Copyparty, Home Assistant, Jellyfin, Navidrome, the *arr stack, and monitoring.          |
 | [`shard`](modules/hosts/shard/)     | Hetzner VPS and public edge. Runs Caddy with Coraza and CrowdSec, Pocket ID for SSO, and Headscale.                            |
 | [`thopter`](modules/hosts/thopter/) | ThinkPad X1 Yoga Gen 7, that I should sell.                                                                                    |
 | [`powder`](modules/hosts/powder/)   | Work laptop and the phone terminal's SSH target.                                                                               |
@@ -66,7 +66,7 @@ bouncing the whole stack. I wrote more about it in my
 - [`secrets.yaml`](secrets.yaml) is encrypted with age via
   [sops-nix](https://github.com/Mic92/sops-nix). For container secrets I use
   SOPS templates with `restartUnits`; see the
-  [Forgejo aspect](modules/aspects/services/forgejo.nix) for an example.
+  [Immich aspect](modules/aspects/services/immich.nix) for an example.
 - On `glass`, encrypted ZFS datasets stay locked at boot. `sudo zfs-unlock`
   mounts them and starts the services that depend on them. Restic copies
   snapshots to Backblaze B2.
