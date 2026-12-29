@@ -142,7 +142,7 @@ window-rule {
     match app-id=r#"^signal$"#
     match app-id=r#"^com\.discord\.libdiscord$"#
     match app-id=r#"^fluffychat$"#
-    block-out-from "screencast"
+    block-out-from "screencast" kind="hide"
 }
 
 layer-rule {
