@@ -69,6 +69,7 @@
                     PUID = toString my.stack.user.uid;
                     PGID = toString config.users.groups.books.gid;
                     TZ = "Europe/Berlin";
+                    CWA_INGEST_DIR = "/ingest";
                   };
                   volumes = [
                     "${my.stack.path}/config:/config"
