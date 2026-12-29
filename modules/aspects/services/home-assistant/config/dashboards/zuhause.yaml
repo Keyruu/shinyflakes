@@ -179,6 +179,13 @@ views:
           - type: heading
             heading: Musik & TV
             icon: mdi:speaker-multiple
+            badges:
+              - type: button
+                icon: mdi:remote-tv
+                text: Fernbedienung
+                tap_action:
+                  action: navigate
+                  navigation_path: /zuhause-home/tv
           # Players in use come first, with controls. The others are small tiles.
           - type: tile
             entity: media_player.wohnzimmer_tv
@@ -324,3 +331,719 @@ views:
                   - playing
                   - paused
                   - buffering
+  - title: Räume
+    path: raeume
+    icon: mdi:floor-plan
+    type: sections
+    max_columns: 4
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Wohnbereich
+            icon: mdi:sofa
+          - type: tile
+            entity: light.wohnzimmer_deckenlampe
+            name: Deckenlampe
+            icon: mdi:ceiling-light
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+            features:
+              - type: light-brightness
+          - type: tile
+            entity: light.beide_couchlampen
+            name: Couchlampen
+            icon: mdi:lamps
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+            features:
+              - type: light-brightness
+          - type: tile
+            entity: light.couchlampe
+            name: Bodenlampe
+            icon: mdi:floor-lamp
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+            features:
+              - type: light-brightness
+          - type: tile
+            entity: light.switchbot_rgbicww_floor_lamp
+            name: Stehlampe
+            icon: mdi:floor-lamp
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+            features:
+              - type: light-brightness
+          - type: tile
+            entity: light.kuchenlichtschalter
+            name: Küche
+            icon: mdi:countertop
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+          - type: tile
+            entity: switch.esstischsteckdose
+            name: Esstisch
+            icon: mdi:power-socket-de
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+          - type: tile
+            entity: binary_sensor.wohnbereichfenster_contact
+            name: Fenster
+            icon: mdi:window-closed-variant
+            color: orange
+          - type: tile
+            entity: media_player.wohnzimmer_tv
+            name: Fernseher
+            icon: mdi:television
+            tap_action:
+              action: navigate
+              navigation_path: /zuhause-home/tv
+          - type: tile
+            entity: cover.wohnbereich_rolladen_links
+            name: Rolladen
+            grid_options:
+              columns: full
+            features:
+              - type: cover-open-close
+              - type: cover-position
+          - type: tile
+            entity: media_player.voice_wohnbereich_media_player_2
+            name: Lautsprecher
+            icon: mdi:speaker
+            grid_options:
+              columns: full
+            features:
+              - type: media-player-playback
+              - type: media-player-volume-slider
+      - type: grid
+        cards:
+          - type: heading
+            heading: Büro
+            icon: mdi:desk
+          - type: tile
+            entity: light.buro_deckenlampe
+            name: Deckenlampe
+            icon: mdi:ceiling-light
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+            features:
+              - type: light-brightness
+          - type: tile
+            entity: light.switchbot_rgbicww_floor_lamp_2
+            name: Stehlampe
+            icon: mdi:floor-lamp
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+            features:
+              - type: light-brightness
+          - type: tile
+            entity: binary_sensor.burofenster_contact
+            name: Fenster
+            icon: mdi:window-closed-variant
+            color: orange
+          - type: tile
+            entity: sensor.a1_03919c441802396_print_status
+            name: 3D-Drucker
+            icon: mdi:printer-3d
+          - type: tile
+            entity: media_player.voice_buro_media_player_2
+            name: Lautsprecher
+            icon: mdi:speaker
+            grid_options:
+              columns: full
+            features:
+              - type: media-player-playback
+              - type: media-player-volume-slider
+      - type: grid
+        cards:
+          - type: heading
+            heading: Schlafzimmer
+            icon: mdi:bed
+          - type: tile
+            entity: binary_sensor.schlafzimmerfenster_contact
+            name: Fenster
+            icon: mdi:window-closed-variant
+            color: orange
+          - type: tile
+            entity: light.voice_box_schlafzimmer_screen
+            name: Bildschirm
+            icon: mdi:tablet
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+          - type: tile
+            entity: media_player.voice_box_schlafzimmer
+            name: Lautsprecher
+            icon: mdi:speaker
+            grid_options:
+              columns: full
+            features:
+              - type: media-player-playback
+              - type: media-player-volume-slider
+      - type: grid
+        cards:
+          - type: heading
+            heading: Gang & Bad
+            icon: mdi:coat-rack
+          - type: tile
+            entity: lock.wohnungstur_2
+            name: Wohnungstür
+            grid_options:
+              columns: full
+            features:
+              - type: lock-commands
+          - type: tile
+            entity: light.ganglichtschalter
+            name: Ganglicht
+            icon: mdi:ceiling-light
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+          - type: tile
+            entity: switch.gangsteckdose
+            name: Gangsteckdose
+            icon: mdi:power-socket-de
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+          - type: tile
+            entity: binary_sensor.gangbewegungsmelder_occupancy
+            name: Bewegung
+            icon: mdi:motion-sensor
+          - type: tile
+            entity: binary_sensor.badfenster_contact
+            name: Bad Fenster
+            icon: mdi:window-closed-variant
+            color: orange
+  - title: Einkauf & Essen
+    path: essen
+    icon: mdi:cart
+    type: sections
+    max_columns: 4
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Einkaufsliste
+            icon: mdi:cart
+            badges:
+              - type: button
+                icon: mdi:fridge
+                text: Vorrat
+                tap_action:
+                  action: url
+                  url_path: https://norish.peeraten.net/groceries/pantry
+          - type: todo-list
+            entity: todo.einkaufsliste
+      - type: grid
+        cards:
+          - type: heading
+            heading: Heute
+            icon: mdi:silverware-fork-knife
+            badges:
+              - type: button
+                icon: mdi:book-open-variant
+                text: Rezepte
+                tap_action:
+                  action: url
+                  url_path: https://norish.peeraten.net/
+          - type: markdown
+            content: Heute ist nichts mehr geplant.
+            visibility:
+              - condition: state
+                entity: sensor.norish_meals_today
+                state: No plan
+          - type: tile
+            entity: sensor.norish_breakfast
+            name: Frühstück
+            icon: mdi:coffee
+            show_entity_picture: true
+            grid_options:
+              columns: full
+            visibility:
+              - condition: state
+                entity: sensor.norish_breakfast
+                state_not:
+                  - No plan
+                  - unavailable
+                  - unknown
+          - type: tile
+            entity: sensor.norish_lunch
+            name: Mittagessen
+            icon: mdi:food
+            show_entity_picture: true
+            grid_options:
+              columns: full
+            visibility:
+              - condition: state
+                entity: sensor.norish_lunch
+                state_not:
+                  - No plan
+                  - unavailable
+                  - unknown
+          - type: tile
+            entity: sensor.norish_dinner
+            name: Abendessen
+            icon: mdi:silverware-variant
+            show_entity_picture: true
+            grid_options:
+              columns: full
+            visibility:
+              - condition: state
+                entity: sensor.norish_dinner
+                state_not:
+                  - No plan
+                  - unavailable
+                  - unknown
+          - type: tile
+            entity: sensor.norish_snack
+            name: Snack
+            icon: mdi:cookie
+            show_entity_picture: true
+            grid_options:
+              columns: full
+            visibility:
+              - condition: state
+                entity: sensor.norish_snack
+                state_not:
+                  - No plan
+                  - unavailable
+                  - unknown
+      - type: grid
+        cards:
+          - type: heading
+            heading: Diese Woche
+            icon: mdi:calendar-week
+            badges:
+              - type: button
+                icon: mdi:calendar-edit
+                text: Planen
+                tap_action:
+                  action: url
+                  url_path: https://norish.peeraten.net/calendar
+          - type: markdown
+            content: |
+              {% set days = dict(Mo='Mo', Tu='Di', We='Mi', Th='Do', Fr='Fr', Sa='Sa', Su='So') %}
+              {% set slots = dict(BREAKFAST='Frühstück', LUNCH='Mittag', DINNER='Abend', SNACK='Snack') %}
+              {% for day in state_attr('sensor.norish_week_planner', 'week_data') or [] %}
+              **{{ 'Heute' if day.is_today else days[day.weekday_short] ~ ' ' ~ day.date_formatted }}**
+              {% for m in day.meals %}
+              - {{ slots.get(m.type, m.type) }}: {% if m.recipe_id %}[{{ m.name }}](https://norish.peeraten.net/recipes/{{ m.recipe_id }}){% else %}{{ m.name }}{% endif %}
+              {% else %}
+              – nichts geplant
+              {% endfor %}
+
+              {% endfor %}
+  - title: Alltag
+    path: alltag
+    icon: mdi:calendar-heart
+    type: sections
+    max_columns: 4
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Aufgaben
+            icon: mdi:checkbox-marked-circle-outline
+          - type: todo-list
+            entity: todo.geteilter_kalendar
+      - type: grid
+        cards:
+          - type: heading
+            heading: Kalender
+            icon: mdi:calendar
+          - type: calendar
+            initial_view: listWeek
+            entities:
+              - calendar.geteilter_kalendar
+              - calendar.norish_meal_calendar
+      - type: grid
+        cards:
+          - type: heading
+            heading: Wetter
+            icon: mdi:weather-partly-cloudy
+          - type: weather-forecast
+            entity: weather.forecast_home
+            forecast_type: daily
+  - title: Geräte
+    path: geraete
+    icon: mdi:devices
+    type: sections
+    max_columns: 4
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: 3D-Drucker
+            icon: mdi:printer-3d
+          - type: tile
+            entity: sensor.a1_03919c441802396_print_status
+            name: Status
+            icon: mdi:printer-3d
+            grid_options:
+              columns: full
+          - type: tile
+            entity: sensor.a1_03919c441802396_print_progress
+            name: Fortschritt
+            icon: mdi:progress-clock
+            visibility:
+              - condition: state
+                entity: sensor.a1_03919c441802396_print_status
+                state_not: unavailable
+            features:
+              - type: bar-gauge
+          - type: tile
+            entity: sensor.a1_03919c441802396_remaining_time
+            name: Restzeit
+            icon: mdi:timer-sand
+            visibility:
+              - condition: state
+                entity: sensor.a1_03919c441802396_print_status
+                state_not: unavailable
+          - type: tile
+            entity: sensor.a1_03919c441802396_nozzle_temperature
+            name: Düse
+            icon: mdi:printer-3d-nozzle
+            visibility:
+              - condition: state
+                entity: sensor.a1_03919c441802396_print_status
+                state_not: unavailable
+          - type: tile
+            entity: sensor.a1_03919c441802396_bed_temperature
+            name: Druckbett
+            icon: mdi:radiator
+            visibility:
+              - condition: state
+                entity: sensor.a1_03919c441802396_print_status
+                state_not: unavailable
+          - type: tile
+            entity: light.a1_03919c441802396_chamber_light
+            name: Licht
+            icon: mdi:lightbulb
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+            visibility:
+              - condition: state
+                entity: sensor.a1_03919c441802396_print_status
+                state_not: unavailable
+          - type: tile
+            entity: button.a1_03919c441802396_pause_printing
+            name: Pause
+            icon: mdi:pause
+            hide_state: true
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.a1_03919c441802396_pause_printing
+            icon_tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.a1_03919c441802396_pause_printing
+            visibility:
+              - condition: state
+                entity: sensor.a1_03919c441802396_print_status
+                state_not: unavailable
+          - type: tile
+            entity: button.a1_03919c441802396_resume_printing
+            name: Fortsetzen
+            icon: mdi:play
+            hide_state: true
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.a1_03919c441802396_resume_printing
+            icon_tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.a1_03919c441802396_resume_printing
+            visibility:
+              - condition: state
+                entity: sensor.a1_03919c441802396_print_status
+                state_not: unavailable
+          - type: tile
+            entity: button.a1_03919c441802396_stop_printing
+            name: Abbrechen
+            icon: mdi:stop
+            hide_state: true
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.a1_03919c441802396_stop_printing
+              confirmation:
+                text: Druck wirklich abbrechen?
+            icon_tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.a1_03919c441802396_stop_printing
+              confirmation:
+                text: Druck wirklich abbrechen?
+            visibility:
+              - condition: state
+                entity: sensor.a1_03919c441802396_print_status
+                state_not: unavailable
+          - type: picture-entity
+            entity: camera.a1_03919c441802396_camera
+            show_name: false
+            show_state: false
+            visibility:
+              - condition: state
+                entity: sensor.a1_03919c441802396_print_status
+                state_not: unavailable
+      - type: grid
+        cards:
+          - type: heading
+            heading: Sprachassistenten
+            icon: mdi:account-voice
+          - type: entities
+            show_header_toggle: false
+            entities:
+              - entity: switch.voice_wohnbereich_mute
+                name: Wohnbereich stummschalten
+              - entity: switch.voice_buro_mute
+                name: Büro stummschalten
+              - entity: switch.voice_box_schlafzimmer_mute
+                name: Schlafzimmer stummschalten
+              - entity: switch.voice_wohnbereich_wake_sound
+                name: Signalton Wohnbereich
+              - entity: switch.voice_buro_wake_sound
+                name: Signalton Büro
+      - type: grid
+        cards:
+          - type: heading
+            heading: Automationen
+            icon: mdi:robot
+          - type: entities
+            entities:
+              - entity: automation.fenster_offen_warnung
+                name: Fenster offen Warnung
+              - entity: automation.gangbewegung
+                name: Ganglicht bei Bewegung
+              - entity: automation.klingel
+                name: Klingel
+              - entity: automation.rolladen_hoch_bei_offenem_wohnbereichfenster
+                name: Rolladen bei offenem Fenster
+              - entity: automation.rolladen_runter_bei_sonnenuntergang
+                name: Rolladen nach Sonne
+              - entity: automation.buro_voice_ruhe_mo_fr
+                name: Büro Voice Ruhe Mo + Fr
+              - entity: automation.burolichtschalter
+                name: Lichtschalter Büro
+              - entity: automation.wohnzimmerlichtschalter
+                name: Lichtschalter Wohnzimmer
+              - entity: automation.voice_box_schlafzimmer_screen
+                name: Schlafzimmer Bildschirm
+              - entity: automation.lokale_music_assistant_kontrolle
+                name: Music Assistant Sprachbefehle
+              - entity: automation.spell_lumos
+                name: Zauber Lumos
+      - type: grid
+        cards:
+          - type: heading
+            heading: Klingel
+            icon: mdi:doorbell
+          - type: tile
+            entity: number.vordereingang_intercom_doorbell_volume
+            name: Lautstärke
+            icon: mdi:volume-high
+            grid_options:
+              columns: full
+            features:
+              - type: numeric-input
+      - type: grid
+        cards:
+          - type: heading
+            heading: Strom
+            icon: mdi:flash
+          # Only the power use: switching this plug off would take down glass, and Home Assistant with it.
+          - type: tile
+            entity: sensor.lucas_homelab_server_power
+            name: Server
+            icon: mdi:server
+            grid_options:
+              columns: full
+            features:
+              - type: trend-graph
+          - type: tile
+            entity: sensor.esstischsteckdose_power
+            name: Esstisch
+            icon: mdi:power-socket-de
+          - type: tile
+            entity: sensor.gangsteckdose_power
+            name: Gang
+            icon: mdi:power-socket-de
+      - type: grid
+        cards:
+          - type: heading
+            heading: Akkus
+            icon: mdi:battery
+          - type: entities
+            entities:
+              - entity: sensor.wohnungstur_battery_2
+                name: Wohnungstür
+              - entity: sensor.vordereingang_intercom_battery
+                name: Vordereingang
+              - entity: sensor.wohnbereichfenster_battery
+                name: Fenster Wohnbereich
+              - entity: sensor.schlafzimmerfenster_battery
+                name: Fenster Schlafzimmer
+              - entity: sensor.burofenster_battery
+                name: Fenster Büro
+              - entity: sensor.badfenster_battery
+                name: Fenster Bad
+              - entity: sensor.gangbewegungsmelder_battery
+                name: Bewegungsmelder
+              - entity: sensor.wohnzimmerlichtschalter_battery
+                name: Lichtschalter Wohnzimmer
+              - entity: sensor.burolichtschalter_battery
+                name: Lichtschalter Büro
+  - title: Fernbedienung
+    path: tv
+    icon: mdi:remote-tv
+    type: sections
+    subview: true
+    max_columns: 1
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Fernseher
+            icon: mdi:television
+          - type: tile
+            entity: media_player.wohnzimmer_tv
+            name: Fernseher
+            icon: mdi:television
+            grid_options:
+              columns: full
+            features:
+              - type: media-player-volume-buttons
+          - type: button
+            name: Zurück
+            icon: mdi:arrow-u-left-top
+            grid_options:
+              columns: 4
+              rows: 2
+            tap_action:
+              action: perform-action
+              perform_action: remote.send_command
+              target:
+                entity_id: remote.wohnzimmer_tv
+              data:
+                command: menu
+          - type: button
+            name: Hoch
+            icon: mdi:chevron-up
+            grid_options:
+              columns: 4
+              rows: 2
+            tap_action:
+              action: perform-action
+              perform_action: remote.send_command
+              target:
+                entity_id: remote.wohnzimmer_tv
+              data:
+                command: up
+          - type: button
+            name: Home
+            icon: mdi:television
+            grid_options:
+              columns: 4
+              rows: 2
+            tap_action:
+              action: perform-action
+              perform_action: remote.send_command
+              target:
+                entity_id: remote.wohnzimmer_tv
+              data:
+                command: home
+          - type: button
+            name: Links
+            icon: mdi:chevron-left
+            grid_options:
+              columns: 4
+              rows: 2
+            tap_action:
+              action: perform-action
+              perform_action: remote.send_command
+              target:
+                entity_id: remote.wohnzimmer_tv
+              data:
+                command: left
+          - type: button
+            name: OK
+            icon: mdi:circle-outline
+            grid_options:
+              columns: 4
+              rows: 2
+            tap_action:
+              action: perform-action
+              perform_action: remote.send_command
+              target:
+                entity_id: remote.wohnzimmer_tv
+              data:
+                command: select
+          - type: button
+            name: Rechts
+            icon: mdi:chevron-right
+            grid_options:
+              columns: 4
+              rows: 2
+            tap_action:
+              action: perform-action
+              perform_action: remote.send_command
+              target:
+                entity_id: remote.wohnzimmer_tv
+              data:
+                command: right
+          - type: button
+            name: Play/Pause
+            icon: mdi:play-pause
+            grid_options:
+              columns: 4
+              rows: 2
+            tap_action:
+              action: perform-action
+              perform_action: remote.send_command
+              target:
+                entity_id: remote.wohnzimmer_tv
+              data:
+                command: play_pause
+          - type: button
+            name: Runter
+            icon: mdi:chevron-down
+            grid_options:
+              columns: 4
+              rows: 2
+            tap_action:
+              action: perform-action
+              perform_action: remote.send_command
+              target:
+                entity_id: remote.wohnzimmer_tv
+              data:
+                command: down
