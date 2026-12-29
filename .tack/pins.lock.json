@@ -1,7 +1,7 @@
 {
   "$declared": {
     "betterfox": "github:yokoffing/Betterfox",
-    "buymeaspezi": "git+https://git.keyruu.de/lucas/buymeaspezi",
+    "buymeaspezi": "git+https://tangled.org/keyruu.de/buymeaspezi",
     "comin": "github:Keyruu/comin/manifest-deploy-v2",
     "copyparty": "github:9001/copyparty",
     "crane": "github:ipetkov/crane",
@@ -16,7 +16,7 @@
     "headscale": "github:Keyruu/headscale/auth-key-file",
     "high-tide": "github:Nokse22/high-tide",
     "home-manager": "github:nix-community/home-manager/master",
-    "homepage": "git+https://git.keyruu.de/lucas/homepage",
+    "homepage": "git+https://tangled.org/keyruu.de/homepage",
     "iets": "github:numtide/iets",
     "import-tree": "github:denful/import-tree",
     "lanzaboote": "github:nix-community/lanzaboote",
@@ -63,11 +63,11 @@
   },
   "buymeaspezi": {
     "type": "git",
-    "url": "https://git.keyruu.de/lucas/buymeaspezi",
+    "url": "https://tangled.org/keyruu.de/buymeaspezi",
     "ref": "HEAD",
-    "rev": "17cf3487fe413b49ef1f929120946868c965b91f",
-    "narHash": "sha256-UAy5tz35vkMJZrVY3ZZgaeeAExRWGH1oGNbpSLDguAU=",
-    "lastModified": 1798557882
+    "rev": "25abc60b01a8f6c456cff199f8767b82cc4eb7db",
+    "narHash": "sha256-/nIxOR2eGr9VDWhdMXAwW/UHl1Rp8DhNqUwbd19FF/E=",
+    "lastModified": 1798559755
   },
   "comin": {
     "type": "github",
@@ -217,11 +217,11 @@
   },
   "homepage": {
     "type": "git",
-    "url": "https://git.keyruu.de/lucas/homepage",
+    "url": "https://tangled.org/keyruu.de/homepage",
     "ref": "HEAD",
-    "rev": "cf96bd7e71116015eb7733be29a9920be2f446b2",
-    "narHash": "sha256-V8QT+RcZM2Q66+r2zZb7AqtkuRgNJsCOUpXy0mDW7Ps=",
-    "lastModified": 1798557882
+    "rev": "21e8ad693d17e5a6bc5df852a5ac1c79a72f168d",
+    "narHash": "sha256-lBcQmIqFq13iL9RMhoGMb55dT1u8ipFwNvFgt6MQAwY=",
+    "lastModified": 1798565663
   },
   "iets": {
     "type": "github",

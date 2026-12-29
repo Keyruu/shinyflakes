@@ -1,6 +1,6 @@
 [shorturls]
 gh     = "github:{path}"
-keyruu = "git+https://git.keyruu.de/lucas/{path}"
+keyruu = "git+https://tangled.org/keyruu.de/{path}"
 
 [all_follow]
 nixpkgs      = "nixpkgs"
