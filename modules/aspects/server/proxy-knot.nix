@@ -28,6 +28,14 @@ in
             reverse_proxy http://${glass}:5556
           }
         '';
+
+        # Old Forgejo host. Git clients follow the redirect to the same repo;
+        # the knot has no web pages at repo paths, so the rest goes to `/`.
+        services.caddy.virtualHosts."git.keyruu.de".extraConfig = ''
+          @git path_regexp git ^/lucas/([^/]+/info/refs)$
+          redir @git https://knot.keyruu.de/keyruu.de/{re.git.1}?{query} permanent
+          redir https://knot.keyruu.de/ permanent
+        '';
       };
   };
 }
