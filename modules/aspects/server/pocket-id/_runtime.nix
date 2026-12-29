@@ -45,6 +45,8 @@ let
       api = "The fleet registers OIDC clients, not resource servers.";
       api_client_access = "No managed resource servers.";
       application_config = "Server settings are already configured by services.pocket-id.settings.";
+      claim_mapping_policy = "Clients use Pocket ID's built-in claim mapping policy.";
+      custom_scope = "No custom scopes are needed for the fleet's OIDC clients.";
       ldap_sync = "A sync is an imperative action, not persistent desired state.";
       one_time_access_token = "Expiring sign-in links must not be persisted in state.";
       scim_service_provider = "SCIM provisioning needs separate downstream service and credential tests.";
@@ -111,7 +113,7 @@ in
         message = "services.pocket-id.runtime requires services.pocket-id.enable.";
       }
       {
-        assertion = lib.all (c: c.client_secret == null) (lib.attrValues cfg.client);
+        assertion = lib.all (c: c.client_secret == null && c.client_secret_wo == null) (lib.attrValues cfg.client);
         message = "Use client_secretFile, never a literal Pocket ID client_secret in the Nix store.";
       }
       {

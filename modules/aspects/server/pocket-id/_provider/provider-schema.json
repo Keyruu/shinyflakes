@@ -431,6 +431,20 @@
             "sensitive": true,
             "type": "string"
           },
+          "ldap_bind_password_wo": {
+            "description": "Write-only LDAP bind password. The value is sent to Pocket ID but never stored in the plan or state. Requires Terraform 1.11 or later. Change ldap_bind_password_wo_version to send a new value, which is otherwise only sent along with the next change of this resource. Removing it keeps the password in Pocket ID, which setting ldap_bind_password to an empty string clears. Conflicts with ldap_bind_password.",
+            "description_kind": "plain",
+            "optional": true,
+            "sensitive": true,
+            "type": "string",
+            "write_only": true
+          },
+          "ldap_bind_password_wo_version": {
+            "description": "Version of ldap_bind_password_wo. Because a write-only value is not stored, Terraform doesn't notice a new value until this number changes. Required together with ldap_bind_password_wo.",
+            "description_kind": "plain",
+            "optional": true,
+            "type": "number"
+          },
           "ldap_enabled": {
             "computed": true,
             "description": "Whether LDAP integration is enabled (\"true\" or \"false\").",
@@ -552,6 +566,20 @@
             "sensitive": true,
             "type": "string"
           },
+          "smtp_password_wo": {
+            "description": "Write-only SMTP authentication password. The value is sent to Pocket ID but never stored in the plan or state. Requires Terraform 1.11 or later. Change smtp_password_wo_version to send a new value, which is otherwise only sent along with the next change of this resource. Removing it keeps the password in Pocket ID, which setting smtp_password to an empty string clears. Conflicts with smtp_password.",
+            "description_kind": "plain",
+            "optional": true,
+            "sensitive": true,
+            "type": "string",
+            "write_only": true
+          },
+          "smtp_password_wo_version": {
+            "description": "Version of smtp_password_wo. Because a write-only value is not stored, Terraform doesn't notice a new value until this number changes. Required together with smtp_password_wo.",
+            "description_kind": "plain",
+            "optional": true,
+            "type": "number"
+          },
           "smtp_port": {
             "computed": true,
             "description": "SMTP server port.",
@@ -610,6 +638,86 @@
           }
         },
         "description": "Manages the global application configuration of a Pocket ID instance. This is a singleton resource: only one should exist per instance. Any attribute left unset inherits the current server-side value, and removing the resource from configuration leaves the live configuration untouched.",
+        "description_kind": "markdown"
+      },
+      "version": 0
+    },
+    "pocketid_claim_mapping_policy": {
+      "block": {
+        "attributes": {
+          "claim_mappings": {
+            "description": "The claims that clients on the policy receive, by the name of the claim. Claims that Pocket ID sets itself, such as sub, can't be mapped. An empty map releases no claims.",
+            "description_kind": "plain",
+            "nested_type": {
+              "attributes": {
+                "access_token": {
+                  "computed": true,
+                  "description": "Whether the access token carries the claim. Each claim needs at least one of access_token, id_token and user_info. Defaults to false.",
+                  "description_kind": "plain",
+                  "optional": true,
+                  "type": "bool"
+                },
+                "id_token": {
+                  "computed": true,
+                  "description": "Whether the ID token carries the claim. Defaults to false.",
+                  "description_kind": "plain",
+                  "optional": true,
+                  "type": "bool"
+                },
+                "scopes": {
+                  "description": "The scopes that release the claim, where the client has to request at least one of them. Each is openid, profile, email, groups, client_groups, offline_access or the key of a custom scope.",
+                  "description_kind": "plain",
+                  "required": true,
+                  "type": [
+                    "set",
+                    "string"
+                  ]
+                },
+                "source_type": {
+                  "description": "Where the value of the claim comes from, which is user_field, custom_claim or static.",
+                  "description_kind": "plain",
+                  "required": true,
+                  "type": "string"
+                },
+                "source_value": {
+                  "description": "The source of the value, depending on source_type. For user_field, one of id, email, email_verified, first_name, last_name, full_name, display_name, username, locale, picture, groups or client_groups, where client_groups only holds the groups the client allows. For custom_claim, the key of a custom claim, or * in a claim that is also named * to release every custom claim under its own name. For static, the value every user gets, where valid JSON such as true or [\"a\"] is released as that JSON value instead of as a string.",
+                  "description_kind": "plain",
+                  "required": true,
+                  "type": "string"
+                },
+                "user_info": {
+                  "computed": true,
+                  "description": "Whether the userinfo endpoint returns the claim. Defaults to false.",
+                  "description_kind": "plain",
+                  "optional": true,
+                  "type": "bool"
+                }
+              },
+              "nesting_mode": "map"
+            },
+            "required": true
+          },
+          "id": {
+            "computed": true,
+            "description": "The ID of the claim mapping policy.",
+            "description_kind": "plain",
+            "type": "string"
+          },
+          "is_default": {
+            "computed": true,
+            "description": "Whether clients without a policy of their own follow this policy. Only one policy can be the default, so set it on a single policy. When no policy sets it, the built-in policy is the default. Defaults to false.",
+            "description_kind": "plain",
+            "optional": true,
+            "type": "bool"
+          },
+          "name": {
+            "description": "The display name of the policy.",
+            "description_kind": "plain",
+            "required": true,
+            "type": "string"
+          }
+        },
+        "description": "Manages a claim mapping policy in Pocket ID, which decides which claims clients receive in their tokens and from the userinfo endpoint. Set `claim_mapping_policy_id` of a `pocketid_client` to put the client on the policy. Clients without a policy of their own follow the default policy.\n\n-> A policy replaces the built-in one instead of adding to it, so clients on the policy only receive the claims it lists. The built-in policy itself can't be managed with this resource. Use the `pocketid_claim_mapping_policy` data source to read it.",
         "description_kind": "markdown"
       },
       "version": 0
@@ -681,6 +789,20 @@
             "description": "Identifier of the client secret currently tracked by Terraform, used to revoke the previous secret when client_secret is rotated.",
             "description_kind": "plain",
             "type": "string"
+          },
+          "client_secret_wo": {
+            "description": "Write-only client secret for non-public clients. The value is sent to Pocket ID but never stored in the plan or state. Requires Terraform 1.11 or later. Change client_secret_wo_version to replace it. It must have at least a length of 16 and consist only of printable ASCII characters. Conflicts with client_secret.",
+            "description_kind": "plain",
+            "optional": true,
+            "sensitive": true,
+            "type": "string",
+            "write_only": true
+          },
+          "client_secret_wo_version": {
+            "description": "Version of client_secret_wo. Because a write-only value is not stored, Terraform doesn't notice a new value until this number changes. Required together with client_secret_wo.",
+            "description_kind": "plain",
+            "optional": true,
+            "type": "number"
           },
           "dark_logo_url": {
             "description": "URL of the client's dark-mode logo, downloaded by Pocket ID. When not set, a logo added outside Terraform is left untouched; removing a URL that Terraform set deletes the logo.",
@@ -856,6 +978,45 @@
           }
         },
         "description": "Manages an OIDC client in Pocket ID. OIDC clients are applications that can authenticate users through Pocket ID.\n\n~> **Note** The client secret is only available during resource creation and cannot be retrieved later. Store it securely.",
+        "description_kind": "markdown"
+      },
+      "version": 0
+    },
+    "pocketid_custom_scope": {
+      "block": {
+        "attributes": {
+          "description": {
+            "description": "The description shown on the consent screen, which tells users what the client receives.",
+            "description_kind": "plain",
+            "required": true,
+            "type": "string"
+          },
+          "icon": {
+            "description": "The name of the Solar icon shown next to the scope, such as cart or user-id. When not set, a key icon is shown.",
+            "description_kind": "plain",
+            "optional": true,
+            "type": "string"
+          },
+          "id": {
+            "computed": true,
+            "description": "The ID of the custom scope.",
+            "description_kind": "plain",
+            "type": "string"
+          },
+          "key": {
+            "description": "The scope as clients request it, such as kubernetes. It can't be a built-in scope such as profile or the key of an API permission, and changing it creates a new scope.",
+            "description_kind": "plain",
+            "required": true,
+            "type": "string"
+          },
+          "name": {
+            "description": "The name shown on the consent screen.",
+            "description_kind": "plain",
+            "required": true,
+            "type": "string"
+          }
+        },
+        "description": "Manages a custom scope in Pocket ID, which lets clients ask for extra claims and is its own entry on the consent screen. To release a claim with it, add the scope to the claim in a `pocketid_claim_mapping_policy`. Clients on that policy can then request the scope.\n\n-> Pocket ID only deletes a scope that no policy uses anymore. Set `create_before_destroy` as in the example, so that Terraform updates the policy before it deletes the scope. It has to be applied before you remove the scope or change its key.",
         "description_kind": "markdown"
       },
       "version": 0
@@ -1041,6 +1202,20 @@
             "optional": true,
             "sensitive": true,
             "type": "string"
+          },
+          "token_wo": {
+            "description": "Write-only bearer token used to authenticate against the SCIM endpoint. The value is sent to Pocket ID but never stored in the plan or state. Requires Terraform 1.11 or later. Change token_wo_version to send a new value, which is otherwise only sent along with the next change of this resource. Removing it removes the token from Pocket ID. Conflicts with token.",
+            "description_kind": "plain",
+            "optional": true,
+            "sensitive": true,
+            "type": "string",
+            "write_only": true
+          },
+          "token_wo_version": {
+            "description": "Version of token_wo. Because a write-only value is not stored, Terraform doesn't notice a new value until this number changes. Required together with token_wo.",
+            "description_kind": "plain",
+            "optional": true,
+            "type": "number"
           }
         },
         "description": "Manages the SCIM service provider configuration for an OIDC client in Pocket ID. This enables Pocket ID to provision users and groups to an external service via SCIM. Each OIDC client may have a single SCIM service provider configuration.",
@@ -1164,5 +1339,5 @@
     }
   },
   "source": "pocket-id/pocketid",
-  "version": "3.1.0"
+  "version": "3.2.0"
 }
