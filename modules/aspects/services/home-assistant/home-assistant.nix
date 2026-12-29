@@ -53,7 +53,7 @@
             };
             containers.home-assistant = {
               containerConfig = {
-                image = "ghcr.io/home-assistant/home-assistant:2026.12.3";
+                image = "ghcr.io/home-assistant/home-assistant:2026.12.4";
                 environments = {
                   TZ = "Europe/Berlin";
                   OPENAI_BASE_URL = "https://api.mistral.ai/v1";
