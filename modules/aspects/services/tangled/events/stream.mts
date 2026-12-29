@@ -116,11 +116,19 @@ function carBlocks(car: Buffer): Map<string, Buffer> {
   return blocks;
 }
 
+class StreamError extends Error {
+  code: string;
+  constructor(code: string, message = "") {
+    super(`knot refused the stream: ${code} ${message}`);
+    this.code = code;
+  }
+}
+
 export function decodeFrame(data: Buffer): KnotEvent[] {
   const decoder = new Decoder(data);
   const header = decoder.value();
   const body = decoder.value();
-  if (header.op !== 1) throw new Error(`knot refused the stream: ${body.error} ${body.message ?? ""}`);
+  if (header.op !== 1) throw new StreamError(body.error, body.message);
   if (header.t === "org.tangled.git.pushEvent") {
     return [{ kind: "push", seq: body.seq, repo: body.repo, pusher: body.pusher, edits: body.edits ?? [] }];
   }
@@ -174,7 +182,9 @@ export function run(knot: string, stateDir: string, handlers: Handler[]): void {
     const file = join(stateDir, `${handler.name}.json`);
     const saved = load(file);
     // A new handler starts at the present. Sequence numbers are Unix microseconds.
+    // Saved right away, so a restart before its first event doesn't skip any.
     const current: Saved = saved ?? { cursor: Date.now() * 1000, state: {} };
+    if (!saved) save(file, current);
     let failed = false;
     const worker = {
       resumeAt: saved?.cursor,
@@ -205,19 +215,32 @@ export function run(knot: string, stateDir: string, handlers: Handler[]): void {
     return worker;
   });
 
+  function connect(cursor?: number): void {
+    const query = cursor === undefined ? "" : `?cursor=${cursor}`;
+    const socket = new WebSocket(`${knot.replace(/^http/, "ws")}/xrpc/com.atproto.sync.subscribeRepos${query}`);
+    ws = socket;
+    socket.binaryType = "arraybuffer";
+    socket.onopen = () => console.log(`connected to the knot${query && `, resuming at ${cursor}`}`);
+    socket.onmessage = ({ data }: MessageEvent<ArrayBuffer>) => {
+      if (stopping || ws !== socket) return;
+      try {
+        const events = decodeFrame(Buffer.from(data));
+        if (events.length > 0) for (const worker of workers) worker.accept(events);
+      } catch (error) {
+        if (error instanceof StreamError && error.code === "FutureCursor" && cursor !== undefined) {
+          // Nothing has happened since a handler first started: go live.
+          connect();
+          socket.close();
+          return;
+        }
+        stop(`reading the event stream failed: ${error instanceof Error ? error.message : error}`);
+      }
+    };
+    socket.onclose = ({ code }) => {
+      if (ws === socket) stop(`event stream closed (${code})`);
+    };
+  }
+
   const cursors = workers.flatMap(({ resumeAt }) => (resumeAt === undefined ? [] : [resumeAt]));
-  const query = cursors.length > 0 ? `?cursor=${Math.min(...cursors)}` : "";
-  ws = new WebSocket(`${knot.replace(/^http/, "ws")}/xrpc/com.atproto.sync.subscribeRepos${query}`);
-  ws.binaryType = "arraybuffer";
-  ws.onopen = () => console.log(`connected to the knot${query && `, resuming at ${Math.min(...cursors)}`}`);
-  ws.onmessage = ({ data }: MessageEvent<ArrayBuffer>) => {
-    if (stopping) return;
-    try {
-      const events = decodeFrame(Buffer.from(data));
-      if (events.length > 0) for (const worker of workers) worker.accept(events);
-    } catch (error) {
-      stop(`reading the event stream failed: ${error instanceof Error ? error.message : error}`);
-    }
-  };
-  ws.onclose = ({ code }) => stop(`event stream closed (${code})`);
+  connect(cursors.length > 0 ? Math.min(...cursors) : undefined);
 }

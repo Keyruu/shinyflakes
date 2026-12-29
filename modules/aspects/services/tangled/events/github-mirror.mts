@@ -15,7 +15,10 @@ const credentialHelper = (owner: string) =>
   `!f() { echo username=x-access-token; echo "password=$(cat "$CREDENTIALS_DIRECTORY/github-${owner}")"; }; f`;
 
 async function git(...args: string[]): Promise<void> {
-  const { stdout, stderr } = await exec("git", args, { timeout: 5 * 60_000 });
+  const { stdout, stderr } = await exec("git", args, { timeout: 5 * 60_000 }).catch((error) => {
+    // push --porcelain reports why a ref was rejected on stdout
+    throw new Error([`git ${args.includes("push") ? "push" : args.join(" ")} failed`, error.stderr, error.stdout].filter(Boolean).join("\n"));
+  });
   process.stdout.write(stdout);
   process.stderr.write(stderr);
 }
