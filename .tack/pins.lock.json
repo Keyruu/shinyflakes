@@ -386,32 +386,10 @@
   },
   "nixpkgs": {
     "type": "tarball",
-    "url": "https://releases.nixos.org/nixos/unstable/nixos-27.05pre1151249.cdaea047fcab/nixexprs.tar.zst?lastModified=1798133650&rev=cdaea047fcab9e534ffff5011e32872ec500665d",
-    "rev": "cdaea047fcab9e534ffff5011e32872ec500665d",
-    "narHash": "sha256-ejmD5mC0S2N2E7mJDaY4AW9CZSJ1CThjysHPc/swVrg=",
-    "lastModified": 1798133650,
-    "patched": {
-      "path": "/nix/store/app990f14iicwbz1av7hf75gffxrw7kj-source",
-      "narHash": "sha256-Y002t6CUz0Dhe0T+cac3wummT6reTjSGy8ebs51WZa8=",
-      "lastModified": 1798133650,
-      "patches": [
-        {
-          "source": "https://github.com/NixOS/nixpkgs/pull/607607",
-          "url": "https://github.com/NixOS/nixpkgs/pull/607607",
-          "file": "patches/nixpkgs/pr-607607.patch",
-          "sha256": "0193af000fa9f59e914b192f4579f6c3f86559c3945a655b768187734a77716f",
-          "head": "269d1c39de16af0603baae3c5d415ec93883a1c3"
-        },
-        {
-          "source": "https://github.com/NixOS/nixpkgs/pull/607213",
-          "url": "https://github.com/NixOS/nixpkgs/pull/607213",
-          "file": "patches/nixpkgs/pr-607213.patch",
-          "sha256": "47399141d6c50c1f71d1f4dd8415552be350b0c430e8d47bc08c6d1345a1cb44",
-          "head": "b1ab9bf0521140d7c66f0687cbfe4ca337c333cd"
-        }
-      ],
-      "diff": "4d597361638473f448bb39bff35b7f6369ed908a7e34f2ab12fb1b1d45c291ed"
-    }
+    "url": "https://releases.nixos.org/nixos/unstable/nixos-27.05pre1153835.c4761e97a7a1/nixexprs.tar.zst?lastModified=1798465808&rev=c4761e97a7a1219b83355ea42658cecc5f6d9b40",
+    "rev": "c4761e97a7a1219b83355ea42658cecc5f6d9b40",
+    "narHash": "sha256-R8a1KR9nCLLKNBob20JM3KihzL5r6rT0UgBOqxfIKhw=",
+    "lastModified": 1798465808
   },
   "nixpkgs-lib": {
     "type": "github",
@@ -423,17 +401,17 @@
   },
   "nixpkgs-small": {
     "type": "tarball",
-    "url": "https://releases.nixos.org/nixos/unstable-small/nixos-27.05pre1151815.639da4827192/nixexprs.tar.zst?lastModified=1798232758&rev=639da4827192e53f112e920158bb19041ca045b4",
-    "rev": "639da4827192e53f112e920158bb19041ca045b4",
-    "narHash": "sha256-vq9DGamvfdjpH5ia4np2ymxRcO9joEupCFJDCaQ9WgU=",
-    "lastModified": 1798232758
+    "url": "https://releases.nixos.org/nixos/unstable-small/nixos-27.05pre1155233.acf3676283b5/nixexprs.tar.zst?lastModified=1798585877&rev=acf3676283b53f55f06441b698be32346e6bfe8c",
+    "rev": "acf3676283b53f55f06441b698be32346e6bfe8c",
+    "narHash": "sha256-LPlK2Zp9o6eGfyBdRGQCA0dIogPnQACM4H4Ar4Y0xbA=",
+    "lastModified": 1798585877
   },
   "nixpkgs-stable": {
     "type": "tarball",
-    "url": "https://releases.nixos.org/nixos/26.05/nixos-26.05.16276.90465a9eff07/nixexprs.tar.zst?lastModified=1798067562&rev=90465a9eff07498f9617c2a97f2a048a421ea0e7",
-    "rev": "90465a9eff07498f9617c2a97f2a048a421ea0e7",
-    "narHash": "sha256-rRXkkNxJAzRqZvPSsjykoALx6VuNF60s+G+7QrN21po=",
-    "lastModified": 1798067562
+    "url": "https://releases.nixos.org/nixos/26.05/nixos-26.05.16325.404a3a3e461a/nixexprs.tar.zst?lastModified=1798513766&rev=404a3a3e461a61a380b1aea9655c4bf1012e4b01",
+    "rev": "404a3a3e461a61a380b1aea9655c4bf1012e4b01",
+    "narHash": "sha256-SxSl6/3kVd3d1zPS5GhYakf3Oahw/e79QoUoE8McbFo=",
+    "lastModified": 1798513766
   },
   "pkgs-by-name-for-flake-parts": {
     "type": "github",
