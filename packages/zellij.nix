@@ -1,6 +1,11 @@
 { inputs, pkgs }:
 let
-  craneLib = inputs.crane.mkLib pkgs;
+  # Crane's default jaq TOML writer hangs evaluation here.
+  craneLib = (inputs.crane.mkLib pkgs).overrideScope (
+    final: prev: {
+      writeTOML = pkgs.writers.writeTOML;
+    }
+  );
   src = inputs.zellij;
 in
 craneLib.buildPackage {
