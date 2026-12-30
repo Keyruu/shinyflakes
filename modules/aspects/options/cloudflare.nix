@@ -5,33 +5,44 @@
       ...
     }:
     let
-      parseIpList = txt: lib.filter (ip: ip != "") (lib.splitString "\n" (builtins.readFile txt));
-
-      fetch =
-        v:
-        builtins.fetchurl {
-          url = "https://www.cloudflare.com/ips-v${v}";
-          sha256 =
-            if v == "4" then
-              "sha256-8Cxtg7wBqwroV3Fg4DbXAMdFU1m84FTfiE5dfZ5Onns="
-            else
-              "sha256-np054+g7rQDE3sr9U8Y/piAp89ldto3pN9K+KCNMoKk=";
-        };
-
-      ipv4 = parseIpList (fetch "4");
-      ipv6 = parseIpList (fetch "6");
+      ipv4 = [
+        "173.245.48.0/20"
+        "103.21.244.0/22"
+        "103.22.200.0/22"
+        "103.31.4.0/22"
+        "141.101.64.0/18"
+        "108.162.192.0/18"
+        "190.93.240.0/20"
+        "188.114.96.0/20"
+        "197.234.240.0/22"
+        "198.41.128.0/17"
+        "162.158.0.0/15"
+        "104.16.0.0/13"
+        "104.24.0.0/14"
+        "172.64.0.0/13"
+        "131.0.72.0/22"
+      ];
+      ipv6 = [
+        "2400:cb00::/32"
+        "2606:4700::/32"
+        "2803:f800::/32"
+        "2405:b500::/32"
+        "2405:8100::/32"
+        "2a06:98c0::/29"
+        "2c0f:f248::/32"
+      ];
     in
     {
       options.cloudflare.ips = {
         ipv4 = lib.mkOption {
           type = lib.types.listOf lib.types.str;
           default = [ ];
-          description = "Cloudflare IPv4 ranges (ips-v4), pinned at eval time.";
+          description = "Cloudflare IPv4 ranges (ips-v4), pinned here instead of fetched at eval time.";
         };
         ipv6 = lib.mkOption {
           type = lib.types.listOf lib.types.str;
           default = [ ];
-          description = "Cloudflare IPv6 ranges (ips-v6), pinned at eval time.";
+          description = "Cloudflare IPv6 ranges (ips-v6), pinned here instead of fetched at eval time.";
         };
         all = lib.mkOption {
           type = lib.types.listOf lib.types.str;
