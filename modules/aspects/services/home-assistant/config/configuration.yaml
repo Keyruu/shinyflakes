@@ -54,6 +54,187 @@ script assistant:
             {{ {'status': response.status, 'results': ns.results} }}
       - stop: Done
         response_variable: result
+# Lucas' private inbox. The room speakers have no user, so only Lucas' own apps
+# can write to it. Keep todo.braindump itself unexposed, or anyone can read it.
+script braindump:
+  braindump_note:
+    alias: Notiz speichern
+    description: >-
+      Speichert einen Gedanken, eine Idee oder eine Information als private
+      Notiz. Nutze das, wenn etwas festgehalten werden soll, aber nichts zu
+      erledigen ist, oder wenn du unsicher bist.
+    mode: parallel
+    fields: &braindump_fields
+      title:
+        name: Titel
+        description: Kurzer Titel
+        required: true
+        selector:
+          text:
+      details:
+        name: Details
+        description: Der vollständige Inhalt, ohne etwas hinzuzufügen
+        selector:
+          text:
+    sequence:
+      - &only_lucas
+        if: "{{ context.user_id != '379c5db1ccf445dc9c9b33d17ceec1dd' }}"
+        then:
+          - variables:
+              result:
+                error: Das geht nur über das Handy von Lucas.
+          - stop: Not Lucas
+            response_variable: result
+      - action: todo.add_item
+        target:
+          entity_id: todo.braindump
+        data:
+          item: "{{ title }}"
+          description: "{{ details | default('', true) }}"
+      - &saved
+        variables:
+          result:
+            success: true
+      - &done
+        stop: Done
+        response_variable: result
+
+  braindump_task:
+    alias: Aufgabe anlegen
+    description: >-
+      Legt eine private Aufgabe oder Erinnerung an. Mit Fälligkeit kommt zur
+      angegebenen Zeit eine Benachrichtigung aufs Handy. Nutze das auch für
+      "erinnere mich in zehn Minuten". Für die Einkaufsliste nutze die
+      Einkaufsliste.
+    mode: parallel
+    fields:
+      <<: *braindump_fields
+      due:
+        name: Fälligkeit
+        description: >-
+          Lokale Zeit als YYYY-MM-DD HH:MM, oder YYYY-MM-DD ohne Uhrzeit.
+          Weglassen, wenn keine Zeit genannt wurde.
+        selector:
+          text:
+    sequence:
+      - *only_lucas
+      - variables:
+          when: "{{ due | default('', true) | trim }}"
+      - if: "{{ when != '' and as_datetime(when, none) is none }}"
+        then:
+          - &bad_date
+            variables:
+              result:
+                error: Ungültiges Datum. Erneut mit YYYY-MM-DD HH:MM aufrufen.
+          - *done
+      - action: todo.add_item
+        target:
+          entity_id: todo.braindump
+        data: >-
+          {% set data = {'item': title, 'description': details | default('', true)} %}
+          {% if when | length == 10 %}
+            {% set data = dict(data, due_date=when) %}
+          {% elif when %}
+            {% set data = dict(data, due_datetime=(as_datetime(when) | as_local).strftime('%Y-%m-%d %H:%M:%S')) %}
+          {% endif %}
+          {{ data }}
+      - *saved
+      - *done
+
+  braindump_event:
+    alias: Termin anlegen
+    description: >-
+      Trägt einen Termin in den privaten Kalender ein, auf Wunsch in den
+      geteilten. Nutze das nur, wenn ein Datum genannt wurde.
+    mode: parallel
+    fields:
+      <<: *braindump_fields
+      start:
+        name: Beginn
+        description: >-
+          Lokale Zeit als YYYY-MM-DD HH:MM, oder YYYY-MM-DD für ganztägig.
+        required: true
+        selector:
+          text:
+      end:
+        name: Ende
+        description: >-
+          Im selben Format wie der Beginn, bei ganztägig der letzte Tag.
+          Weglassen, wenn nicht genannt.
+        selector:
+          text:
+      shared:
+        name: Geteilt
+        description: >-
+          Nur true, wenn ausdrücklich der geteilte oder gemeinsame Kalender
+          gemeint ist.
+        selector:
+          boolean:
+    sequence:
+      - *only_lucas
+      - variables:
+          from: "{{ start | trim }}"
+          to: "{{ end | default('', true) | trim or start | trim }}"
+      - if: >-
+          {{ as_datetime(from, none) is none or as_datetime(to, none) is none
+             or (from | length == 10) != (to | length == 10) }}
+        then:
+          - *bad_date
+          - *done
+      - action: calendar.create_event
+        target:
+          entity_id: >-
+            {{ 'calendar.geteilter_kalendar' if shared | default(false) | bool(false) else 'calendar.lucas_privat' }}
+        data: >-
+          {% set data = {'summary': title, 'description': details | default('', true)} %}
+          {% set a = as_datetime(from) %}
+          {% set b = [as_datetime(to), a] | max %}
+          {% if from | length == 10 %}
+            {{ dict(data, start_date=from, end_date=(b + timedelta(days=1)).strftime('%Y-%m-%d')) }}
+          {% else %}
+            {% set b = b if b > a else a + timedelta(hours=1) %}
+            {{ dict(data, start_date_time=(a | as_local).strftime('%Y-%m-%d %H:%M:%S'),
+                    end_date_time=(b | as_local).strftime('%Y-%m-%d %H:%M:%S')) }}
+          {% endif %}
+      - *saved
+      - *done
+
+automation braindump:
+  - id: braindump_reminder
+    alias: Braindump Erinnerung
+    description: Erinnert an fällige Aufgaben, ohne Uhrzeit um 9 Uhr
+    mode: single
+    triggers:
+      - trigger: time_pattern
+        minutes: "*"
+    actions:
+      - action: todo.get_items
+        target:
+          entity_id: todo.braindump
+        data:
+          status: needs_action
+        response_variable: response
+      - variables:
+          # Since the previous run, so a restart doesn't swallow a reminder.
+          since: "{{ this.attributes.last_triggered or now() - timedelta(minutes=1) }}"
+          due: >-
+            {% set ns = namespace(items=[]) %}
+            {% for item in response['todo.braindump']['items'] if item.due is defined and item.due %}
+              {% set at = as_datetime(item.due ~ (' 09:00' if item.due | length == 10 else '')) | as_local %}
+              {% if as_datetime(since) < at <= now() %}
+                {% set ns.items = ns.items + [{'title': item.summary, 'text': item.description | default('', true) or 'Jetzt fällig'}] %}
+              {% endif %}
+            {% endfor %}
+            {{ ns.items }}
+      - repeat:
+          for_each: "{{ due }}"
+          sequence:
+            - action: notify.send_message
+              target:
+                entity_id: notify.fairphone_6_2
+              data:
+                title: "{{ repeat.item.title }}"
+                message: "{{ repeat.item.text }}"
 scene: !include scenes.yaml
 
 rest_command:
