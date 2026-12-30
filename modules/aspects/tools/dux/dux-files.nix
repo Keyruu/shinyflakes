@@ -1,13 +1,22 @@
 { inputs, ... }:
+let
+  # dux-files follows the root nixpkgs, unlike the other dux pins, so its flake
+  # build misses nix-cache.duxlabs.dev. Build it against the nixpkgs locked by
+  # dux-shell to match the cached upstream build instead of compiling
+  # dux-qt-runtime from source.
+  dux-files-for =
+    system:
+    inputs.dux-files.lib.mkDfiles inputs.dux-shell.inputs.nixpkgs.legacyPackages.${system};
+in
 {
   den.aspects.tools.dux.files = {
     # file picker at system level: the HM portal option writes a user portals.conf that
     # would shadow niri's system one (Secret/ScreenCast/Screenshot mappings)
     nixos =
-      { inputs', ... }:
+      { pkgs, ... }:
       {
         xdg.portal = {
-          extraPortals = [ inputs'.dux-files.packages.default ];
+          extraPortals = [ (dux-files-for pkgs.stdenv.hostPlatform.system) ];
           config.niri."org.freedesktop.impl.portal.FileChooser" = [ "dfiles" ];
         };
         # GTK3 apps (firefox/zen) only use the portal file chooser when asked
@@ -15,7 +24,7 @@
       };
 
     homeManager =
-      { inputs', ... }:
+      { pkgs, ... }:
       {
         imports = [
           inputs.dux-files.homeModules.dux-files
@@ -23,8 +32,7 @@
 
         programs.dux-files = {
           enable = true;
-          # module default rebuilds against our pkgs; the flake's own build hits nix-cache.duxlabs.dev
-          package = inputs'.dux-files.packages.default;
+          package = dux-files-for pkgs.stdenv.hostPlatform.system;
           # keeps a hidden instance running so windows open instantly (pairs with closeBehavior = "hide")
           systemd.enable = true;
 
