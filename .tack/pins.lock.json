@@ -91,12 +91,12 @@
     "type": "github",
     "owner": "ipetkov",
     "repo": "crane",
-    "rev": "692f7e9ef2ece8125b466f66f2af532b3edaed0d",
-    "narHash": "sha256-lWhBbBvC05/xwivKBBiM2YNizpmgqCgyOIzomvRuwxs=",
-    "lastModified": 1787326676,
+    "rev": "4686550ff7a79ed02bde8837276354f25a9a88fd",
+    "narHash": "sha256-r7jU7z5o2wDXeO22PmBfFRp/z1HHUij20sVSKat+RNI=",
+    "lastModified": 1798606803,
     "public": true,
-    "tag": "v0.24.0",
-    "version": "0.24.0"
+    "tag": "v0.25.0",
+    "version": "0.25.0"
   },
   "dash0-cli": {
     "type": "github",
@@ -503,9 +503,9 @@
     "type": "github",
     "owner": "numtide",
     "repo": "treefmt-nix",
-    "rev": "a6b1779a5e91ce6f4533c1dba3317c5f2d71510a",
-    "narHash": "sha256-2Q/NnIZQfZPvRPTXRUA0+3CCPJ8MvgqtYmSM3Q+wz0s=",
-    "lastModified": 1796678579,
+    "rev": "92832c14a6cf82a569141f2b3399acf114c16d33",
+    "narHash": "sha256-/fq1kkwCDiBaVTppsQ7Ql3ksjweIrF8PG2Phs+OlS7c=",
+    "lastModified": 1798583734,
     "public": true
   },
   "vicinae": {
