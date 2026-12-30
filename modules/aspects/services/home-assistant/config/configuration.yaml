@@ -54,8 +54,9 @@ script assistant:
             {{ {'status': response.status, 'results': ns.results} }}
       - stop: Done
         response_variable: result
-# Lucas' private inbox. The room speakers have no user, so only Lucas' own apps
-# can write to it. Keep todo.braindump itself unexposed, or anyone can read it.
+# Voice notes, tasks and events go to Lucas' private list and calendar unless he
+# asks for the shared ones. The room speakers have no user, so only Lucas' own
+# apps can use this. Keep todo.lucas_privat unexposed, or anyone can read it.
 script braindump:
   braindump_note:
     alias: Notiz speichern
@@ -87,7 +88,7 @@ script braindump:
             response_variable: result
       - action: todo.add_item
         target:
-          entity_id: todo.braindump
+          entity_id: todo.lucas_privat
         data:
           item: "{{ title }}"
           description: "{{ details | default('', true) }}"
@@ -102,10 +103,12 @@ script braindump:
   braindump_task:
     alias: Aufgabe anlegen
     description: >-
-      Legt eine private Aufgabe oder Erinnerung an. Mit Fälligkeit kommt zur
-      angegebenen Zeit eine Benachrichtigung aufs Handy. Nutze das auch für
-      "erinnere mich in zehn Minuten". Für die Einkaufsliste nutze die
-      Einkaufsliste.
+      Legt eine Aufgabe oder Erinnerung in den Aufgaben von Lucas an. Das ist
+      der Standard für alle To-dos, auch wenn keine Liste genannt wird. Mit
+      Fälligkeit kommt dann eine Benachrichtigung aufs Handy, außer bei
+      geteilten Aufgaben.
+      Nutze das auch für "erinnere mich in zehn Minuten". Nur Einkäufe gehören
+      auf die Einkaufsliste.
     mode: parallel
     fields:
       <<: *braindump_fields
@@ -116,6 +119,13 @@ script braindump:
           Weglassen, wenn keine Zeit genannt wurde.
         selector:
           text:
+      shared: &shared
+        name: Geteilt
+        description: >-
+          Nur true, wenn ausdrücklich die geteilte oder gemeinsame Liste
+          oder der geteilte Kalender gemeint ist.
+        selector:
+          boolean:
     sequence:
       - *only_lucas
       - variables:
@@ -129,7 +139,8 @@ script braindump:
           - *done
       - action: todo.add_item
         target:
-          entity_id: todo.braindump
+          entity_id: >-
+            {{ 'todo.geteilter_kalendar' if shared | default(false) | bool(false) else 'todo.lucas_privat' }}
         data: >-
           {% set data = {'item': title, 'description': details | default('', true)} %}
           {% if when | length == 10 %}
@@ -163,13 +174,7 @@ script braindump:
           Weglassen, wenn nicht genannt.
         selector:
           text:
-      shared:
-        name: Geteilt
-        description: >-
-          Nur true, wenn ausdrücklich der geteilte oder gemeinsame Kalender
-          gemeint ist.
-        selector:
-          boolean:
+      shared: *shared
     sequence:
       - *only_lucas
       - variables:
@@ -210,7 +215,7 @@ automation braindump:
     actions:
       - action: todo.get_items
         target:
-          entity_id: todo.braindump
+          entity_id: todo.lucas_privat
         data:
           status: needs_action
         response_variable: response
@@ -219,7 +224,7 @@ automation braindump:
           since: "{{ this.attributes.last_triggered or now() - timedelta(minutes=1) }}"
           due: >-
             {% set ns = namespace(items=[]) %}
-            {% for item in response['todo.braindump']['items'] if item.due is defined and item.due %}
+            {% for item in response['todo.lucas_privat']['items'] if item.due is defined and item.due %}
               {% set at = as_datetime(item.due ~ (' 09:00' if item.due | length == 10 else '')) | as_local %}
               {% if as_datetime(since) < at <= now() %}
                 {% set ns.items = ns.items + [{'title': item.summary, 'text': item.description | default('', true) or 'Jetzt fällig'}] %}
