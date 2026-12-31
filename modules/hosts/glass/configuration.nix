@@ -26,6 +26,16 @@
 
       boot.kernelPackages = pkgs.linuxPackages_6_18;
 
+      # zswap (core/common.nix) only works in front of real swap.
+      swapDevices = [
+        {
+          device = "/var/lib/swapfile";
+          size = 16 * 1024;
+        }
+      ];
+      # The kernel default, set so a switch also resets the old zram value of 180.
+      boot.kernel.sysctl."vm.swappiness" = 60;
+
       # glass is the build machine + harmonia cache: root the zellij fork and its
       # crane deps so daily nix-gc doesn't force a full ~14min rebuild
       system.extraDependencies = [

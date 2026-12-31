@@ -137,7 +137,7 @@
         evalSystems = [ "x86_64-linux" ];
         # glass also runs every other service
         evalConcurrency = 1;
-        evalWorkerCount = 2;
+        evalWorkerCount = 1;
         evalMaxMemorySize = 4096;
         # a build can use 4 of the 8 cores
         buildConcurrency = 2;
@@ -227,6 +227,11 @@
           InaccessiblePaths = [ "-/nix/var/log/nix/drvs" ];
           CacheDirectory = baseNameOf ietsCache;
           CacheDirectoryMode = "0700";
+          # Backstop above nixbot's own cap per evaluation, which is
+          # evalMaxMemorySize * (evalWorkerCount + 1) = 8 GiB. Evaluations
+          # that took 10 GB have stalled glass.
+          MemoryMax = "10G";
+          MemorySwapMax = "4G";
         };
       };
 
