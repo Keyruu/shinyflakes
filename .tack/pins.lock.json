@@ -156,9 +156,9 @@
     "type": "github",
     "owner": "duxlabs-dev",
     "repo": "dux-shell",
-    "rev": "b1417deaa3d303080c80a9be1f39454df5d152ba",
-    "narHash": "sha256-WnHJKggSf7g5EWo71cI7MNNG6XvjvJ/TEhIuxc3B9QM=",
-    "lastModified": 1798593812,
+    "rev": "8be3a2b947a1679aa8344c078134ab3390c168a4",
+    "narHash": "sha256-59ZxNliy7n1kF9aBCCZK6OwMCssAx7TFENMQ1YK6yDE=",
+    "lastModified": 1798684517,
     "public": true
   },
   "flake-compat": {
@@ -276,18 +276,18 @@
     "type": "github",
     "owner": "epireyn",
     "repo": "niri-flake",
-    "rev": "c12c1cb6c0d65b24b1f76396adb7247945cecdb1",
-    "narHash": "sha256-WYErPHsO7l0xw7ieJARHhn+2VTY3rWhrUCf9LGWCN2Q=",
-    "lastModified": 1798570783,
+    "rev": "00a5ee45ab968e6e92221899b347794a3c80422a",
+    "narHash": "sha256-m4txCigDYB4kwxKzt5k+e1AcL4vxhtal9x5NHNKc2j4=",
+    "lastModified": 1798668113,
     "public": true
   },
   "nix-gaming": {
     "type": "github",
     "owner": "fufexan",
     "repo": "nix-gaming",
-    "rev": "c0b9a346f79e8fabe8fe595867ffee81b666db41",
-    "narHash": "sha256-F86kjn6ZP2rgQijOpze6Rh2Fp4q9Lu2SlbIBG7Wpao0=",
-    "lastModified": 1798526440,
+    "rev": "066d78f254f4c9ec9501ba7c07713eec9f9a42dd",
+    "narHash": "sha256-jdwqeDA/sMZBN9SdsVxWXUzBilh7rUsZmscecpl7Ceg=",
+    "lastModified": 1798695953,
     "public": true
   },
   "nix-index-database": {
@@ -312,9 +312,9 @@
     "type": "github",
     "owner": "nix-community",
     "repo": "nix-wrapper-modules",
-    "rev": "52f7306ec864dfeb02dca39821d32782b1b37e52",
-    "narHash": "sha256-71bcInF+NSMiYNkYzPLQd66cz1x9EptTAPALkskjSLA=",
-    "lastModified": 1798603320,
+    "rev": "8bc916c2bda85649f10ea5eb27b718bd44b6f736",
+    "narHash": "sha256-iQcUYsNuF3mT8VbXNl1j4ZkbWvcxYzHEzHy0FPS07rU=",
+    "lastModified": 1798693279,
     "public": true
   },
   "nixbot": {
@@ -512,9 +512,9 @@
     "type": "github",
     "owner": "vicinaehq",
     "repo": "vicinae",
-    "rev": "ef5b4f42b3b44c21d5d571cc06cc397380fcafc7",
-    "narHash": "sha256-ZjK7Fde4rCV82Fr5yZdCB4JzyuDIJG/0XP4Yl9AWEOA=",
-    "lastModified": 1798493982,
+    "rev": "73b6c08d4444fa07310324cc7bb09912d75b31ed",
+    "narHash": "sha256-FfeXTUxvTNBOzlQOMZy0XuXPnsg0Q2K8o+KQNMAXhFg=",
+    "lastModified": 1798682394,
     "public": true
   },
   "vicinae-extensions": {
