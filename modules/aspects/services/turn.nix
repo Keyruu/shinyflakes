@@ -58,6 +58,11 @@
         domain = "turn.peeraten.net";
         port = 3478;
         proxy.enable = false;
+        # Nothing serves HTTPS on this domain.
+        monitor = {
+          url = "tcp://turn.peeraten.net:3478";
+          conditions = [ "[CONNECTED] == true" ];
+        };
         stack = {
           enable = true;
           user = {
