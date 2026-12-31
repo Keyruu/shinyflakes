@@ -65,7 +65,7 @@
               sabnzbd = {
                 containerConfig = {
                   # update: changelog=sabnzbd/sabnzbd
-                  image = "lscr.io/linuxserver/sabnzbd:5.2.0";
+                  image = "lscr.io/linuxserver/sabnzbd:5.2.1";
                   environments = {
                     PUID = "0";
                     PGID = "0";
