@@ -227,9 +227,9 @@
     "type": "github",
     "owner": "numtide",
     "repo": "iets",
-    "rev": "e410424fee61efc2a09ed5d253934e6868343cb5",
-    "narHash": "sha256-K78poJfyL6q8E205WgIg623ZjBBRMxKFZeI1Bb09NNk=",
-    "lastModified": 1798510805,
+    "rev": "1fe330ab5b2fec10f1ddc5f829813f232186734c",
+    "narHash": "sha256-BxdzWYdjqrJhcIlugvNg/sWakgQZqGlAap3UR4TIp78=",
+    "lastModified": 1798678242,
     "public": true
   },
   "import-tree": {
