@@ -119,7 +119,7 @@
               # s6-overlay init maps the silo account onto PUID in /etc/passwd
               security.readOnlyRootFilesystem = false;
               containerConfig = {
-                image = "ghcr.io/silo-server/silo-server:build-4006";
+                image = "ghcr.io/silo-server/silo-server:build-4060";
                 addCapabilities = [
                   # init chowns /config and drops to one account per service
                   "CHOWN"
