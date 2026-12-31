@@ -34,10 +34,18 @@
               if headscale not in local_ranges:
                   local_ranges = [*local_ranges, headscale]
 
+              host_whitelist = misc.get("host_whitelist") or []
+              if isinstance(host_whitelist, str):
+                  host_whitelist = [host_whitelist]
+              domain = "${my.domain}"
+              if domain not in host_whitelist:
+                  host_whitelist = [*host_whitelist, domain]
+
               proxy = {
                   "verify_xff_header": "1",
                   "xff_trusted_hosts": ["::ffff:10.88.0.1"],
                   "local_ranges": local_ranges,
+                  "host_whitelist": host_whitelist,
               }
               if any(misc.get(k) != v for k, v in proxy.items()):
                   ini["misc"].update(proxy)
