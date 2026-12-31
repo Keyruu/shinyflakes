@@ -47,6 +47,14 @@
         extraServiceConfig.LoadCredential = [ "tack-key:${config.sops.secrets.tackKey.path}" ];
       };
 
+      # Tack exits if the mesh address is missing, so wait for it at boot and
+      # restart slowly enough that systemd doesn't give up.
+      systemd.services.tack = {
+        after = [ "wg-quick-${config.services.mesh.interface}.service" ];
+        wants = [ "wg-quick-${config.services.mesh.interface}.service" ];
+        serviceConfig.RestartSec = 5;
+      };
+
       networking.firewall.allowedTCPPorts = [ my.port ];
 
       services.my.tangled-tack = {
