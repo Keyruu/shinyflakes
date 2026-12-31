@@ -33,6 +33,8 @@
             ServerAlias ${my.domain}
           '';
         };
+        # The LAN address may not exist yet when sockets start at boot.
+        systemd.sockets.cups.socketConfig.FreeBind = true;
         services.avahi = {
           enable = true;
           nssmdns4 = true;
