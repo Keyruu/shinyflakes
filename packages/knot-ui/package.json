@@ -16,8 +16,8 @@
     "@atcute/oauth-browser-client": "^7.0.3",
     "bits-ui": "^2.24.4",
     "dompurify": "^3.5.2",
-    "marked": "^18.4.4",
-    "shiki": "^4.8.2"
+    "marked": "^18.4.5",
+    "shiki": "^4.8.3"
   },
   "devDependencies": {
     "@sveltejs/ts-content-mapper": "^0.2.2",
