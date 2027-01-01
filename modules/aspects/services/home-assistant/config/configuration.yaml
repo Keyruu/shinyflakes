@@ -204,6 +204,246 @@ script braindump:
       - *saved
       - *done
 
+# The Pala Note, a small voice recorder with an e-paper display. Its firmware
+# calls these over the REST API and expects "ok: true". Notes take the same way
+# as the voice assistant. Never expose these to Assist.
+script pala_note:
+  pala_note_capture:
+    alias: "Pala Note: Notiz verarbeiten"
+    mode: queued
+    max: 20
+    fields:
+      note_id:
+        required: true
+        selector:
+          text:
+      text:
+        required: true
+        selector:
+          text:
+      captured:
+        description: UTC time of the recording
+        required: true
+        selector:
+          text:
+    sequence:
+      - *only_lucas
+      # The device retries when a reply gets lost. Do not add everything twice.
+      - if: "{{ is_state('input_text.pala_note_last_id', note_id) }}"
+        then:
+          - &pala_ok
+            variables:
+              result:
+                ok: true
+          - *done
+      - variables:
+          started: "{{ now().isoformat() }}"
+          spoken: "{{ ((as_datetime(captured, none) or utcnow()) | as_local).isoformat() }}"
+      - action: conversation.process
+        data:
+          agent_id: &pala_agent conversation.mistral_deepseek_v4_1_flash_1017_ai_agent
+          language: de
+          text: >-
+            {% set days = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'] %}
+            {% set at = as_datetime(spoken) | as_local %}
+            Das ist ein Diktat von meinem Notizgerät, aufgenommen am
+            {{ days[at.weekday()] }}, {{ at.strftime('%Y-%m-%d um %H:%M') }}. Relative
+            Zeitangaben gelten ab diesem Zeitpunkt. Halte alles daraus sofort mit deinen
+            Werkzeugen fest: für jede Aufgabe, jeden Termin und jede Notiz ein eigener
+            Aufruf. Was weder Aufgabe noch Termin ist, wird eine Notiz. Frag nicht nach,
+            erfinde nichts und führe nichts anderes aus. Antworte danach mit einem kurzen
+            Satz, was du gespeichert hast.
+
+
+            Diktat:
+
+            {{ text }}
+        response_variable: reply
+        # A failed agent is handled below, like one that saved nothing.
+        continue_on_error: true
+      - variables:
+          saved: >-
+            {{ expand('script.braindump_note', 'script.braindump_task', 'script.braindump_event')
+               | map(attribute='attributes.last_triggered') | select
+               | select('ge', as_datetime(started)) | list | count > 0 }}
+          answered: "{{ reply is defined and reply.response.response_type != 'error' }}"
+      # The agent is down: the device keeps the note and tries again later.
+      - if: "{{ not saved and not answered }}"
+        then:
+          - variables:
+              result:
+                error: Der Assistent antwortet nicht.
+          - *done
+      # It answered but used no tool: keep the words, so nothing gets lost.
+      - if: "{{ not saved }}"
+        then:
+          - action: todo.add_item
+            target:
+              entity_id: todo.lucas_privat
+            data:
+              item: "{{ text | truncate(60) }}"
+              description: "{{ text }}"
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.pala_note_last_id
+        data:
+          value: "{{ note_id }}"
+      - *pala_ok
+      - *done
+
+  pala_note_agenda:
+    alias: "Pala Note: Agenda"
+    mode: parallel
+    fields:
+      days: &pala_days
+        default: 1
+        selector:
+          number:
+            min: 1
+            max: 14
+    sequence:
+      - *only_lucas
+      - action: todo.get_items
+        target:
+          entity_id:
+            - todo.lucas_privat
+            - todo.geteilter_kalendar
+        data:
+          status: needs_action
+        response_variable: lists
+      - action: calendar.get_events
+        target:
+          entity_id:
+            - calendar.lucas_privat
+            - calendar.geteilter_kalendar
+        data:
+          start_date_time: "{{ today_at('00:00').isoformat() }}"
+          end_date_time: "{{ (today_at('00:00') + timedelta(days=days | default(1) | int)).isoformat() }}"
+        response_variable: calendars
+      - variables:
+          result: >-
+            {% set ns = namespace(tasks=[], events=[]) %}
+            {% set utc = '%Y-%m-%dT%H:%M:%SZ' %}
+            {% for entity, list in lists.items() %}
+              {% for item in list['items'] %}
+                {% set due = item.due | default('', true) | string %}
+                {% set day = due | length == 10 %}
+                {% set at = as_datetime(due ~ 'T12:00:00' if day else due, none) if due else none %}
+                {% set ns.tasks = ns.tasks + [{
+                  'uid': item.uid, 'list': entity, 'text': item.summary,
+                  'due': (at | as_local | as_timestamp | timestamp_custom(utc, false)) if at else '',
+                  'precision': 'none' if not at else 'day' if day else 'time'}] %}
+              {% endfor %}
+            {% endfor %}
+            {% for calendar in calendars.values() %}
+              {% for event in calendar['events'] %}
+                {% set start = event.start | string %}
+                {% set day = start | length == 10 %}
+                {% set at = as_datetime(start ~ 'T12:00:00' if day else start) | as_local %}
+                {# Something that began before today is shown as running all day today. #}
+                {% set running = at < today_at('00:00') %}
+                {% set at = today_at('12:00') if running else at %}
+                {% set ns.events = ns.events + [{
+                  'text': event.summary, 'due': at | as_timestamp | timestamp_custom(utc, false),
+                  'precision': 'day' if day or running else 'time'}] %}
+              {% endfor %}
+            {% endfor %}
+            {{ {'ok': true,
+                'tasks': ((ns.tasks | selectattr('due') | sort(attribute='due'))
+                          + (ns.tasks | rejectattr('due') | list))[:60],
+                'events': (ns.events | sort(attribute='due'))[:60]} }}
+      - *done
+
+  pala_note_complete:
+    alias: "Pala Note: Aufgabe erledigen"
+    mode: queued
+    fields:
+      list:
+        required: true
+        selector:
+          entity:
+            filter:
+              domain: todo
+      uid:
+        required: true
+        selector:
+          text:
+    sequence:
+      - *only_lucas
+      - action: todo.update_item
+        target:
+          entity_id: "{{ list }}"
+        data:
+          item: "{{ uid }}"
+          status: completed
+      - *pala_ok
+      - *done
+
+  pala_note_ask:
+    alias: "Pala Note: Frage"
+    mode: parallel
+    fields:
+      text:
+        required: true
+        selector:
+          text:
+    sequence:
+      - *only_lucas
+      - action: conversation.process
+        data:
+          agent_id: *pala_agent
+          language: de
+          text: "{{ text }}"
+        response_variable: reply
+      - &pala_answer
+        variables:
+          result: >-
+            {{ {'ok': reply.response.response_type != 'error',
+                'text': reply.response.speech.plain.speech | default('', true)} }}
+      - *done
+
+  pala_note_briefing:
+    alias: "Pala Note: Briefing"
+    mode: parallel
+    fields:
+      days: *pala_days
+    sequence:
+      - *only_lucas
+      - action: script.pala_note_agenda
+        data:
+          days: "{{ days | default(1) | int }}"
+        response_variable: agenda
+      - action: conversation.process
+        data:
+          agent_id: *pala_agent
+          language: de
+          text: >-
+            {% macro entry(e) %}
+              {% set at = as_datetime(e.due, none) %}
+              - {{ e.text }}{% if at %} ({{ (at | as_local).strftime('%Y-%m-%d' if e.precision == 'day' else '%Y-%m-%d %H:%M') }}){% endif %}
+            {% endmacro %}
+            Fasse mir {{ 'den heutigen Tag' if days | default(1) | int == 1 else 'die nächsten ' ~ days ~ ' Tage' }}
+            zum Vorlesen zusammen, in höchstens {{ 70 if days | default(1) | int == 1 else 120 }} Wörtern
+            und ganzen Sätzen, ohne Liste. Zuerst die Termine mit Uhrzeit, dann überfällige und
+            fällige Aufgaben. Nutze nur diese Daten und keine Werkzeuge. Sag kurz Bescheid, wenn
+            nichts ansteht. Jetzt ist {{ now().strftime('%Y-%m-%d %H:%M') }}.
+
+
+            Termine:
+            {% for e in agenda.events %}{{ entry(e) }}{% endfor %}
+
+
+            Aufgaben:
+            {% for e in agenda.tasks %}{{ entry(e) }}{% endfor %}
+        response_variable: reply
+      - *pala_answer
+      - *done
+
+input_text:
+  pala_note_last_id:
+    name: Pala Note letzte Notiz
+    max: 64
+
 automation braindump:
   - id: braindump_reminder
     alias: Braindump Erinnerung
