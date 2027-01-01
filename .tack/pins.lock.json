@@ -147,18 +147,18 @@
     "type": "github",
     "owner": "duxlabs-dev",
     "repo": "dux-files",
-    "rev": "b4c8f15831b2ccb5469280179b5992a11bdd8948",
-    "narHash": "sha256-eXlNBFG2rLqQdQN4HsymIR4XDbAh+5tJ0JAKUpjdc0s=",
-    "lastModified": 1798592541,
+    "rev": "33d7da2a2cc3879703e3e1949e85e3ff592896d8",
+    "narHash": "sha256-chrjYLWJa2Ks57qB1MnWxEhtVJEQGwYZFpinwnJ3JgQ=",
+    "lastModified": 1798740257,
     "public": true
   },
   "dux-shell": {
     "type": "github",
     "owner": "duxlabs-dev",
     "repo": "dux-shell",
-    "rev": "8be3a2b947a1679aa8344c078134ab3390c168a4",
-    "narHash": "sha256-59ZxNliy7n1kF9aBCCZK6OwMCssAx7TFENMQ1YK6yDE=",
-    "lastModified": 1798684517,
+    "rev": "6de2fe473165def98de97cdc54f39a4ab8f2f1d9",
+    "narHash": "sha256-hQFo4caMkBmIpxE+Nb4Y3B1iZCGYwbqEG2PL2pN9DGk=",
+    "lastModified": 1798774425,
     "public": true
   },
   "flake-compat": {
@@ -276,9 +276,9 @@
     "type": "github",
     "owner": "epireyn",
     "repo": "niri-flake",
-    "rev": "00a5ee45ab968e6e92221899b347794a3c80422a",
-    "narHash": "sha256-m4txCigDYB4kwxKzt5k+e1AcL4vxhtal9x5NHNKc2j4=",
-    "lastModified": 1798668113,
+    "rev": "5311c3d89542719209263383f6761a76fa96e5e8",
+    "narHash": "sha256-hOcsKZSUW4bJBFEIt2lU+HP9B5tXl3xFXjByS7cquLo=",
+    "lastModified": 1798762452,
     "public": true
   },
   "nix-gaming": {
@@ -512,9 +512,9 @@
     "type": "github",
     "owner": "vicinaehq",
     "repo": "vicinae",
-    "rev": "73b6c08d4444fa07310324cc7bb09912d75b31ed",
-    "narHash": "sha256-FfeXTUxvTNBOzlQOMZy0XuXPnsg0Q2K8o+KQNMAXhFg=",
-    "lastModified": 1798682394,
+    "rev": "136e989cb4551bd42b3bd20edcebc4e4d5732ae2",
+    "narHash": "sha256-KyAks4GU7F2POWF8qKhOFAS9FGAQQuNLCcF/i3Yn+Xg=",
+    "lastModified": 1798738574,
     "public": true
   },
   "vicinae-extensions": {
