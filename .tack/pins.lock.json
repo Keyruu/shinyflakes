@@ -210,9 +210,9 @@
     "type": "github",
     "owner": "nix-community",
     "repo": "home-manager",
-    "rev": "92be9b8251824b857fdc27ace1b413b00a3a53d3",
-    "narHash": "sha256-UJsOFe6Ii5MK8bjpIAvvWugGlc5MQIulBgBoJhVvVmI=",
-    "lastModified": 1798625128,
+    "rev": "74d075d0d6b249101f52b7c9c2ad9f3967442931",
+    "narHash": "sha256-EBfOTNraBMMW7TN1BMB571D4r5aC3E7eRLOfl+CaSck=",
+    "lastModified": 1798734104,
     "public": true
   },
   "homepage": {
@@ -380,9 +380,9 @@
     "type": "git",
     "url": "https://github.com/NixOS/nixos-hardware",
     "ref": "HEAD",
-    "rev": "d53962be76d4a0852b24401eb6c65904cfb3b7fb",
-    "narHash": "sha256-NdaCwYweILoRB5oQ0moIzKQt8jEG8iz5RITKekndzqk=",
-    "lastModified": 1798530607
+    "rev": "1f935ac7edd18a3a189d8e9cd81c19e7525dedd4",
+    "narHash": "sha256-EgkMJOy9iMccn+naL02u+m4xc7aJwD2IvshuqCcWU2E=",
+    "lastModified": 1798725720
   },
   "nixpkgs": {
     "type": "tarball",
