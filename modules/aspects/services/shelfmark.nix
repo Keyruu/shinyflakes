@@ -65,7 +65,7 @@
 
             containers.shelfmark = {
               containerConfig = {
-                image = "ghcr.io/calibrain/shelfmark:v1.9.1";
+                image = "ghcr.io/calibrain/shelfmark:v1.9.2";
                 # Same account as Calibre-Web, so it can import and delete the files.
                 user = "${toString calibre.user.uid}:${toString config.users.groups.books.gid}";
                 # qBittorrent writes downloads as root:root with umask 007.
