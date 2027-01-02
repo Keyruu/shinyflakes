@@ -249,10 +249,10 @@ script pala_note:
             Das ist ein Diktat von meinem Notizgerät, aufgenommen am
             {{ days[at.weekday()] }}, {{ at.strftime('%Y-%m-%d um %H:%M') }}. Relative
             Zeitangaben gelten ab diesem Zeitpunkt. Halte alles daraus sofort mit deinen
-            Werkzeugen fest: für jede Aufgabe, jeden Termin und jede Notiz ein eigener
-            Aufruf. Was weder Aufgabe noch Termin ist, wird eine Notiz. Frag nicht nach,
-            erfinde nichts und führe nichts anderes aus. Antworte danach mit einem kurzen
-            Satz, was du gespeichert hast.
+            Werkzeugen fest: für jede Aufgabe, jeden Termin, jeden Einkauf und jede Notiz
+            ein eigener Aufruf. Einkäufe kommen nur auf die Einkaufsliste. Was nichts davon
+            ist, wird eine Notiz. Frag nicht nach, erfinde nichts und führe nichts anderes
+            aus. Antworte danach mit einem kurzen Satz, was du gespeichert hast.
 
 
             Diktat:
@@ -265,7 +265,9 @@ script pala_note:
           saved: >-
             {{ expand('script.braindump_note', 'script.braindump_task', 'script.braindump_event')
                | map(attribute='attributes.last_triggered') | select
-               | select('ge', as_datetime(started)) | list | count > 0 }}
+               | select('ge', as_datetime(started)) | list | count > 0
+               or (reply is defined and reply.response.data.success | default([])
+                   | selectattr('id', 'eq', 'todo.einkaufsliste') | list | count > 0) }}
           answered: "{{ reply is defined and reply.response.response_type != 'error' }}"
       # The agent is down: the device keeps the note and tries again later.
       - if: "{{ not saved and not answered }}"
