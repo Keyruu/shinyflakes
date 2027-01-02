@@ -51,7 +51,7 @@
 
             containers.qui = {
               containerConfig = {
-                image = "ghcr.io/autobrr/qui:v1.40.0";
+                image = "ghcr.io/autobrr/qui:v1.41.0";
                 user = "${toString my.stack.user.uid}:${toString my.stack.user.gid}";
                 environments = {
                   TZ = "Europe/Berlin";
