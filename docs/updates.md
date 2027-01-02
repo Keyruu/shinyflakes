@@ -259,6 +259,8 @@ they come from the same knot. Its SSH host key is pinned in
   `privateflakes`; grant both on each repo's Access page in the knot UI
   (`https://knot.keyruu.de/#/a/<repo-did>`).
 - `ciGithubToken`: GitHub token without scopes, for rate limits.
+- `updaterDockerPassword`: Docker Hub password or token of `keyruu`, for rate
+  limits. Without a working login the updater reads Docker Hub anonymously.
 - `opencodeGoKey`: OpenCode Go API key of the update agent.
 
 Run it now with `sudo systemctl start shinyflakes-update` and follow

@@ -49,6 +49,11 @@
             if ! { login || { sleep 15; login; } || { sleep 30; login; }; }; then
               echo "tangled login as ${botHandle} failed" >&2
             fi
+            # Higher pull limits on Docker Hub; anonymous access still works.
+            # The session ends up in XDG_RUNTIME_DIR, like Tangled's.
+            if ! skopeo login --username keyruu --password-stdin docker.io <"$CREDENTIALS_DIRECTORY/docker"; then
+              echo "docker.io login failed, continuing without" >&2
+            fi
             exec shinyflakes-update --repo "$repo" --allow-dirty
           '';
         };
@@ -77,6 +82,8 @@
           # App password of ci-bot.keyruu.de on pds.keyruu.de, for Tangled
           # pull requests.
           ciBotAppPassword = { };
+          # Docker Hub access of keyruu, for higher rate limits.
+          updaterDockerPassword = { };
         };
 
         systemd.services.shinyflakes-update = {
@@ -105,6 +112,7 @@
               "github:${config.sops.secrets.ciGithubToken.path}"
               "knot-key:${config.sops.secrets.ciBotKnotKey.path}"
               "tangled:${config.sops.secrets.ciBotAppPassword.path}"
+              "docker:${config.sops.secrets.updaterDockerPassword.path}"
             ];
             StateDirectory = user;
             CacheDirectory = user;
