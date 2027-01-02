@@ -120,9 +120,9 @@
     "type": "github",
     "owner": "denful",
     "repo": "den",
-    "rev": "614dec5e4a8633adbc248d909e771a4c097b2380",
-    "narHash": "sha256-xW8PusLOCgb519vA8LCmzI5U3NS48D/7d1Yj8Zi+/hk=",
-    "lastModified": 1798090916,
+    "rev": "9b4662006f4ff5b9487dedd2176f787b438d3651",
+    "narHash": "sha256-ro9Of3LIP7S8RoJkQHlHCX+bfBygCRWbaHNpjLHOD+M=",
+    "lastModified": 1798869085,
     "public": true
   },
   "disko": {
@@ -227,9 +227,9 @@
     "type": "github",
     "owner": "numtide",
     "repo": "iets",
-    "rev": "d694b8524636cd7097a81709541d2d13e635d905",
-    "narHash": "sha256-FMlnKHJraEHzu9hnuUD0qBBT+xU7g0/bPi/FCT/4Yjk=",
-    "lastModified": 1798705254,
+    "rev": "284b28d8919773ac3ec0fe2f87f7a7c4f3ce955f",
+    "narHash": "sha256-4IfzE64rPM2j3QbYBUE8qubRlE3QeAujQ7ub9fOmHc4=",
+    "lastModified": 1798803016,
     "public": true
   },
   "import-tree": {
