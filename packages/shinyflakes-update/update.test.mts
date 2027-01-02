@@ -19,6 +19,7 @@ const STUBS = {
   // the config is JSON here, so parsing TOML needs no Nix
   "nix-instantiate": `while [ "$1" != s ]; do shift; done; printf %s "$2"`,
   skopeo: `for ref; do :; done
+case "$ref" in *:*:*@*) echo "both a tag and digest" >&2; exit 1 ;; esac
 case " $* " in
   *" list-tags "*) name=$(basename "$ref"); printf '{"Tags":["%s"]}' "$(sed 's/ /","/g' "$STATE/tags-$name")" ;;
   *" --raw "*) echo '{"manifests":[{"platform":{"os":"linux","architecture":"amd64"}}]}' ;;
@@ -37,7 +38,8 @@ for a; do case "$a" in --body=*) printf %s "\${a#--body=}" > "$STATE/body" ;; *)
 echo >> "$STATE/calls"
 [ "$2" = create ] && echo "Created https://tangled.org/at://did:plc:x/org.tangled.track.ticket/1"
 true`,
-  tack: `case "$1" in
+  tack: `[ -e "$STATE/tack-flaky" ] && { rm "$STATE/tack-flaky"; echo "not found" >&2; exit 1; }
+case "$1" in
   update) cp "$STATE/channel" .tack/pins.lock.json ;;
   patch) [ -e "$STATE/patch-error" ] && { echo "already applied" >&2; exit 1; }
     head=$(cat "$STATE/pull-head")
@@ -66,6 +68,7 @@ function setup(t: TestContext) {
     ...process.env,
     PATH: `${bin}:${process.env.PATH}`,
     STATE: state,
+    RETRY_DELAY_MS: "0",
     GIT_CONFIG_GLOBAL: join(dir, "gitconfig"),
     // Hydra has a log of every package; the cache has what built
     NODE_OPTIONS: `--import=data:text/javascript,${encodeURIComponent(
@@ -357,6 +360,30 @@ test("npm updates skip young and unreleased versions, and majors get their own b
   assert.match(r.show("update/npm-app", "packages/package.nix"), /"sha256-new"/);
   assert.match(r.npmUpdate(), /--package-lock-only --ignore-scripts .*--before=/);
   assert.deepEqual(r.log("update/npm-app"), ["bot: chore(deps): update a to 1.1.0 in app"]);
+});
+
+test("a new digest of the same tag is an update", (t) => {
+  const r = setup(t);
+  r.write("modules/app.nix", `{\n  image = "example.org/app:v1.0@sha256:${"0".repeat(64)}";\n}\n`);
+  r.commit("main", "pin digest");
+  const res = r.update("--only", "image-app");
+  assert.equal(res.status, 0, res.out);
+  assert.match(r.show(APP, "modules/app.nix"), /app:v1\.0@sha256:(?!0{64})[0-9a-f]{64}"/);
+});
+
+test("a download that fails once doesn't fail the update", (t) => {
+  const r = setup(t);
+  r.write("updates.toml", JSON.stringify({ ...CONFIG, tack: {} }));
+  r.mkdir(".tack");
+  r.write(".tack/pins.toml", JSON.stringify({ inputs: { tools: { tool: {} } } }));
+  r.write(".tack/pins.lock.json", '{"tool":{"rev":"rev0"}}');
+  r.commit("main", "pins");
+  r.state("channel", '{"tool":{"rev":"rev1"}}');
+  r.state("tack-flaky", "");
+  const res = r.update("--only", "tack-tools");
+  assert.equal(res.status, 0, res.out);
+  assert.match(res.out, /attempt 1 failed/);
+  assert.match(r.show("update/tack-tools", ".tack/pins.lock.json"), /rev1/);
 });
 
 test("a package broken on Hydra is pushed without CI, and a patch for it is kept until Hydra recovers", (t) => {

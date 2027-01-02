@@ -28,6 +28,7 @@
           runtimeInputs = [
             pkgs.git
             pkgs.openssh
+            pkgs.skopeo
             self'.packages.tangled-cli
             self'.packages.shinyflakes-update
           ];
@@ -42,8 +43,10 @@
             # A fresh session per run, kept in the runtime directory; the
             # password only reaches this one command. A failed login leaves
             # the branches updating and fails the pull request steps.
-            if ! TANGLED_PASSWORD=$(cat "$CREDENTIALS_DIRECTORY/tangled") \
-              tangled auth login ${botHandle}; then
+            login() {
+              TANGLED_PASSWORD=$(cat "$CREDENTIALS_DIRECTORY/tangled") tangled auth login ${botHandle}
+            }
+            if ! { login || { sleep 15; login; } || { sleep 30; login; }; }; then
               echo "tangled login as ${botHandle} failed" >&2
             fi
             exec shinyflakes-update --repo "$repo" --allow-dirty

@@ -167,12 +167,15 @@ function problemsOf(repo: string, base: string, rev: string): string[] {
 /** Interruptions and network trouble; database warnings are in every log and say nothing. */
 const CI_TRANSIENT_RE = /interrupted by the user|unable to download|name resolution|no space left|out of memory/i;
 
+/** Nix stopped a build that was silent for too long: the machine was overloaded, not the code broken. */
+const CI_TIMEOUT_RE = /timed out after \d+ seconds/;
+
 /** sops-nix checks at build time that secrets.yaml has every declared secret; only a person can add one. */
 const MISSING_SECRET_RE = /secret \S+ in \S+ is not valid: the key '[^']+' cannot be found/;
 
 /** Whether a CI log shows something the agent could repair. */
 export function repairable(text: string): boolean {
-  return !CI_TRANSIENT_RE.test(text) && !MISSING_SECRET_RE.test(text);
+  return !CI_TRANSIENT_RE.test(text) && !CI_TIMEOUT_RE.test(text) && !MISSING_SECRET_RE.test(text);
 }
 
 /** nixbot's result of a commit: null while there is none, otherwise the failures worth fixing. */
@@ -181,9 +184,11 @@ async function ciFailures(api: string, sha: string): Promise<string[] | null> {
   const build = (await json(`?commit=${sha}`)).items?.[0];
   if (!build || !["succeeded", "failed"].includes(build.status)) return null;
   if (build.status === "succeeded") return [];
-  const res = await json(`/${build.number}/failures?tail=80`);
+  const res = await json(`/${build.number}/failures?tail=5000`);
   const failures = ((res.failures ?? []) as { attr: string; error?: string; log_tail?: string }[])
-    .map((f) => ({ attr: f.attr, text: `${f.error ?? ""}\n${f.log_tail ?? ""}` }))
+    // hundreds of "Cannot build" lines can follow a timeout, so that is looked for further up
+    .filter((f) => !CI_TIMEOUT_RE.test(f.log_tail ?? ""))
+    .map((f) => ({ attr: f.attr, text: `${f.error ?? ""}\n${(f.log_tail ?? "").split("\n").slice(-80).join("\n")}` }))
     .filter((f) => repairable(f.text))
     .map((f) => `CI build of ${f.attr}:\n${outputTail(f.text)}`);
   if (res.error && repairable(res.error)) failures.unshift(`CI:\n${outputTail(res.error)}`);

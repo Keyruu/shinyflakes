@@ -1,6 +1,6 @@
 /** Pull requests of update branches on Tangled. */
 
-import { log, run } from "./lib.mts";
+import { log, run, runRetrying } from "./lib.mts";
 
 interface Pull {
   uri: string;
@@ -121,7 +121,8 @@ export class Pulls {
   }
 
   load(): void {
-    const all = JSON.parse(this.tangled("pull", "list", "--state", "all", "--limit", "1000", "--template", "json") || "[]") as {
+    const list = ["tangled", "pull", "list", "--state", "all", "--limit", "1000", "--template", "json", "--repo", this.repo];
+    const all = JSON.parse(runRetrying(list, this.cwd, { TANGLED_INTERACTIVE: "never" }) || "[]") as {
       uri: string;
       state: string;
       author?: { did?: string; handle?: string };

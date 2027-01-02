@@ -30,6 +30,20 @@ export function run(cmd: string[], cwd?: string, check = true, env?: NodeJS.Proc
   return (res.stdout ?? "").trim();
 }
 
+/** For commands that are safe to repeat and depend on the network: three tries before the error counts. */
+export function runRetrying(cmd: string[], cwd?: string, env?: NodeJS.ProcessEnv): string {
+  const delay = Number(process.env.RETRY_DELAY_MS ?? 15_000);
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return run(cmd, cwd, true, env);
+    } catch (e) {
+      if (attempt === 3) throw e;
+      log(`    attempt ${attempt} failed, trying again: ${(e as Error).message}`);
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delay * attempt);
+    }
+  }
+}
+
 export type Version = number[];
 
 export function cmpVersion(a: Version, b: Version): number {

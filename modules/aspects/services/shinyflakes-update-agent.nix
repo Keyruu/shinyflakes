@@ -31,7 +31,10 @@
             if [ ! -d "$repo/.git" ]; then
               git clone --quiet ${remote} "$repo"
             fi
-            TANGLED_PASSWORD=$(cat "$CREDENTIALS_DIRECTORY/tangled") tangled auth login ${botHandle}
+            login() {
+              TANGLED_PASSWORD=$(cat "$CREDENTIALS_DIRECTORY/tangled") tangled auth login ${botHandle}
+            }
+            login || { sleep 15; login; } || { sleep 30; login; }
             GITHUB_TOKEN=$(cat "$CREDENTIALS_DIRECTORY/github")
             OPENCODE_API_KEY=$(cat "$CREDENTIALS_DIRECTORY/opencode")
             export GITHUB_TOKEN OPENCODE_API_KEY

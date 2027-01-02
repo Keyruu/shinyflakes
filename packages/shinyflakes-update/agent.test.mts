@@ -113,7 +113,7 @@ test("a submodule left on another commit doesn't stop the next run, but a failed
   const stub = (name: string, script: string) => writeFileSync(join(bin, name), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
   stub("nix-instantiate", `while [ "$1" != s ]; do shift; done; printf %s "$2"`);
   stub("tangled", "echo '[]'");
-  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, GIT_CONFIG_GLOBAL: join(dir, "gitconfig") };
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, GIT_CONFIG_GLOBAL: join(dir, "gitconfig"), RETRY_DELAY_MS: "0" };
   writeFileSync(env.GIT_CONFIG_GLOBAL, '[user]\nname = t\nemail = t@example.org\n[protocol "file"]\nallow = always\n');
   const git = (cwd: string, ...args: string[]) => {
     const res = spawnSync("git", args, { cwd, env, encoding: "utf8" });
@@ -145,6 +145,7 @@ test("a secret nobody added yet isn't a broken build", () => {
   const sops = "manifest is not valid: secret recyclarrApiKey in /nix/store/x-secrets.yaml is not valid: the key 'recyclarrApiKey' cannot be found";
   assert.equal(repairable(`error: Cannot build\n${sops}\n`), false);
   assert.equal(repairable("interrupted by the user"), false);
+  assert.equal(repairable("error: timed out after 1200 seconds"), false);
   assert.equal(repairable("error: hash mismatch in fixed-output derivation"), true);
 });
 

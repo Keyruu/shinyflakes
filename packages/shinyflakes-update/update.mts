@@ -25,6 +25,7 @@ import {
   remoteBranches,
   resetTo,
   run,
+  runRetrying,
   type Toml,
   patchId,
   TRANSIENT_RE,
@@ -213,6 +214,11 @@ function latestGitRef(url: string, branch: string): string {
   return run(["git", "ls-remote", "--exit-code", url, `refs/heads/${branch}`]).split(/\s+/)[0];
 }
 
+/** skopeo refuses a tag next to a digest. */
+function withoutTag(ref: string): string {
+  return ref.replace(/:[^:@/]+@/, "@");
+}
+
 /** skopeo wrapper; caches per run to stay friendly to rate limits. */
 class Registry {
   private tagCache = new Map<string, string[]>();
@@ -230,7 +236,7 @@ class Registry {
   raw(ref: string): Buffer {
     let raw = this.rawCache.get(ref);
     if (!raw) {
-      const res = spawnSync("skopeo", ["inspect", "--retry-times", "3", "--raw", `docker://${ref}`], {
+      const res = spawnSync("skopeo", ["inspect", "--retry-times", "3", "--raw", `docker://${withoutTag(ref)}`], {
         maxBuffer: 1 << 28,
       });
       if (res.error) throw res.error;
@@ -256,14 +262,13 @@ class Registry {
           .map((m) => `${m.platform!.os}/${m.platform!.architecture}`),
       );
     }
-    const cfg = JSON.parse(run(["skopeo", "inspect", "--retry-times", "3", "--raw", "--config", `docker://${ref}`]));
+    const cfg = JSON.parse(run(["skopeo", "inspect", "--retry-times", "3", "--raw", "--config", `docker://${withoutTag(ref)}`]));
     return new Set([`${cfg.os ?? "linux"}/${cfg.architecture ?? "amd64"}`]);
   }
 
   labels(ref: string): Record<string, string> {
     const args = ["--override-os", "linux", "--override-arch", "amd64", "inspect", "--retry-times", "3", "--config"];
-    // skopeo refuses a tag next to a digest
-    return JSON.parse(run(["skopeo", ...args, `docker://${ref.replace(/:[^:@/]+@/, "@")}`])).config?.Labels ?? {};
+    return JSON.parse(run(["skopeo", ...args, `docker://${withoutTag(ref)}`])).config?.Labels ?? {};
   }
 }
 
@@ -354,7 +359,7 @@ function tackGroups(repo: string, cfg: Toml): Group[] {
     details: [],
     diffHosts: (cfg.dix?.groups ?? []).includes(name),
     apply: async (wt) => {
-      run(["tack", "update", name], wt);
+      runRetrying(["tack", "update", name], wt);
       if (!isDirty(wt)) return null;
       let upstream: HydraFailure[] = [];
       const problem = await problemOf(async () => {
